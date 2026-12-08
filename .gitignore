@@ -41,3 +41,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# flutter gen-l10n çıktısı (pub get sırasında üretilir)
+/lib/l10n/app_localizations*.dart

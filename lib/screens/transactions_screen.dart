@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../main.dart';
+import '../l10n/labels.dart';
+import '../market.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -23,6 +25,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final Color textDark = const Color(0xFF1A1A1A);
   final Color textLight = const Color(0xFF94A3B8);
 
+  MarketSettings get _m => MarketSettings.instance;
+
   @override
   void initState() {
     super.initState();
@@ -39,7 +43,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 20),
         child: Column(
           children: [
-            Text("Dönem Seçin", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: textDark)),
+            Text(context.l10n.selectPeriod, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: textDark)),
             const Divider(height: 30),
             Expanded(
               child: CupertinoDatePicker(
@@ -61,7 +65,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text("TAMAM", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(context.l10n.ok, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
@@ -72,8 +76,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   void _showExpenseEditor({Map? existingItem, int? index}) {
+    final l = context.l10n;
     TextEditingController amountCtrl = TextEditingController(
-      text: existingItem != null ? NumberFormat.decimalPattern("tr_TR").format(existingItem['amount']) : ""
+      text: existingItem != null ? _m.plain((existingItem['amount'] as num).round()) : ""
     );
     TextEditingController noteCtrl = TextEditingController(text: existingItem?['note'] ?? "");
     Map<String, dynamic>? selectedCategory;
@@ -98,7 +103,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             children: [
               Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(10)))),
               const SizedBox(height: 25),
-              Text(existingItem == null ? "Yeni Harcama" : "İşlemi Düzenle", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: textDark)),
+              Text(existingItem == null ? l.newExpense : l.editTransaction, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: textDark)),
               const SizedBox(height: 20),
               
               Container(
@@ -107,11 +112,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: CupertinoTextField(
                   controller: amountCtrl,
                   autofocus: existingItem == null,
-                  placeholder: "0,00",
-                  prefix: Text("₺", style: TextStyle(fontWeight: FontWeight.bold, color: primaryBlue, fontSize: 32)),
+                  placeholder: "0",
+                  prefix: Text(_m.symbol, style: TextStyle(fontWeight: FontWeight.bold, color: primaryBlue, fontSize: 32)),
                   style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: textDark),
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, CurrencyInputFormatter()],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, GroupedAmountFormatter()],
                   decoration: null,
                 ),
               ),
@@ -119,14 +124,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
               CupertinoTextField(
                 controller: noteCtrl,
-                placeholder: "Kısa bir not ekleyin...",
+                placeholder: l.noteHint,
                 padding: const EdgeInsets.all(20),
                 style: TextStyle(color: textDark, fontSize: 16, fontWeight: FontWeight.w600),
                 decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(20)),
               ),
               const SizedBox(height: 24),
 
-              Text("KATEGORİ SEÇİN", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: textLight, letterSpacing: 1.2)),
+              Text(l.selectCategory, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: textLight, letterSpacing: 1.2)),
               const SizedBox(height: 12),
               
               SizedBox(
@@ -153,7 +158,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           children: [
                             Icon(cat['icon'] as IconData, size: 18, color: isSelected ? Colors.white : textLight),
                             const SizedBox(width: 8),
-                            Text(cat['name'] as String, style: TextStyle(color: isSelected ? Colors.white : textDark, fontWeight: FontWeight.bold)),
+                            Text(categoryLabel(l, cat['name'] as String), style: TextStyle(color: isSelected ? Colors.white : textDark, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -169,21 +174,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: textDark, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
                   onPressed: () {
-                    if (amountCtrl.text.isEmpty) return;
+                    final double amount = MarketSettings.parseWhole(amountCtrl.text);
+                    if (amount <= 0) return;
                     final data = {
                       'category': selectedCategory?['name'] ?? "Diğer",
                       'note': noteCtrl.text.trim(),
-                      'amount': double.parse(amountCtrl.text.replaceAll('.', '').replaceAll(',', '.')),
+                      'amount': amount,
                       'date': existingItem?['date'] ?? DateTime.now().toIso8601String(),
                       'icon': selectedCategory?['icon'] is IconData ? (selectedCategory?['icon'] as IconData).codePoint : 58823,
-                      'color': (selectedCategory?['color'] as Color?)?.value ?? primaryBlue.value,
+                      'color': (selectedCategory?['color'] as Color? ?? primaryBlue).toARGB32(),
                     };
                     if (index != null) { spendingBox.putAt(index, data); } 
                     else { spendingBox.add(data); }
                     Navigator.pop(context);
                     setState(() {});
                   },
-                  child: Text(existingItem == null ? "İŞLEMİ KAYDET" : "GÜNCELLE", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  child: Text(existingItem == null ? l.saveTransaction : l.update, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                 ),
               ),
             ],
@@ -195,6 +201,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Scaffold(
       backgroundColor: bgLight,
       body: SafeArea(
@@ -219,17 +226,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("DÖNEMLİK", style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                        Text(l.periodLabel, style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                         const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text("Harcamalarım", style: TextStyle(color: textDark, fontWeight: FontWeight.bold, fontSize: 32)),
+                            Text(l.mySpending, style: TextStyle(color: textDark, fontWeight: FontWeight.bold, fontSize: 32)),
                             GestureDetector(
                               onTap: () => _showExpenseEditor(),
                               child: Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(color: primaryBlue.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                                decoration: BoxDecoration(color: primaryBlue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
                                 child: Icon(Icons.add_rounded, color: primaryBlue, size: 28),
                               ),
                             ),
@@ -240,7 +247,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           onTap: _showMonthPicker,
                           child: Row(
                             children: [
-                              Text(DateFormat('MMMM yyyy', 'tr_TR').format(DateTime(_selectedYear, _selectedMonth)), 
+                              Text(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), 
                                 style: TextStyle(color: primaryBlue, fontSize: 14, fontWeight: FontWeight.w600)),
                               Icon(Icons.keyboard_arrow_down_rounded, color: primaryBlue, size: 20),
                             ],
@@ -259,20 +266,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(colors: [primaryBlue, secondaryBlue], begin: Alignment.topLeft, end: Alignment.bottomRight),
                       borderRadius: BorderRadius.circular(30),
-                      boxShadow: [BoxShadow(color: primaryBlue.withOpacity(0.3), blurRadius: 20, offset: const Offset(0, 10))],
+                      boxShadow: [BoxShadow(color: primaryBlue.withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 10))],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text("TOPLAM HARCAMA", style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                        Text(l.totalSpending, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
                         const SizedBox(height: 8),
-                        Text("₺${NumberFormat.decimalPattern("tr_TR").format(total)}", 
+                        Text(_m.money(total), 
                           style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900)),
                         const SizedBox(height: 22),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-                          child: Text("${expenses.length} İşlem", style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+                          child: Text(l.transactionCount(expenses.length), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                         )
                       ],
                     ),
@@ -282,15 +289,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                    child: Text("İŞLEMLER", style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                    child: Text(l.transactionsHeader, style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   ),
                 ),
 
                 expenses.isEmpty 
-                ? const SliverToBoxAdapter(
+                ? SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.only(top: 80),
-                      child: Center(child: Text("Henüz işlem yok", style: TextStyle(color: Colors.grey))),
+                      padding: const EdgeInsets.only(top: 80),
+                      child: Center(child: Text(l.noTransactionsYet, style: const TextStyle(color: Colors.grey))),
                     ),
                   )
                 : SliverPadding(
@@ -315,6 +322,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   // --- SOLA ÇEKİNCE SİLME ÖZELLİKLİ İTEM ---
   Widget _buildDismissibleItem(Map e, int originalIndex) {
+    final l = context.l10n;
     return Dismissible(
       key: Key(e['date'] + originalIndex.toString()), // Eşsiz anahtar
       direction: DismissDirection.endToStart, // Sadece sola çekince
@@ -329,12 +337,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
       ),
       onDismissed: (direction) async {
+        final messenger = ScaffoldMessenger.of(context);
         await spendingBox.deleteAt(originalIndex);
-        // Silme sonrası ana sayfadaki toplamların güncellenmesi için setState gerekebilir
+        if (!mounted) return;
         setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
-            content: const Text("İşlem başarıyla silindi"),
+            content: Text(l.transactionDeleted),
             behavior: SnackBarBehavior.floating,
             backgroundColor: textDark,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -346,33 +355,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10)]
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10)]
         ),
         child: ListTile(
           onTap: () => _showExpenseEditor(existingItem: e, index: originalIndex),
           leading: Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Color(e['color'] ?? 0xFF4361EE).withOpacity(0.1), borderRadius: BorderRadius.circular(15)),
+            decoration: BoxDecoration(color: Color(e['color'] ?? 0xFF4361EE).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(15)),
             child: Icon(_iconFor(e['icon'] as int?), color: Color(e['color'] ?? 0xFF4361EE), size: 22),
           ),
-          title: Text(e['note']?.isNotEmpty == true ? e['note'] : e['category'], style: TextStyle(color: textDark, fontWeight: FontWeight.bold)),
-          subtitle: Text(DateFormat('d MMMM', 'tr_TR').format(DateTime.parse(e['date'])), style: TextStyle(color: textLight, fontSize: 12)),
-          trailing: Text("-₺${NumberFormat.decimalPattern("tr_TR").format(e['amount'])}", 
+          title: Text(e['note']?.isNotEmpty == true ? e['note'] : categoryLabel(l, e['category'] as String), style: TextStyle(color: textDark, fontWeight: FontWeight.bold)),
+          subtitle: Text(DateFormat('d MMMM', context.dateLocale).format(DateTime.parse(e['date'])), style: TextStyle(color: textLight, fontSize: 12)),
+          trailing: Text("-${_m.money(e['amount'] as num)}", 
             style: const TextStyle(color: Color(0xFFE63946), fontWeight: FontWeight.w900, fontSize: 16)),
         ),
       ),
     );
-  }
-}
-
-class CurrencyInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    if (newValue.text.isEmpty) return newValue;
-    double value = double.parse(newValue.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final formatter = NumberFormat.decimalPattern("tr_TR");
-    String newText = formatter.format(value);
-    return newValue.copyWith(text: newText, selection: TextSelection.collapsed(offset: newText.length));
   }
 }
 

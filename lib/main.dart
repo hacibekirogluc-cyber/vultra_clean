@@ -3,23 +3,26 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart'; 
+import 'package:intl/intl.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'l10n/labels.dart';
+import 'market.dart';
+import 'widgets/market_picker.dart';
+
 // EKRAN IMPORTLARI
-import 'screens/analysis_screen.dart'; // Analiz sayfası
-import 'currency_service.dart';
+import 'screens/analysis_screen.dart';
 import 'screens/profile_screen.dart';
-import 'notification_service.dart'; 
+import 'notification_service.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/transactions_screen.dart';
-import 'screens/banka_screen.dart'; 
-import 'screens/login_screen.dart'; 
+import 'screens/banka_screen.dart';
+import 'screens/login_screen.dart';
 
-// --- DEBT SINIFI (AYNEN KORUNDU) ---
+// --- DEBT SINIFI (ana sayfa için sade model; banka ekranındaki tam modelle aynı JSON) ---
 class Debt {
   String bankName;
   double amount;
@@ -28,6 +31,10 @@ class Debt {
   double monthlyInstallment;
   bool isPaidThisMonth;
 
+  /// Banka ekranının tuttuğu diğer alanlar (limit, vade, ödenen taksit...).
+  /// Ana sayfadan ödeme yapılıp kaydedildiğinde kaybolmasınlar diye aynen saklanır.
+  final Map<String, dynamic> _extra;
+
   Debt({
     required this.bankName,
     required this.amount,
@@ -35,18 +42,21 @@ class Debt {
     required this.payDay,
     this.monthlyInstallment = 0.0,
     this.isPaidThisMonth = false,
-  });
+    Map<String, dynamic>? extra,
+  }) : _extra = extra ?? const {};
 
   factory Debt.fromJson(Map<String, dynamic> json) => Debt(
     bankName: json['bankName'],
     amount: (json['amount'] as num).toDouble(),
     type: json['type'],
     payDay: json['payDay'],
-    monthlyInstallment: (json['monthlyInstallment'] as num).toDouble(),
+    monthlyInstallment: ((json['monthlyInstallment'] ?? 0) as num).toDouble(),
     isPaidThisMonth: json['isPaidThisMonth'] ?? false,
+    extra: Map<String, dynamic>.from(json),
   );
 
   Map<String, dynamic> toJson() => {
+    ..._extra,
     'bankName': bankName,
     'amount': amount,
     'type': type,
@@ -57,19 +67,16 @@ class Debt {
 }
 
 // --- GLOBAL DEĞİŞKEN ---
-List<Debt> myDebts = []; 
+List<Debt> myDebts = [];
 
 // --- MERKEZİ VERİ KASASI ---
 class AppData {
-  static String userName = "Kullanıcı"; 
-  static String selectedMonth = "Şubat"; 
-  static double totalTargets = 0.0;           
-  static double thisMonthInstallments = 0.0; 
-  static double assigned = 0.0;               
-  static double spent = 0.0;                  
-  static String currency = "₺";
-  static List<String> notifications = [];
+  static double totalTargets = 0.0;
+  static double thisMonthInstallments = 0.0;
+  static double assigned = 0.0;
+  static double spent = 0.0;
 
+  // 'name' kayıtlarda kimlik olarak saklanır; ekranda categoryLabel ile çevrilir.
   static List<Map<String, dynamic>> categories = [
     {'name': 'Kira', 'icon': Icons.key_rounded, 'color': const Color(0xFF5C6BC0)},
     {'name': 'Yemek', 'icon': Icons.fastfood_rounded, 'color': const Color(0xFFFF9800)},
@@ -83,10 +90,10 @@ class AppData {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   await Firebase.initializeApp();
-  await initializeDateFormatting('tr_TR', null);
-  
+  await initializeDateFormatting();
+
   try {
     await NotificationService.init();
   } catch (e) {
@@ -94,14 +101,16 @@ void main() async {
   }
 
   await Hive.initFlutter();
-  await Hive.openBox('incomes');      
-  await Hive.openBox('investments');  
-  await Hive.openBox('spending');     
-  await Hive.openBox('settings');     
-  await Hive.openBox('transactions'); 
+  final incomes = await Hive.openBox('incomes');
+  final investments = await Hive.openBox('investments');
+  final spending = await Hive.openBox('spending');
+  await Hive.openBox('settings');
+  await Hive.openBox('transactions');
 
   final prefs = await SharedPreferences.getInstance();
-  AppData.userName = prefs.getString('user_name') ?? "Kullanıcı";
+  final bool hasExistingData = prefs.containsKey('saved_debts') ||
+      incomes.isNotEmpty || investments.isNotEmpty || spending.isNotEmpty;
+  await MarketSettings.instance.load(hasExistingData: hasExistingData);
 
   runApp(const VultraApp());
 }
@@ -113,16 +122,19 @@ class VultraApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Vultra',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('tr', 'TR')],
-      locale: const Locale('tr', 'TR'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      // Cihaz dili Türkçe değilse İngilizce
+      localeResolutionCallback: (locale, supported) =>
+          (locale?.languageCode == 'tr') ? const Locale('tr') : const Locale('en'),
       theme: ThemeData(
-        useMaterial3: true, 
+        useMaterial3: true,
         textTheme: GoogleFonts.plusJakartaSansTextTheme(),
         colorSchemeSeed: const Color(0xFF4361EE),
       ),
@@ -166,14 +178,36 @@ class RootShell extends StatefulWidget {
 class _RootShellState extends State<RootShell> {
   int _index = 0;
   final GlobalKey<_HomeScreenState> _homeKey = GlobalKey();
-  
+
+  @override
+  void initState() {
+    super.initState();
+    MarketSettings.instance.addListener(_onMarketChanged);
+    // Yeni kullanıcıya ilk açılışta para birimi sorulur.
+    if (!MarketSettings.instance.isChosen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showMarketPicker(context, firstRun: true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    MarketSettings.instance.removeListener(_onMarketChanged);
+    super.dispose();
+  }
+
+  void _onMarketChanged() {
+    if (mounted) setState(() {});
+  }
+
   Widget _screenForIndex(int i) {
     switch (i) {
       case 0: return HomeScreen(key: _homeKey);
       case 1: return const DashboardScreen();
       case 2: return const TransactionsScreen();
       case 3: return const BankaScreen();
-      case 4: return const AnalysisScreen(); 
+      case 4: return const AnalysisScreen();
       default: return HomeScreen(key: _homeKey);
     }
   }
@@ -181,32 +215,37 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true, 
-      body: _screenForIndex(_index), 
+      extendBody: true,
+      // Pazar değişince ekranlar yeni para birimiyle baştan kurulsun.
+      body: KeyedSubtree(
+        key: ValueKey(MarketSettings.instance.market),
+        child: _screenForIndex(_index),
+      ),
       bottomNavigationBar: _buildBottomNavBar()
     );
   }
 
   Widget _buildBottomNavBar() {
+    final l = context.l10n;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Container(
         height: 72,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.98), 
-          borderRadius: BorderRadius.circular(35), 
+          color: Colors.white.withValues(alpha: 0.98),
+          borderRadius: BorderRadius.circular(35),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 25, offset: const Offset(0, 10))
+            BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 25, offset: const Offset(0, 10))
           ]
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _navItem(0, Icons.home_filled, "Ana Sayfa"),
-            _navItem(1, Icons.account_tree_rounded, "Plan"),
-            _navItem(2, Icons.local_atm_rounded, "Harcama"),
-            _navItem(3, Icons.account_balance_rounded, "Hesaplar"),
-            _navItem(4, Icons.insights_rounded, "Analiz"), 
+            _navItem(0, Icons.home_filled, l.navHome),
+            _navItem(1, Icons.account_tree_rounded, l.navPlan),
+            _navItem(2, Icons.local_atm_rounded, l.navSpending),
+            _navItem(3, Icons.account_balance_rounded, l.navAccounts),
+            _navItem(4, Icons.insights_rounded, l.navAnalysis),
           ],
         ),
       ),
@@ -226,18 +265,18 @@ class _RootShellState extends State<RootShell> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         child: Column(
-          mainAxisSize: MainAxisSize.min, 
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              icon, 
+              icon,
               size: isSelected ? 28 : 24,
               color: isSelected ? const Color(0xFF4361EE) : Colors.black38
             ),
             const SizedBox(height: 4),
             Text(
-              label, 
+              label,
               style: TextStyle(
-                fontSize: 10, 
+                fontSize: 10,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 color: isSelected ? const Color(0xFF4361EE) : Colors.black38
               )
@@ -256,41 +295,33 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+enum _SummaryDetail { totalDebt, installments }
+
 class _HomeScreenState extends State<HomeScreen> {
-  bool _isCalendarExpanded = false; 
-  bool _isUpcomingExpanded = true;  
+  bool _isCalendarExpanded = false;
+  bool _isUpcomingExpanded = true;
+
+  MarketSettings get _m => MarketSettings.instance;
 
   @override
   void initState() {
     super.initState();
     _loadAndRefresh();
-    
-    // --- DÖVİZ TESTİ ---
-    try {
-      CurrencyService().getLiveRates().then((rates) {
-        debugPrint("Kurlar Güncellendi");
-      });
-    } catch (e) {
-      debugPrint("Hata: $e");
-    }
   }
 
   String _getGreeting() {
+    final l = context.l10n;
     var hour = DateTime.now().hour;
-    if (hour < 12) return "Günaydın";
-    if (hour < 18) return "Tünaydın";
-    return "İyi Akşamlar";
-  }
-
-  String _formatCurrency(double value) {
-    return NumberFormat.decimalPattern("tr_TR").format(value);
+    if (hour < 12) return l.greetingMorning;
+    if (hour < 18) return l.greetingAfternoon;
+    return l.greetingEvening;
   }
 
   List<Debt> _getUpcomingDebts() {
     int today = DateTime.now().day;
-    return myDebts.where((d) => 
-      d.payDay >= today && 
-      d.payDay <= (today + 7) && 
+    return myDebts.where((d) =>
+      d.payDay >= today &&
+      d.payDay <= (today + 7) &&
       !d.isPaidThisMonth
     ).toList()..sort((a, b) => a.payDay.compareTo(b.payDay));
   }
@@ -298,7 +329,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadAndRefresh() async {
     final prefs = await SharedPreferences.getInstance();
     String? savedData = prefs.getString('saved_debts');
-    
+    if (!mounted) return;
+
     if (savedData != null) {
       final List<dynamic> decoded = jsonDecode(savedData);
       setState(() {
@@ -311,15 +343,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _calculateTotals() {
-    double totalDebt = 0; 
+    double totalDebt = 0;
     double monthInstallment = 0;
     double totalSpending = 0;
     double totalPaid = 0;
 
-    for (var d in myDebts) { 
-      totalDebt += d.amount; 
-      double currentInstallment = (d.type == "Kredi") ? d.monthlyInstallment : d.amount;
-      monthInstallment += currentInstallment; 
+    for (var d in myDebts) {
+      totalDebt += d.amount;
+      double currentInstallment = (d.type == DebtType.loan) ? d.monthlyInstallment : d.amount;
+      monthInstallment += currentInstallment;
       if (d.isPaidThisMonth) {
         totalPaid += currentInstallment;
       }
@@ -335,16 +367,17 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (e) { debugPrint("Hive Hatası: $e"); }
 
-    setState(() { 
-      AppData.totalTargets = totalDebt; 
+    setState(() {
+      AppData.totalTargets = totalDebt;
       AppData.thisMonthInstallments = monthInstallment;
-      AppData.assigned = totalSpending; 
+      AppData.assigned = totalSpending;
       AppData.spent = totalPaid;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -360,18 +393,18 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "${_getGreeting()}, ${FirebaseAuth.instance.currentUser?.displayName ?? 'Kullanıcı'} 👋", 
+                "${_getGreeting()}, ${FirebaseAuth.instance.currentUser?.displayName ?? l.defaultUserName} 👋",
                 style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal)
               ),
               const Text(
-                "Vultra", 
+                "Vultra",
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)
               ),
             ],
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.person_outline_rounded, color: Colors.white), 
+              icon: const Icon(Icons.person_outline_rounded, color: Colors.white),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -380,7 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
               }
             ),
             IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white), 
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
               onPressed: _loadAndRefresh
             )
           ],
@@ -390,11 +423,11 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             children: [
               const SizedBox(height: 12),
-              _buildMotivationCard(), 
+              _buildMotivationCard(),
               const SizedBox(height: 12),
-              _buildSummarySection(), 
+              _buildSummarySection(),
               const SizedBox(height: 12),
-              _buildUpcomingSection(), 
+              _buildUpcomingSection(),
               const SizedBox(height: 12),
               _buildCollapsibleCalendar(),
               const SizedBox(height: 100)
@@ -406,23 +439,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMotivationCard() {
+    final l = context.l10n;
     double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
-    String message = "Finansal sağlığın yolunda! 🚀";
-    if (progress > 0.8) message = "Bu ay ödemelerin çoğunu tamamladın! 🎉";
+    String message = progress > 0.8 ? l.motivationMostlyPaid : l.motivationOnTrack;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.2))
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2))
       ),
       child: Row(
         children: [
           const CircleAvatar(
             radius: 18,
-            backgroundColor: Colors.white, 
+            backgroundColor: Colors.white,
             child: Icon(Icons.auto_awesome, color: Color(0xFF4361EE), size: 18)
           ),
           const SizedBox(width: 12),
@@ -440,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1), 
+              color: color.withValues(alpha: 0.1),
               shape: BoxShape.circle
             ),
             child: Icon(icon, color: color, size: 22),
@@ -452,15 +485,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- MODERNLEŞTİRİLMİŞ ÖZET BÖLÜMÜ (ANALİZ SAYFASI STİLİ) ---
   Widget _buildSummarySection() {
+    final l = context.l10n;
     double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
-    
+    final String monthTitle = DateFormat('MMMM yyyy', context.dateLocale).format(DateTime.now());
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white, 
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20)]
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -470,48 +504,50 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Şubat 2026 Özeti", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Icon(Icons.auto_graph_rounded, color: const Color(0xFF4361EE).withOpacity(0.7), size: 18),
+                Text(l.homeMonthSummary(monthTitle), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Icon(Icons.auto_graph_rounded, color: const Color(0xFF4361EE).withValues(alpha: 0.7), size: 18),
               ],
             ),
             const SizedBox(height: 15),
-            
-            // --- BÜYÜTÜLMÜŞ ve İKONLU KARTLAR ---
+
             GridView.count(
               padding: EdgeInsets.zero,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisCount: 2,
-              childAspectRatio: 1.4, // Kartları büyüttük
+              childAspectRatio: 1.4,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               children: [
-                _infoBox("Toplam Borç", "${_formatCurrency(AppData.totalTargets)}₺", Icons.account_balance_wallet, const Color(0xFF4361EE)),
-                _infoBox("Taksit", "${_formatCurrency(AppData.thisMonthInstallments)}₺", Icons.calendar_month, Colors.orange),
-                _infoBox("Harcamalar", "${_formatCurrency(AppData.assigned)}₺", Icons.shopping_bag, Colors.redAccent),
-                _infoBox("Ödenen", "${_formatCurrency(AppData.spent)}₺", Icons.check_circle, Colors.green),
+                _infoBox(l.homeTotalDebt, _m.moneyWhole(AppData.totalTargets), Icons.account_balance_wallet, const Color(0xFF4361EE),
+                    () => _showSummaryDetail(_SummaryDetail.totalDebt)),
+                _infoBox(l.homeInstallments, _m.moneyWhole(AppData.thisMonthInstallments), Icons.calendar_month, Colors.orange,
+                    () => _showSummaryDetail(_SummaryDetail.installments)),
+                _infoBox(l.homeSpending, _m.moneyWhole(AppData.assigned), Icons.shopping_bag, Colors.redAccent, null),
+                _infoBox(l.homePaid, _m.moneyWhole(AppData.spent), Icons.check_circle, Colors.green, null),
               ],
             ),
-            
+
             const SizedBox(height: 20),
-            
+
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _actionBtn("Harcama Ekle", Icons.add_shopping_cart_rounded, Colors.orange, () => _showQuickExpense()),
-                _actionBtn("Borç Öde", Icons.check_circle_outline_rounded, Colors.green, () => _showSummaryDetail("Bu Ayki Taksit")),
+                _actionBtn(l.homeAddExpense, Icons.add_shopping_cart_rounded, Colors.orange, () => _showQuickExpense()),
+                _actionBtn(l.homePayDebt, Icons.check_circle_outline_rounded, Colors.green, () => _showSummaryDetail(_SummaryDetail.installments)),
               ],
             ),
-            
+
             const SizedBox(height: 20),
-            
+
             Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Ödeme Tamamlama", style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600)),
-                    Text("%${(progress * 100).toStringAsFixed(0)}", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4361EE))),
+                    Text(l.homePaymentProgress, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600)),
+                    Text(NumberFormat.percentPattern(context.dateLocale).format(progress.clamp(0, 1)),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4361EE))),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -541,16 +577,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- YENİ MODERN KART TASARIMI ---
-  Widget _infoBox(String title, String value, IconData icon, Color color) {
+  Widget _infoBox(String title, String value, IconData icon, Color color, VoidCallback? onTap) {
     return GestureDetector(
-      onTap: () => _showSummaryDetail(title == "Taksit" ? "Bu Ayki Taksit" : title),
+      onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.08), blurRadius: 10, offset: const Offset(0, 4))],
-          border: Border.all(color: Colors.grey.withOpacity(0.05))
+          boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 4))],
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.05))
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -559,7 +594,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 10),
             FittedBox(
               child: Text(
-                value, 
+                value,
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.black87)
               )
             ),
@@ -572,6 +607,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showQuickExpense() {
+    final l = context.l10n;
     final TextEditingController amountCtrl = TextEditingController();
     String selectedCat = AppData.categories[1]['name'];
 
@@ -579,22 +615,24 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 24),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom, left: 24, right: 24, top: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text("Hızlı Harcama Ekle", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(l.quickExpenseTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
             TextField(
               controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(hintText: "Tutar (₺)", border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(hintText: l.amountHint(_m.symbol), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: selectedCat,
-              items: AppData.categories.map((c) => DropdownMenuItem(value: c['name'] as String, child: Text(c['name'] as String))).toList(),
+              initialValue: selectedCat,
+              items: AppData.categories
+                  .map((c) => DropdownMenuItem(value: c['name'] as String, child: Text(categoryLabel(l, c['name'] as String))))
+                  .toList(),
               onChanged: (v) => selectedCat = v!,
               decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
             ),
@@ -604,22 +642,23 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4361EE), 
+                  backgroundColor: const Color(0xFF4361EE),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))
                 ),
                 onPressed: () async {
                   if (amountCtrl.text.isNotEmpty) {
                     var box = Hive.box('spending');
                     await box.add({
-                      'amount': double.tryParse(amountCtrl.text) ?? 0.0,
+                      'amount': MarketSettings.parseDecimal(amountCtrl.text),
                       'category': selectedCat,
                       'date': DateTime.now().toIso8601String(),
                     });
-                    Navigator.pop(context);
+                    if (!sheetContext.mounted) return;
+                    Navigator.pop(sheetContext);
                     _loadAndRefresh();
                   }
                 },
-                child: const Text("Kaydet", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text(l.save, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(height: 30),
@@ -629,47 +668,50 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showSummaryDetail(String title) {
+  void _showSummaryDetail(_SummaryDetail detail) {
+    final l = context.l10n;
+    final String title = detail == _SummaryDetail.totalDebt ? l.homeTotalDebt : l.homeInstallments;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-      builder: (context) {
-        Widget content = const SizedBox();
+      builder: (sheetContext) {
+        Widget content;
 
-        if (title == "Toplam Borç") {
+        if (detail == _SummaryDetail.totalDebt) {
           content = Column(
-            children: myDebts.isEmpty 
-              ? [const Padding(padding: EdgeInsets.all(20), child: Text("Kayıtlı borç bulunamadı."))]
+            children: myDebts.isEmpty
+              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoDebts))]
               : myDebts.map((d) => ListTile(
                   leading: const Icon(Icons.account_balance_rounded, color: Colors.blueAccent),
                   title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(d.type),
-                  trailing: Text("${_formatCurrency(d.amount)}₺", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                  subtitle: Text(debtTypeLabel(l, d.type)),
+                  trailing: Text(_m.money(d.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
                 )).toList(),
           );
-        } 
-        else if (title == "Bu Ayki Taksit") {
+        } else {
           content = Column(
-            children: myDebts.isEmpty 
-              ? [const Padding(padding: EdgeInsets.all(20), child: Text("Bu ay taksit bulunmuyor."))]
+            children: myDebts.isEmpty
+              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoInstallments))]
               : myDebts.map((d) {
                   return ListTile(
                     leading: Icon(Icons.calendar_today, color: d.isPaidThisMonth ? Colors.green : Colors.orange),
                     title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(d.isPaidThisMonth ? "Ödendi" : "Ödeme Bekliyor"),
-                    trailing: d.isPaidThisMonth 
+                    subtitle: Text(d.isPaidThisMonth ? l.statusPaid : l.statusAwaitingPayment),
+                    trailing: d.isPaidThisMonth
                       ? const Icon(Icons.check_circle, color: Colors.green)
                       : ElevatedButton(
                           onPressed: () async {
                             d.isPaidThisMonth = true;
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.setString('saved_debts', jsonEncode(myDebts.map((e) => e.toJson()).toList()));
-                            Navigator.pop(context);
+                            if (!sheetContext.mounted) return;
+                            Navigator.pop(sheetContext);
                             _loadAndRefresh();
                           },
-                          child: const Text("Öde"),
+                          child: Text(l.pay),
                         ),
                   );
                 }).toList(),
@@ -688,7 +730,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))),
                 const SizedBox(height: 20),
-                Text("$title Detayları", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(l.detailsTitle(title), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const Divider(height: 30),
                 content,
                 const SizedBox(height: 30),
@@ -701,44 +743,45 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildUpcomingSection() {
+    final l = context.l10n;
     final upcoming = _getUpcomingDebts();
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white, 
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20)]
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
       ),
       child: Column(
         children: [
           ListTile(
             dense: true,
-            title: const Text("Yaklaşan Ödemeler", style: TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(l.homeUpcomingPayments, style: const TextStyle(fontWeight: FontWeight.bold)),
             trailing: Icon(_isUpcomingExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded),
             onTap: () => setState(() => _isUpcomingExpanded = !_isUpcomingExpanded),
           ),
           if (_isUpcomingExpanded)
-            upcoming.isEmpty 
-            ? const Padding(padding: EdgeInsets.all(20), child: Text("Ödeme yok.", style: TextStyle(fontSize: 12, color: Colors.grey)))
+            upcoming.isEmpty
+            ? Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoPayments, style: const TextStyle(fontSize: 12, color: Colors.grey)))
             : ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: upcoming.length,
                 itemBuilder: (context, index) {
                   final d = upcoming[index];
-                  // --- KREDİ KARTI SIFIR GÖZÜKME HATASI DÜZELTİLDİ ---
-                  double amountToShow = (d.type == "Kredi") ? d.monthlyInstallment : d.amount;
-                  String label = (d.type == "Kredi") ? "Kredi Taksiti" : "Kredi Kartı Borcu";
-                  
+                  final bool isLoan = d.type == DebtType.loan;
+                  double amountToShow = isLoan ? d.monthlyInstallment : d.amount;
+                  String label = isLoan ? l.loanInstallment : l.creditCardDebt;
+
                   return ListTile(
                     dense: true,
                     leading: CircleAvatar(
                       radius: 12,
-                      backgroundColor: Colors.red.withOpacity(0.1),
+                      backgroundColor: Colors.red.withValues(alpha: 0.1),
                       child: Text("${d.payDay}", style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold)),
                     ),
                     title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    subtitle: Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)), // EKLEDİĞİMİZ ETİKET
-                    trailing: Text("${_formatCurrency(amountToShow)}₺", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                    trailing: Text(_m.money(amountToShow), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   );
                 },
               ),
@@ -748,17 +791,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCollapsibleCalendar() {
+    final l = context.l10n;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white, 
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20)]
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
       ),
       child: Column(
         children: [
           ListTile(
             dense: true,
-            title: const Text("Ödeme Takvimi", style: TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(l.homePaymentCalendar, style: const TextStyle(fontWeight: FontWeight.bold)),
             trailing: Icon(_isCalendarExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded),
             onTap: () => setState(() => _isCalendarExpanded = !_isCalendarExpanded),
           ),
@@ -769,37 +813,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7, 
-                  mainAxisSpacing: 8, 
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 8,
                   crossAxisSpacing: 8
                 ),
                 itemCount: 31,
                 itemBuilder: (context, index) {
                   int day = index + 1;
-                  
-                  // --- YEŞİL RENK DÜZELTMESİ BURADA ---
+
                   List<Debt> daysDebts = myDebts.where((d) => d.payDay == day).toList();
                   bool hasDebt = daysDebts.isNotEmpty;
                   bool isFullyPaid = hasDebt && daysDebts.every((d) => d.isPaidThisMonth);
 
-                  Color boxColor = Colors.grey.withOpacity(0.05);
+                  Color boxColor = Colors.grey.withValues(alpha: 0.05);
                   Color textColor = Colors.black38;
 
                   if (isFullyPaid) {
-                    boxColor = Colors.green.withOpacity(0.2); // Ödendiyse Yeşil
+                    boxColor = Colors.green.withValues(alpha: 0.2);
                     textColor = Colors.green;
                   } else if (hasDebt) {
-                    boxColor = Colors.red.withOpacity(0.1); // Ödenmediyse Kırmızı
+                    boxColor = Colors.red.withValues(alpha: 0.1);
                     textColor = Colors.red;
                   }
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: boxColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text("$day", style: TextStyle(fontSize: 11, color: textColor, fontWeight: FontWeight.bold)),
+                  return GestureDetector(
+                    onTap: hasDebt ? () => _showDayDetails(day, daysDebts) : null,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: boxColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: Text("$day", style: TextStyle(fontSize: 11, color: textColor, fontWeight: FontWeight.bold)),
+                      ),
                     ),
                   );
                 },
@@ -810,9 +856,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Takvimdeki gün detayı; şu an hiçbir yerden açılmıyor, ileride bağlanacak.
-  // ignore: unused_element
   void _showDayDetails(int day, List<Debt> debts) {
+    final l = context.l10n;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -823,12 +868,13 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Ayın $day. Günü Ödemeleri", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(l.dayPaymentsTitle(day), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const Divider(height: 32),
             ...debts.map((d) => ListTile(
               title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
-              trailing: Text("${_formatCurrency(d.monthlyInstallment)}₺"),
-            )).toList(),
+              subtitle: Text(debtTypeLabel(l, d.type)),
+              trailing: Text(_m.money(d.type == DebtType.loan ? d.monthlyInstallment : d.amount)),
+            )),
             const SizedBox(height: 20),
           ],
         ),

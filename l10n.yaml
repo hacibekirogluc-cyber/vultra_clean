@@ -1,0 +1,6 @@
+# flutter gen-l10n ayarları. Çeviriler lib/l10n/*.arb dosyalarında; Türkçe şablon.
+# Üretilen app_localizations*.dart dosyaları `flutter pub get` sırasında oluşur.
+arb-dir: lib/l10n
+template-arb-file: app_tr.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false

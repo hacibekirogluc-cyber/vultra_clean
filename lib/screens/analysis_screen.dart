@@ -3,7 +3,11 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:convert';
+import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/labels.dart';
+import '../market.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -34,7 +38,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   final Color textDark = const Color(0xFF1A1A1A); // EKSİK OLAN BU EKLENDİ
   final Color textGrey = const Color(0xFF94A3B8); // BU DA LAZIM OLABİLİR EKLENDİ
   
-  final NumberFormat _currencyFormat = NumberFormat.currency(locale: "tr_TR", symbol: "₺", decimalDigits: 2);
+  MarketSettings get _m => MarketSettings.instance;
 
   @override
   void initState() {
@@ -47,7 +51,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
     String? savedData = prefs.getString('saved_debts');
-    if (savedData != null) {
+    if (savedData != null && mounted) {
       setState(() {
         _allDebts = jsonDecode(savedData);
       });
@@ -73,14 +77,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       var rd = item['date'];
       DateTime d = (rd is DateTime) ? rd : DateTime.tryParse(rd.toString()) ?? DateTime.now();
       if (d.month == _selectedDate.month && d.year == _selectedDate.year) {
-        spending += (item['amount'] ?? 0.0);
+        spending += ((item['amount'] ?? 0) as num).toDouble();
       }
     }
     // 2. Kredi Taksitleri (Kartları burada gidere katmıyoruz, harcamalar zaten spending'de var)
     double debtPayments = 0;
     for (var debt in _allDebts) {
-      if (debt['type'] == "Kredi") {
-        debtPayments += (debt['monthlyInstallment'] ?? 0.0);
+      if (debt['type'] == DebtType.loan) {
+        debtPayments += ((debt['monthlyInstallment'] ?? 0) as num).toDouble();
       }
     }
     return spending + debtPayments;
@@ -91,8 +95,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     double paid = 0;
     for (var item in spendingBox.values) {
       String cat = (item['category'] ?? "").toString().toLowerCase();
-      if (cat.contains("kredi") || cat.contains("banka") || cat.contains("borç")) {
-         paid += (item['amount'] ?? 0.0);
+      if (cat.contains("kredi") || cat.contains("banka") || cat.contains("borç") || cat.contains("loan") || cat.contains("debt")) {
+         paid += ((item['amount'] ?? 0) as num).toDouble();
       }
     }
     return paid;
@@ -100,10 +104,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FE),
       appBar: AppBar(
-        title: Text("Analiz", style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: Colors.black)),
+        title: Text(l.navAnalysis, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: Colors.black)),
         centerTitle: true, backgroundColor: Colors.transparent, elevation: 0,
         automaticallyImplyLeading: false,
       ),
@@ -118,6 +123,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- 1. ÖZET GÖRÜNÜMÜ ---
   Widget _buildSummaryView() {
+    final l = context.l10n;
     double inc = totalIncome;
     double exp = totalGider;
     int days = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
@@ -129,21 +135,21 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         children: [
           _buildDateNavigator((d) => setState(() => _selectedDate = d), _selectedDate, true),
           const SizedBox(height: 30),
-          Text("Net Akış", style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
-          Text(_currencyFormat.format(net), style: GoogleFonts.plusJakartaSans(fontSize: 38, fontWeight: FontWeight.w900, color: net >= 0 ? incomeGreen : expenseRed)),
+          Text(l.netFlow, style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
+          Text(_m.money(net), style: GoogleFonts.plusJakartaSans(fontSize: 38, fontWeight: FontWeight.w900, color: net >= 0 ? incomeGreen : expenseRed)),
           const SizedBox(height: 30),
           Row(children: [
-            Expanded(child: _miniStatCard("Gelir", inc, incomeGreen)),
+            Expanded(child: _miniStatCard(l.income, inc, incomeGreen)),
             const SizedBox(width: 15),
-            Expanded(child: _miniStatCard("Gider", exp, expenseRed)),
+            Expanded(child: _miniStatCard(l.expense, exp, expenseRed)),
           ]),
           const SizedBox(height: 30),
           Container(
             padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
             child: Column(children: [
-              _dailyRow("Günlük Ortalama Gelir", inc/days, incomeGreen),
+              _dailyRow(l.dailyAvgIncome, inc/days, incomeGreen),
               const Divider(height: 30),
-              _dailyRow("Günlük Ortalama Gider", exp/days, expenseRed),
+              _dailyRow(l.dailyAvgExpense, exp/days, expenseRed),
             ]),
           ),
           const SizedBox(height: 100),
@@ -154,6 +160,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- 2. RAPORLAR GÖRÜNÜMÜ ---
   Widget _buildReportsView() {
+    final l = context.l10n;
     return Column(
       children: [
         Padding(
@@ -161,9 +168,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-               _datePill("Başlangıç", _startDate, (d) => setState(() => _startDate = d)),
+               _datePill(_startDate, (d) => setState(() => _startDate = d)),
                const Icon(Icons.arrow_right_alt, color: Colors.grey),
-               _datePill("Bitiş", _endDate, (d) => setState(() => _endDate = d)),
+               _datePill(_endDate, (d) => setState(() => _endDate = d)),
             ],
           ),
         ),
@@ -172,9 +179,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Row(children: [
-            _subTabBtn("Harcamalar", 0),
-            _subTabBtn("Kredi Kartı Raporu", 1),
-            _subTabBtn("Kredi Raporu", 2),
+            _subTabBtn(l.reportSpending, 0),
+            _subTabBtn(l.reportCreditCards, 1),
+            _subTabBtn(l.reportLoans, 2),
           ]),
         ),
         
@@ -191,13 +198,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- 2.1 HARCAMALAR LİSTESİ ---
   Widget _buildDetailedSpendingList() {
+    final l = context.l10n;
     final filteredList = spendingBox.values.where((item) {
       DateTime d = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
       return d.isAfter(_startDate.subtract(const Duration(days: 1))) && 
              d.isBefore(_endDate.add(const Duration(days: 1)));
     }).toList();
 
-    if (filteredList.isEmpty) return _emptyState("Bu tarihlerde harcama yok.");
+    if (filteredList.isEmpty) return _emptyState(l.noSpendingInRange);
 
     Map<String, List<dynamic>> groupedMap = {};
     for (var item in filteredList) {
@@ -212,19 +220,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       itemBuilder: (context, index) {
         String category = groupedMap.keys.elementAt(index);
         List<dynamic> items = groupedMap[category]!;
-        double totalAmount = items.fold(0, (sum, item) => sum + (item['amount'] ?? 0));
+        double totalAmount = items.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)]),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10)]),
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
-              leading: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: _getCatColor(category).withOpacity(0.1), shape: BoxShape.circle), child: Icon(_getCatIcon(category), color: _getCatColor(category))),
-              title: Text(category, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              leading: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: _getCatColor(category).withValues(alpha: 0.1), shape: BoxShape.circle), child: Icon(_getCatIcon(category), color: _getCatColor(category))),
+              title: Text(categoryLabel(l, category), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_currencyFormat.format(totalAmount), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
-                  Text("${items.length} İşlem", style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  Text(_m.money(totalAmount), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
+                  Text(l.transactionCount(items.length), style: const TextStyle(fontSize: 10, color: Colors.grey)),
               ]),
               children: items.map((item) {
                 DateTime date = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
@@ -233,10 +241,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(DateFormat('d MMMM, HH:mm', 'tr_TR').format(date), style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                          Text(DateFormat('d MMMM, HH:mm', context.dateLocale).format(date), style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
                           if (item['note'] != null && item['note'].toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(item['note'], style: const TextStyle(fontSize: 13, color: Colors.black87))),
                       ]),
-                      Text(_currencyFormat.format(item['amount']), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                      Text(_m.money(item['amount'] as num), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
                   ]),
                 );
               }).toList(),
@@ -249,9 +257,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- 2.2 PRO KREDİ KARTI RAPORU ---
   Widget _buildProCreditCardReport() {
-    final cards = _allDebts.where((d) => d['type'] == "Kredi Kartı" || d['type'] == "Ek Hesap").toList();
-    
-    double totalDebt = cards.fold(0, (sum, item) => sum + (item['amount'] ?? 0));
+    final l = context.l10n;
+    final cards = _allDebts.where((d) => d['type'] == DebtType.creditCard || d['type'] == DebtType.overdraft).toList();
+
+    double totalDebt = cards.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
+    double totalLimit = cards.fold(0.0, (sum, item) => sum + ((item['limit'] ?? 0) as num).toDouble());
+    final double usage = totalLimit > 0 ? (totalDebt / totalLimit).clamp(0.0, 1.0) : 0.0;
     int cardCount = cards.length;
     double maxDebt = 0;
     String maxDebtBank = "-";
@@ -264,21 +275,38 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       }
     }
     
-    double minPayment = totalDebt * 0.20;
+    // Asgari ödeme banka ekranındaki kuralla aynı: TR %20/%40, ABD %2 (en az 25$).
+    double minPayment = 0;
+    for (var c in cards) {
+      final double amt = ((c['amount'] ?? 0) as num).toDouble();
+      if (c['type'] != DebtType.creditCard) {
+        minPayment += amt;
+      } else if (_m.isUS) {
+        minPayment += max(amt * 0.02, min(amt, 25.0));
+      } else {
+        minPayment += amt * ((((c['limit'] ?? 0) as num) > 100000) ? 0.40 : 0.20);
+      }
+    }
+    final List<int> statementDays = cards
+        .where((c) => c['type'] == DebtType.creditCard && c['statementDay'] != null)
+        .map((c) => c['statementDay'] as int)
+        .toSet()
+        .toList()
+      ..sort();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Toplam Kart Borcu", style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
+          Text(l.totalCardDebt, style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
-          Text(_currencyFormat.format(totalDebt), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
-          
+          Text(_m.money(totalDebt), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
+
           const SizedBox(height: 20),
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: 0.6, minHeight: 12, color: Colors.orange, backgroundColor: Colors.grey[200])),
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: usage, minHeight: 12, color: Colors.orange, backgroundColor: Colors.grey[200])),
           const SizedBox(height: 8),
-          const Align(alignment: Alignment.centerRight, child: Text("Kullanım Yoğunluğu", style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12))),
+          Align(alignment: Alignment.centerRight, child: Text(l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12))),
 
           const SizedBox(height: 30),
           
@@ -286,27 +314,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.5,
             children: [
-              _infoBox(Icons.credit_card, "$cardCount Adet", "Aktif Kart", primaryBlue),
-              _infoBox(Icons.star_border, _currencyFormat.format(maxDebt), "En Yüksek ($maxDebtBank)", Colors.redAccent),
-              _infoBox(Icons.savings_outlined, _currencyFormat.format(minPayment), "Tahmini Asgari", Colors.orange),
-              _infoBox(Icons.account_balance_wallet, _currencyFormat.format(totalDebt), "Toplam Borç", textDark), // ARTIK HATA VERMEYECEK
+              _infoBox(Icons.credit_card, "$cardCount", l.activeCards, primaryBlue),
+              _infoBox(Icons.star_border, _m.money(maxDebt), l.highestDebt(maxDebtBank), Colors.redAccent),
+              _infoBox(Icons.savings_outlined, _m.money(minPayment), l.estimatedMinimum, Colors.orange),
+              _infoBox(Icons.account_balance_wallet, _m.money(totalDebt), l.homeTotalDebt, textDark),
             ],
           ),
           
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(15)),
+            decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(15)),
             child: Row(
               children: [
                 const Icon(Icons.date_range, color: Colors.orange),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Hesap Kesim Dönemleri", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.deepOrange)),
-                      Text("Genellikle Ayın 1'i - 30'u Arası", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.deepOrange)),
+                      Text(l.statementDays, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.deepOrange)),
+                      Text(statementDays.isEmpty ? "-" : statementDays.join(", "), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.deepOrange)),
                     ],
                   ),
                 ),
@@ -320,24 +348,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- 2.3 KREDİ RAPORU ---
   Widget _buildLoanReport() {
-    final loans = _allDebts.where((d) => d['type'] == "Kredi").toList();
-    double total = loans.fold(0, (sum, item) => sum + item['amount']);
-    double monthly = loans.fold(0, (sum, item) => sum + item['monthlyInstallment']);
+    final l = context.l10n;
+    final loans = _allDebts.where((d) => d['type'] == DebtType.loan).toList();
+    double total = loans.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
+    double monthly = loans.fold(0.0, (sum, item) => sum + ((item['monthlyInstallment'] ?? 0) as num).toDouble());
     double paidTotal = totalPaidLoans;
+    final double paidRatio = (total + paidTotal) > 0 ? paidTotal / (total + paidTotal) : 0.0;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Toplam Borç Durumu", style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
+          Text(l.totalLoanStatus, style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
-          Text(_currencyFormat.format(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
-          
+          Text(_m.money(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
+
           const SizedBox(height: 20),
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: 0.15, minHeight: 12, color: incomeGreen, backgroundColor: Colors.grey[200])),
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: paidRatio, minHeight: 12, color: incomeGreen, backgroundColor: Colors.grey[200])),
           const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: Text("%${paidTotal > 0 ? ((paidTotal / (total + paidTotal))*100).toInt() : 0} Ödendi", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12))),
+          Align(alignment: Alignment.centerRight, child: Text(l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12))),
 
           const SizedBox(height: 30),
           
@@ -345,10 +375,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.5,
             children: [
-              _infoBox(Icons.account_balance, "${loans.length} Adet", "Aktif Kredi", primaryBlue),
-              _infoBox(Icons.calendar_today, _currencyFormat.format(monthly), "Aylık Taksit", Colors.orange),
-              _infoBox(Icons.check_circle_outline, _currencyFormat.format(paidTotal), "Toplam Ödenen", incomeGreen),
-              _infoBox(Icons.hourglass_bottom, _currencyFormat.format(total), "Kalan Borç", expenseRed),
+              _infoBox(Icons.account_balance, "${loans.length}", l.activeLoans, primaryBlue),
+              _infoBox(Icons.calendar_today, _m.money(monthly), l.monthlyInstallment, Colors.orange),
+              _infoBox(Icons.check_circle_outline, _m.money(paidTotal), l.totalPaid, incomeGreen),
+              _infoBox(Icons.hourglass_bottom, _m.money(total), l.remainingDebt, expenseRed),
             ],
           ),
           
@@ -364,7 +394,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Tahmini Bitiş Tarihi", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1B5E20))),
+                      Text(l.estimatedEndDate, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1B5E20))),
                       Text(_calcEndDate(total, monthly), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1B5E20))),
                     ],
                   ),
@@ -380,12 +410,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   // --- UI YARDIMCILARI ---
 
   Widget _buildMainNavigation() {
+    final l = context.l10n;
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20), padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)]),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.1), blurRadius: 10)]),
       child: Row(children: [
-        _navBtn("Özet", 0), 
-        _navBtn("Raporlar", 1), 
+        _navBtn(l.tabSummary, 0), 
+        _navBtn(l.tabReports, 1), 
       ]),
     );
   }
@@ -408,22 +439,23 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget _buildDateNavigator(Function(DateTime) onChange, DateTime date, bool isMonth) {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => onChange(DateTime(date.year, date.month - 1))),
-      Text(DateFormat(isMonth ? 'MMMM yyyy' : 'd MMM yyyy', 'tr_TR').format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+      Text(DateFormat(isMonth ? 'MMMM yyyy' : 'd MMM yyyy', context.dateLocale).format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => onChange(DateTime(date.year, date.month + 1))),
     ]);
   }
 
-  Widget _datePill(String label, DateTime date, Function(DateTime) onPick) {
+  Widget _datePill(DateTime date, ValueChanged<DateTime> onPick) {
     return GestureDetector(
       onTap: () async {
-        DateTime? picked = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(2023), lastDate: DateTime(2030));
+        final int y = DateTime.now().year;
+        DateTime? picked = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(y - 5), lastDate: DateTime(y + 5));
         if (picked != null) onPick(picked);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.grey.shade300)),
         child: Row(children: [
-          Text(DateFormat('d MMM', 'tr_TR').format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          Text(DateFormat('d MMM', context.dateLocale).format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           const SizedBox(width: 5),
           const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
         ]),
@@ -434,7 +466,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget _miniStatCard(String label, double val, Color col) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 10)]),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 10)]),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
@@ -442,18 +474,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           Text(label, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold, fontSize: 12)),
         ]),
         const SizedBox(height: 5),
-        FittedBox(child: Text(_currencyFormat.format(val), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20))),
+        FittedBox(child: Text(_m.money(val), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20))),
       ]),
     );
   }
 
   Widget _dailyRow(String title, double val, Color col) {
     return Row(children: [
-      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: col.withOpacity(0.1), borderRadius: BorderRadius.circular(8)), child: Icon(Icons.show_chart, color: col, size: 18)),
+      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: col.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)), child: Icon(Icons.show_chart, color: col, size: 18)),
       const SizedBox(width: 15),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
-        Text(_currencyFormat.format(val), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(_m.money(val), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       ]))
     ]);
   }
@@ -473,7 +505,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _infoBox(IconData icon, String val, String label, Color col) {
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 10)]),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 10)]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, color: col), const SizedBox(height: 8),
         FittedBox(child: Text(val, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
@@ -485,10 +517,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget _emptyState(String msg) => Center(child: Padding(padding: const EdgeInsets.all(20.0), child: Text(msg, style: const TextStyle(color: Colors.grey))));
 
   String _calcEndDate(double total, double monthly) {
-    if (monthly <= 0) return "Belirsiz";
-    int months = (total / monthly).ceil();
-    DateTime end = DateTime.now().add(Duration(days: months * 30));
-    return DateFormat('MMMM yyyy', 'tr_TR').format(end);
+    if (monthly <= 0) return context.l10n.unknown;
+    final int months = (total / monthly).ceil();
+    final DateTime now = DateTime.now();
+    return DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(now.year, now.month + months));
   }
   
   IconData _getCatIcon(String cat) {

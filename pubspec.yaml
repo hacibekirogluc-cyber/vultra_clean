@@ -60,5 +60,6 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+  generate: true # lib/l10n çevirilerinden AppLocalizations üretir
   assets:
     - assets/logos/

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../main.dart';
+import '../l10n/labels.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -44,18 +45,19 @@ class LoginScreen extends StatelessWidget {
       if (e.code == GoogleSignInExceptionCode.canceled) return; // kullanıcı iptal etti
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Google giriş hatası: ${e.description ?? e.code.name}")),
+        SnackBar(content: Text(context.l10n.googleSignInError(e.description ?? e.code.name))),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Google giriş hatası: $e")),
+        SnackBar(content: Text(context.l10n.googleSignInError(e.toString()))),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Scaffold(
       backgroundColor: bgDark,
       body: Stack(
@@ -63,7 +65,7 @@ class LoginScreen extends StatelessWidget {
           Positioned(
             top: -100,
             right: -100,
-            child: CircleAvatar(radius: 200, backgroundColor: primaryBlue.withOpacity(0.05)),
+            child: CircleAvatar(radius: 200, backgroundColor: primaryBlue.withValues(alpha: 0.05)),
           ),
           SafeArea(
             child: Padding(
@@ -81,7 +83,7 @@ class LoginScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(30),
                         boxShadow: [
-                          BoxShadow(color: primaryBlue.withOpacity(0.2), blurRadius: 40, spreadRadius: 5)
+                          BoxShadow(color: primaryBlue.withValues(alpha: 0.2), blurRadius: 40, spreadRadius: 5)
                         ],
                         image: const DecorationImage(
                           image: AssetImage('assets/logos/app_icon.png'),
@@ -102,7 +104,7 @@ class LoginScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    "Finansal verilerini tüm cihazlarında\ngüvende tut.",
+                    l.loginTagline,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       color: Colors.white54,
@@ -116,7 +118,7 @@ class LoginScreen extends StatelessWidget {
                   // APPLE GİRİŞ (şimdilik placeholder)
                   _authButton(
                     context,
-                    label: "Apple ile Devam Et",
+                    label: l.continueWithApple,
                     icon: FontAwesomeIcons.apple,
                     color: Colors.white,
                     textColor: Colors.black,
@@ -127,7 +129,7 @@ class LoginScreen extends StatelessWidget {
                   // GOOGLE GİRİŞ (ARTIK ÇALIŞIR)
                   _authButton(
                     context,
-                    label: "Google ile Devam Et",
+                    label: l.continueWithGoogle,
                     icon: FontAwesomeIcons.google,
                     color: const Color(0xFF1F1F1F),
                     textColor: Colors.white,
@@ -139,7 +141,7 @@ class LoginScreen extends StatelessWidget {
                   // MAIL İLE GİRİŞ
                   _authButton(
                     context,
-                    label: "Mail ile Devam Et",
+                    label: l.continueWithEmail,
                     icon: FontAwesomeIcons.envelope,
                     color: const Color(0xFF1F1F1F),
                     textColor: Colors.white,
@@ -151,28 +153,12 @@ class LoginScreen extends StatelessWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 16),
-
-                  // TELEFON İLE GİRİŞ
-                  _authButton(
-                    context,
-                    label: "Telefon ile Giriş Yap",
-                    icon: FontAwesomeIcons.phone,
-                    color: primaryBlue,
-                    textColor: Colors.white,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const PhoneAuthScreen()),
-                      );
-                    },
-                  ),
 
                   const Spacer(),
 
                   // ALT METİN
                   Text(
-                    "Giriş yaparak kullanım koşullarını kabul etmiş olursunuz.",
+                    l.loginTermsNotice,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(color: Colors.white24, fontSize: 11),
                   ),
@@ -243,7 +229,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
     if (email.isEmpty || pass.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email ve şifre boş olamaz.")),
+        SnackBar(content: Text(context.l10n.emailPasswordRequired)),
       );
       return;
     }
@@ -263,14 +249,17 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
         (_) => false,
       );
     } on FirebaseAuthException catch (e) {
-      String msg = "Hata: ${e.code}";
-      if (e.code == "user-not-found") msg = "Bu email ile kullanıcı yok.";
-      if (e.code == "wrong-password") msg = "Şifre yanlış.";
-      if (e.code == "email-already-in-use") msg = "Bu email zaten kayıtlı.";
-      if (e.code == "weak-password") msg = "Şifre çok zayıf (en az 6 karakter).";
-      if (e.code == "invalid-email") msg = "Email formatı hatalı.";
-
       if (!mounted) return;
+      final l = context.l10n;
+      String msg = l.errorWithCode(e.code);
+      if (e.code == "user-not-found") msg = l.authUserNotFound;
+      if (e.code == "wrong-password") msg = l.authWrongPassword;
+      // Yeni Firebase sürümleri yanlış e-posta/şifre için bu kodu döndürür
+      if (e.code == "invalid-credential") msg = l.authInvalidCredential;
+      if (e.code == "email-already-in-use") msg = l.authEmailInUse;
+      if (e.code == "weak-password") msg = l.authWeakPassword;
+      if (e.code == "invalid-email") msg = l.authInvalidEmail;
+
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -281,7 +270,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     final email = _email.text.trim();
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Şifre sıfırlamak için email gir.")),
+        SnackBar(content: Text(context.l10n.resetEnterEmail)),
       );
       return;
     }
@@ -289,18 +278,19 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Şifre sıfırlama maili gönderildi.")),
+        SnackBar(content: Text(context.l10n.resetEmailSent)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Mail gönderilemedi. Email doğru mu?")),
+        SnackBar(content: Text(context.l10n.resetEmailFailed)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Scaffold(
       backgroundColor: bgDark,
       appBar: AppBar(
@@ -317,7 +307,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _isLogin ? "Mail ile\nGiriş Yap" : "Mail ile\nKayıt Ol",
+              _isLogin ? l.emailSignInTitle : l.emailSignUpTitle,
               style: GoogleFonts.plusJakartaSans(
                 color: Colors.white,
                 fontSize: 32,
@@ -327,20 +317,20 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              "Email ve şifrenle devam et.",
+              l.emailSubtitle,
               style: GoogleFonts.plusJakartaSans(color: Colors.white54, fontSize: 16),
             ),
             const SizedBox(height: 30),
 
-            _field(controller: _email, hint: "Email", isPass: false),
+            _field(controller: _email, hint: l.emailHint, isPass: false),
             const SizedBox(height: 16),
-            _field(controller: _pass, hint: "Şifre", isPass: true),
+            _field(controller: _pass, hint: l.passwordHint, isPass: true),
 
             const SizedBox(height: 10),
             if (_isLogin)
               TextButton(
                 onPressed: _resetPassword,
-                child: const Text("Şifremi unuttum", style: TextStyle(color: Colors.white70)),
+                child: Text(l.forgotPassword, style: const TextStyle(color: Colors.white70)),
               ),
 
             const Spacer(),
@@ -355,7 +345,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 ),
                 onPressed: _loading ? null : _submit,
                 child: Text(
-                  _loading ? "Lütfen bekle..." : (_isLogin ? "GİRİŞ YAP" : "KAYIT OL"),
+                  _loading ? l.pleaseWait : (_isLogin ? l.signInButton : l.signUpButton),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                 ),
               ),
@@ -366,7 +356,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
               child: TextButton(
                 onPressed: () => setState(() => _isLogin = !_isLogin),
                 child: Text(
-                  _isLogin ? "Hesabın yok mu? Kayıt ol" : "Zaten hesabın var mı? Giriş yap",
+                  _isLogin ? l.noAccountSignUp : l.haveAccountSignIn,
                   style: const TextStyle(color: Colors.white70),
                 ),
               ),
@@ -395,182 +385,6 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
           hintStyle: const TextStyle(color: Colors.white24),
           border: InputBorder.none,
         ),
-      ),
-    );
-  }
-}
-
-// -------------------- TELEFON DOĞRULAMA EKRANI --------------------
-class PhoneAuthScreen extends StatefulWidget {
-  const PhoneAuthScreen({super.key});
-
-  @override
-  State<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
-}
-
-class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
-  final TextEditingController _phoneController = TextEditingController();
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color bgDark = const Color(0xFF0A0A0A);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Telefon Numaranı\nDoğrula",
-              style: GoogleFonts.plusJakartaSans(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              "Sana 6 haneli bir doğrulama kodu göndereceğiz.",
-              style: GoogleFonts.plusJakartaSans(color: Colors.white54, fontSize: 16),
-            ),
-            const SizedBox(height: 40),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1F1F1F),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white10),
-              ),
-              child: Row(
-                children: [
-                  const Text("🇹🇷 +90",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      autofocus: true,
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                      decoration: const InputDecoration(
-                        hintText: "5XX XXX XX XX",
-                        hintStyle: TextStyle(color: Colors.white24),
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const Spacer(),
-
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                onPressed: () => _showOTPSheet(),
-                child: const Text(
-                  "KOD GÖNDER",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showOTPSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF161616),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 30,
-          right: 30,
-          top: 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(10)),
-            ),
-            const SizedBox(height: 30),
-            Text("Doğrulama Kodu",
-                style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Text("${_phoneController.text} numarasına gelen kodu girin.",
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54)),
-            const SizedBox(height: 30),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(4, (index) => _otpBox()),
-            ),
-            const SizedBox(height: 40),
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const RootShell()));
-                },
-                child: Text("DOĞRULA VE GİRİŞ YAP",
-                    style: TextStyle(color: bgDark, fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _otpBox() {
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: const TextField(
-        textAlign: TextAlign.center,
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-        decoration: InputDecoration(counterText: "", border: InputBorder.none),
       ),
     );
   }

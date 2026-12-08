@@ -1,0 +1,361 @@
+{
+  "@@locale": "tr",
+  "appTitle": "Vultra",
+  "navHome": "Ana Sayfa",
+  "navPlan": "Plan",
+  "navSpending": "Harcama",
+  "navAccounts": "Hesaplar",
+  "navAnalysis": "Analiz",
+  "defaultUserName": "Kullanıcı",
+  "save": "Kaydet",
+  "pay": "Öde",
+  "cancel": "Vazgeç",
+  "ok": "TAMAM",
+  "done": "SEÇİMİ TAMAMLA",
+  "update": "GÜNCELLE",
+  "unknown": "Belirsiz",
+  "statusPaid": "Ödendi",
+  "statusAwaitingPayment": "Ödeme bekliyor",
+  "errorWithCode": "Hata: {code}",
+  "@errorWithCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "amountHint": "Tutar ({symbol})",
+  "@amountHint": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsTitle": "{title} Detayları",
+  "@detailsTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingMorning": "Günaydın",
+  "greetingAfternoon": "İyi günler",
+  "greetingEvening": "İyi akşamlar",
+  "motivationMostlyPaid": "Harika gidiyorsun, borçların büyük kısmı ödendi!",
+  "motivationOnTrack": "Bu ay planına sadık kal, başarabilirsin.",
+  "homeMonthSummary": "{month} Özeti",
+  "@homeMonthSummary": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTotalDebt": "Toplam Borç",
+  "homeInstallments": "Taksitler",
+  "homeSpending": "Harcamalar",
+  "homePaid": "Ödenen",
+  "homeAddExpense": "Harcama Ekle",
+  "homePayDebt": "Borç Öde",
+  "homePaymentProgress": "Ödeme İlerlemesi",
+  "quickExpenseTitle": "Hızlı Harcama",
+  "homeNoDebts": "Kayıtlı borç yok",
+  "homeNoInstallments": "Bu ay taksit yok",
+  "homeUpcomingPayments": "Yaklaşan Ödemeler",
+  "homeNoPayments": "Yaklaşan ödeme yok",
+  "loanInstallment": "Kredi taksiti",
+  "creditCardDebt": "Kredi kartı borcu",
+  "homePaymentCalendar": "Ödeme Takvimi",
+  "dayPaymentsTitle": "Ayın {day}. Günü Ödemeleri",
+  "@dayPaymentsTitle": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "catRent": "Kira",
+  "catFood": "Yemek",
+  "catGroceries": "Market",
+  "catCoffee": "Kahve",
+  "catFuel": "Yakıt",
+  "catBills": "Fatura",
+  "catSalary": "Maaş",
+  "catOther": "Diğer",
+  "debtCreditCard": "Kredi Kartı",
+  "debtLoan": "Kredi",
+  "debtOverdraftTR": "Ek Hesap / KMH",
+  "debtLineOfCredit": "Kredi Limiti",
+  "loanPersonal": "İhtiyaç",
+  "loanAuto": "Taşıt",
+  "loanMortgage": "Konut",
+  "loanStudent": "Öğrenim",
+  "unitGoldGram": "Gram Altın",
+  "unitGoldOunce": "Ons Altın",
+  "marketPickerTitle": "Para biriminizi seçin",
+  "marketPickerSubtitle": "Tutarlar ve piyasa bilgileri bu seçime göre gösterilir. Daha sonra profilden değiştirebilirsiniz.",
+  "marketTurkey": "Türkiye — Türk Lirası (₺)",
+  "marketUnitedStates": "ABD — ABD Doları ($)",
+  "marketChangeWarning": "Kayıtlı tutarlar dönüştürülmez; yalnızca para birimi simgesi ve piyasa bilgileri değişir.",
+  "googleSignInError": "Google ile giriş başarısız: {error}",
+  "@googleSignInError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "loginTagline": "Finansını tek yerden yönet.",
+  "continueWithApple": "Apple ile devam et",
+  "continueWithGoogle": "Google ile devam et",
+  "continueWithEmail": "E-posta ile devam et",
+  "loginTermsNotice": "Devam ederek Kullanım Koşulları ve Gizlilik Politikası'nı kabul etmiş olursunuz.",
+  "emailPasswordRequired": "E-posta ve şifre gerekli.",
+  "authUserNotFound": "Bu e-postayla kayıtlı kullanıcı yok.",
+  "authWrongPassword": "Şifre hatalı.",
+  "authInvalidCredential": "E-posta veya şifre hatalı.",
+  "authEmailInUse": "Bu e-posta zaten kullanımda.",
+  "authWeakPassword": "Şifre en az 6 karakter olmalı.",
+  "authInvalidEmail": "Geçersiz e-posta adresi.",
+  "resetEnterEmail": "Önce e-posta adresinizi yazın.",
+  "resetEmailSent": "Şifre sıfırlama bağlantısı gönderildi.",
+  "resetEmailFailed": "Sıfırlama e-postası gönderilemedi.",
+  "emailSignInTitle": "Giriş Yap",
+  "emailSignUpTitle": "Hesap Oluştur",
+  "emailSubtitle": "E-posta adresin ve şifrenle devam et.",
+  "emailHint": "E-posta",
+  "passwordHint": "Şifre",
+  "forgotPassword": "Şifremi unuttum",
+  "pleaseWait": "Lütfen bekleyin...",
+  "signInButton": "GİRİŞ YAP",
+  "signUpButton": "KAYIT OL",
+  "noAccountSignUp": "Hesabın yok mu? Kayıt ol",
+  "haveAccountSignIn": "Zaten hesabın var mı? Giriş yap",
+  "profileUpdated": "Profil güncellendi.",
+  "profileUpdatedVerifyEmail": "Profil güncellendi. Yeni e-postanı doğrulama bağlantısıyla onayla.",
+  "linkOpenFailed": "Bağlantı açılamadı.",
+  "deleteAccountTitle": "Hesabı Sil",
+  "deleteAccountBody": "Hesabın ve bu cihazdaki tüm verilerin kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+  "deleteAccountReauth": "Güvenlik için tekrar giriş yapıp yeniden deneyin.",
+  "deleteAccountConfirm": "Sil",
+  "profileAccountInfo": "Hesap Bilgileri",
+  "profilePreferences": "Tercihler",
+  "profileCurrency": "Para Birimi",
+  "profileLegal": "Yasal",
+  "privacyPolicy": "Gizlilik Politikası",
+  "termsOfUse": "Kullanım Koşulları",
+  "deleteMyAccount": "Hesabımı Sil",
+  "signOut": "Çıkış Yap",
+  "nameLabel": "Ad Soyad",
+  "planIncomes": "Gelirler",
+  "planInvestments": "Yatırımlar",
+  "planMarketLive": "PİYASA CANLI",
+  "planMyAssets": "Varlıklarım",
+  "planMonthlyNetIncome": "AYLIK NET GELİR",
+  "planTotalAssets": "TOPLAM VARLIK",
+  "planInvestmentRatio": "Yatırım Oranı",
+  "quoteUsd": "DOLAR",
+  "quoteEur": "EURO",
+  "quoteGoldGram": "GRAM ALTIN",
+  "quoteGoldOunce": "ONS ALTIN",
+  "quoteBrent": "BRENT PETROL",
+  "noRecords": "Bu ay için kayıt yok.",
+  "recurring": "Her ay",
+  "oneTime": "Tek seferlik",
+  "editIncome": "Gelir",
+  "editInvestment": "Yatırım",
+  "titleHint": "Başlık",
+  "isGrossSalary": "Brüt maaş mı?",
+  "grossAmountHint": "Brüt tutar",
+  "quantityHint": "Miktar",
+  "repeatMonthly": "Her ay tekrarla",
+  "selectPeriod": "Dönem Seçin",
+  "newExpense": "Yeni Harcama",
+  "editTransaction": "İşlemi Düzenle",
+  "noteHint": "Kısa bir not ekleyin...",
+  "selectCategory": "KATEGORİ SEÇİN",
+  "saveTransaction": "İŞLEMİ KAYDET",
+  "periodLabel": "DÖNEMLİK",
+  "mySpending": "Harcamalarım",
+  "totalSpending": "TOPLAM HARCAMA",
+  "transactionCount": "{count} İşlem",
+  "@transactionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionsHeader": "İŞLEMLER",
+  "noTransactionsYet": "Henüz işlem yok",
+  "transactionDeleted": "İşlem silindi",
+  "banksTitle": "Bankalar",
+  "banksEmptyTitle": "Hesaplarınız Güvende",
+  "banksEmptyBody": "Tüm borçlarını tek bir yerden\nyönetmeye başla.",
+  "addBankAccount": "Banka Hesabı Ekle",
+  "myAccounts": "Hesaplarım",
+  "groupCreditCards": "KREDİ KARTLARI",
+  "groupLoans": "AKTİF KREDİLER",
+  "groupOverdraftsTR": "EK HESAPLAR / KMH",
+  "groupLinesOfCredit": "KREDİ LİMİTLERİ",
+  "totalDebtCaps": "TOPLAM BORÇ",
+  "loanAmountLine": "Kredi: {amount}",
+  "@loanAmountLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "limitLine": "Limit: {amount}",
+  "@limitLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "availableLine": "Kullanılabilir: {amount}",
+  "@availableLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "totalLimit": "Toplam Limit",
+  "currentDebt": "Güncel Borç",
+  "availableLimit": "Kullanılabilir Limit",
+  "statementDay": "Hesap Kesim Günü",
+  "dueDay": "Son Ödeme Günü",
+  "dayOfMonth": "Ayın {day}. günü",
+  "@dayOfMonth": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "dayNumber": "{day}. gün",
+  "@dayNumber": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAfterStatement": "Kesimden {days} gün sonra",
+  "@daysAfterStatement": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAfterQuestion": "Kaç Gün Sonra?",
+  "makePayment": "ÖDEME YAP",
+  "paymentTitle": "{bank} Ödemesi",
+  "@paymentTitle": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "payFullStatement": "Dönem Borcunun Tamamı",
+  "payMinimum": "Asgari Tutar",
+  "payInstallment": "Taksit Öde",
+  "otherAmount": "Diğer Tutar",
+  "completePayment": "ÖDEMEYİ TAMAMLA",
+  "bankNameHint": "Banka adı",
+  "currentDebtCaps": "GÜNCEL BORÇ",
+  "totalAmountCaps": "TOPLAM TUTAR",
+  "cardDetails": "Kart Detayları",
+  "cardLimit": "Kart Limiti",
+  "dateSettings": "Tarih Ayarları",
+  "loanDetails": "Kredi Bilgileri",
+  "aprLabel": "Yıllık Faiz (APR)",
+  "monthlyRateLabel": "Aylık Faiz",
+  "termLabel": "Vade",
+  "monthsSuffix": "Ay",
+  "paidInstallments": "Ödenmiş Taksit",
+  "installmentDayHint": "Taksit günü (ayın kaçı?)",
+  "overdraftDetailsTR": "KMH Detayları",
+  "lineOfCreditDetails": "Kredi Limiti Detayları",
+  "paymentDayHint": "Ödeme günü",
+  "saveAccount": "HESABI KAYDET",
+  "monthlyInstallmentCaps": "AYLIK TAKSİT",
+  "calculatedAmount": "Hesaplanan Tutar",
+  "defaultBankAccountName": "Banka Hesabı",
+  "otherBank": "Diğer",
+  "selectBank": "Banka Seçin",
+  "accountType": "Hesap Türü",
+  "newCreditCard": "Yeni Kredi Kartı",
+  "newLoan": "Yeni Kredi",
+  "paymentDayLine": "Ödeme: Ayın {day}. günü",
+  "@paymentDayLine": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "paidCaps": "ÖDENDİ",
+  "payArrow": "ÖDE >",
+  "editTitle": "{name} Düzenle",
+  "@editTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingDebt": "Kalan Borç",
+  "totalTerm": "Toplam Vade",
+  "netFlow": "Net Akış",
+  "income": "Gelir",
+  "expense": "Gider",
+  "dailyAvgIncome": "Günlük Ortalama Gelir",
+  "dailyAvgExpense": "Günlük Ortalama Gider",
+  "reportSpending": "Harcamalar",
+  "reportCreditCards": "Kredi Kartı Raporu",
+  "reportLoans": "Kredi Raporu",
+  "noSpendingInRange": "Bu tarihlerde harcama yok.",
+  "totalCardDebt": "Toplam Kart Borcu",
+  "limitUsage": "Limit kullanımı: {percent}",
+  "@limitUsage": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "activeCards": "Aktif Kart",
+  "highestDebt": "En Yüksek ({bank})",
+  "@highestDebt": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "estimatedMinimum": "Tahmini Asgari",
+  "statementDays": "Hesap Kesim Günleri",
+  "totalLoanStatus": "Toplam Borç Durumu",
+  "percentPaid": "{percent} ödendi",
+  "@percentPaid": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "activeLoans": "Aktif Kredi",
+  "monthlyInstallment": "Aylık Taksit",
+  "totalPaid": "Toplam Ödenen",
+  "estimatedEndDate": "Tahmini Bitiş Tarihi",
+  "tabSummary": "Özet",
+  "tabReports": "Raporlar"
+}

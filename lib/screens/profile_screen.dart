@@ -3,9 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/labels.dart';
+import '../market.dart';
+import '../notification_service.dart';
+import '../widgets/market_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,7 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final user = FirebaseAuth.instance.currentUser;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
-  
+
   File? _image;
   String? _imagePath;
 
@@ -26,11 +32,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _loadInitialData();
+    MarketSettings.instance.addListener(_onMarketChanged);
   }
 
-  // Verileri ve Fotoğraf Yolunu Yükle
+  @override
+  void dispose() {
+    MarketSettings.instance.removeListener(_onMarketChanged);
+    _nameController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _onMarketChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _loadInitialData() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _nameController.text = user?.displayName ?? prefs.getString('user_name') ?? "";
       _emailController.text = user?.email ?? prefs.getString('user_email') ?? "";
@@ -41,24 +60,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  // --- FOTOĞRAF SEÇ VE KAYDET ---
   Future<void> _pickImage() async {
     final picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(source: ImageSource.gallery, maxWidth: 500);
-    
+
     if (pickedFile != null) {
       final prefs = await SharedPreferences.getInstance();
       setState(() {
         _image = File(pickedFile.path);
         _imagePath = pickedFile.path;
       });
-      // Fotoğraf yolunu kalıcı olarak kaydet
       await prefs.setString('profile_image_path', pickedFile.path);
     }
   }
 
-  // --- PROFİL GÜNCELLEME ---
   Future<void> _updateProfile() async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await user?.updateDisplayName(_nameController.text);
       final prefs = await SharedPreferences.getInstance();
@@ -71,45 +89,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await user?.verifyBeforeUpdateEmail(_emailController.text);
       }
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(emailChanged
-            ? "Profil güncellendi. Yeni e-postanıza gelen bağlantıyı onaylayın. ✉️"
-            : "Profil güncellendi! ✅"),
+      messenger.showSnackBar(SnackBar(
+        content: Text(emailChanged ? l.profileUpdatedVerifyEmail : l.profileUpdated),
       ));
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: ${e.toString()}")));
+      messenger.showSnackBar(SnackBar(content: Text(l.errorWithCode(e.toString()))));
     }
   }
 
   Future<void> _launchURL(String urlString) async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
     final Uri url = Uri.parse(urlString);
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Link açılamadı.")));
+      messenger.showSnackBar(SnackBar(content: Text(l.linkOpenFailed)));
     }
   }
 
+  /// Hesap silinince cihazdaki tüm finans verisi de silinir; ekranda
+  /// "verilerim silinecek" denildiği için yalnızca Firebase hesabı yetmez.
+  Future<void> _wipeLocalData() async {
+    for (final name in const ['incomes', 'investments', 'spending', 'settings', 'transactions']) {
+      if (Hive.isBoxOpen(name)) await Hive.box(name).clear();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    await NotificationService.cancelAll();
+  }
+
   void _showDeleteAccountDialog() {
+    final l = context.l10n;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text("Hesabı Sil"),
-        content: const Text("Tüm verileriniz kalıcı olarak silinecek. Bu işlem geri alınamaz."),
+        title: Text(l.deleteAccountTitle),
+        content: Text(l.deleteAccountBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Vazgeç")),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(l.cancel)),
           TextButton(
             onPressed: () async {
+              final navigator = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
               try {
                 await user?.delete();
-                if (!mounted) return;
-                Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-              } catch (e) {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Yeniden giriş yapmalısınız.")));
+                await _wipeLocalData();
+                navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+              } on FirebaseAuthException catch (e) {
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                messenger.showSnackBar(SnackBar(
+                  content: Text(e.code == 'requires-recent-login' ? l.deleteAccountReauth : l.errorWithCode(e.code)),
+                ));
               }
             },
-            child: const Text("Verilerimi Sil", style: TextStyle(color: Colors.red)),
+            child: Text(l.deleteAccountConfirm, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -118,7 +151,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     const Color primaryBlue = Color(0xFF4361EE);
+    final MarketSettings market = MarketSettings.instance;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FE),
@@ -131,36 +166,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSectionTitle("HESAP BİLGİLERİ"),
+                  _buildSectionTitle(l.profileAccountInfo),
                   _buildInputCard(),
-                  
+
                   const SizedBox(height: 25),
                   _buildSaveButton(primaryBlue),
-                  
+
                   const SizedBox(height: 40),
-                  _buildSectionTitle("YASAL & DOKÜMANTASYON"),
-                  _buildModernItem("Gizlilik Politikası", CupertinoIcons.doc_text, Colors.blue, () {
+                  _buildSectionTitle(l.profilePreferences),
+                  _buildModernItem(
+                    l.profileCurrency,
+                    CupertinoIcons.money_dollar_circle,
+                    Colors.green,
+                    () => showMarketPicker(context),
+                    trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
+                  ),
+
+                  const SizedBox(height: 30),
+                  _buildSectionTitle(l.profileLegal),
+                  _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, Colors.blue, () {
                     _launchURL("https://doc-hosting.flycricket.io/vultra-privacy-policy/3de41148-a0ba-45f7-adb7-ba6fd75a82eb/privacy");
                   }),
-                  _buildModernItem("Kullanım Koşulları", CupertinoIcons.shield, Colors.blueGrey, () {
+                  _buildModernItem(l.termsOfUse, CupertinoIcons.shield, Colors.blueGrey, () {
                     _launchURL("https://doc-hosting.flycricket.io/vultra-terms-of-use/7a585d76-0157-4511-a0f5-7f66795ecaf4/terms");
                   }),
 
                   const SizedBox(height: 30),
                   const Divider(),
-                  
+
                   ListTile(
                     onTap: _showDeleteAccountDialog,
                     leading: const Icon(CupertinoIcons.person_badge_minus, color: Colors.redAccent),
-                    title: const Text("Hesabımı Sil", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                    title: Text(l.deleteMyAccount, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
                     trailing: const Icon(Icons.chevron_right, color: Colors.redAccent),
                   ),
 
                   Center(
                     child: TextButton.icon(
-                      onPressed: () => FirebaseAuth.instance.signOut().then((_) => Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false)),
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        await FirebaseAuth.instance.signOut();
+                        navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+                      },
                       icon: const Icon(Icons.logout, color: Colors.grey),
-                      label: const Text("Oturumu Kapat", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                      label: Text(l.signOut, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 50),
@@ -181,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [color, color.withOpacity(0.8)], begin: Alignment.topLeft),
+            gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.8)], begin: Alignment.topLeft),
           ),
           child: Center(
             child: Stack(
@@ -219,6 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildInputCard() {
+    final l = context.l10n;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
@@ -226,12 +276,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           TextField(
             controller: _nameController,
-            decoration: const InputDecoration(labelText: "İsim", prefixIcon: Icon(CupertinoIcons.person), border: InputBorder.none),
+            decoration: InputDecoration(labelText: l.nameLabel, prefixIcon: const Icon(CupertinoIcons.person), border: InputBorder.none),
           ),
           const Divider(),
           TextField(
             controller: _emailController,
-            decoration: const InputDecoration(labelText: "E-posta", prefixIcon: Icon(CupertinoIcons.mail), border: InputBorder.none),
+            decoration: InputDecoration(labelText: l.emailHint, prefixIcon: const Icon(CupertinoIcons.mail), border: InputBorder.none),
           ),
         ],
       ),
@@ -245,19 +295,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: ElevatedButton(
         onPressed: _updateProfile,
         style: ElevatedButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-        child: const Text("KAYDET", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        child: Text(context.l10n.save.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
     );
   }
 
-  Widget _buildModernItem(String title, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildModernItem(String title, IconData icon, Color color, VoidCallback onTap, {String? trailingText}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
       child: ListTile(
         leading: Icon(icon, color: color),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        trailing: const Icon(Icons.chevron_right, size: 20),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (trailingText != null)
+              Text(trailingText, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+            const Icon(Icons.chevron_right, size: 20),
+          ],
+        ),
         onTap: onTap,
       ),
     );
