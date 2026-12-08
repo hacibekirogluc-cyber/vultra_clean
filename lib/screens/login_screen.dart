@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../apple_auth.dart';
 import '../main.dart';
 import '../l10n/labels.dart';
 
@@ -51,6 +54,23 @@ class LoginScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.googleSignInError(e.toString()))),
+      );
+    }
+  }
+
+  Future<void> _signInWithApple(BuildContext context) async {
+    try {
+      final result = await AppleAuth.signIn();
+      if (result == null || !context.mounted) return; // kullanıcı iptal etti
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const RootShell()),
+        (_) => false,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.appleSignInError(e.toString()))),
       );
     }
   }
@@ -115,18 +135,20 @@ class LoginScreen extends StatelessWidget {
 
                   const Spacer(flex: 2),
 
-                  // APPLE GİRİŞ (şimdilik placeholder)
-                  _authButton(
-                    context,
-                    label: l.continueWithApple,
-                    icon: FontAwesomeIcons.apple,
-                    color: Colors.white,
-                    textColor: Colors.black,
-                    onTap: () => debugPrint("Apple login (sonra bağlayacağız)"),
-                  ),
-                  const SizedBox(height: 16),
+                  // APPLE GİRİŞ (yalnızca iOS; Android'de web akışı gerekir)
+                  if (Platform.isIOS) ...[
+                    _authButton(
+                      context,
+                      label: l.continueWithApple,
+                      icon: FontAwesomeIcons.apple,
+                      color: Colors.white,
+                      textColor: Colors.black,
+                      onTap: () => _signInWithApple(context),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
-                  // GOOGLE GİRİŞ (ARTIK ÇALIŞIR)
+                  // GOOGLE GİRİŞ
                   _authButton(
                     context,
                     label: l.continueWithGoogle,

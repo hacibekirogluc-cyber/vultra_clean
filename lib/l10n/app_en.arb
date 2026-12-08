@@ -224,5 +224,6 @@
   "totalPaid": "Total Paid",
   "estimatedEndDate": "Estimated Payoff Date",
   "tabSummary": "Summary",
-  "tabReports": "Reports"
+  "tabReports": "Reports",
+  "appleSignInError": "Apple sign-in failed: {error}"
 }

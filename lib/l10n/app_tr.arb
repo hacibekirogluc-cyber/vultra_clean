@@ -357,5 +357,13 @@
   "totalPaid": "Toplam Ödenen",
   "estimatedEndDate": "Tahmini Bitiş Tarihi",
   "tabSummary": "Özet",
-  "tabReports": "Raporlar"
+  "tabReports": "Raporlar",
+  "appleSignInError": "Apple ile giriş başarısız: {error}",
+  "@appleSignInError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

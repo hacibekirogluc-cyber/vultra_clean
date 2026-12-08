@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../apple_auth.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../notification_service.dart';
@@ -131,8 +132,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () async {
               final navigator = Navigator.of(context);
               final messenger = ScaffoldMessenger.of(context);
+              final current = FirebaseAuth.instance.currentUser;
               try {
-                await user?.delete();
+                // Apple ile girenlerde App Store, silmeden önce Apple jetonlarının
+                // iptal edilmesini ister; bu adım oturumu da tazeler.
+                if (AppleAuth.isAppleUser(current)) {
+                  final bool ok = await AppleAuth.reauthenticateAndRevoke(current!);
+                  if (!ok) {
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    return; // kullanıcı Apple onayını iptal etti
+                  }
+                }
+                await current?.delete();
                 await _wipeLocalData();
                 navigator.pushNamedAndRemoveUntil('/login', (route) => false);
               } on FirebaseAuthException catch (e) {
@@ -140,6 +151,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 messenger.showSnackBar(SnackBar(
                   content: Text(e.code == 'requires-recent-login' ? l.deleteAccountReauth : l.errorWithCode(e.code)),
                 ));
+              } catch (e) {
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                messenger.showSnackBar(SnackBar(content: Text(l.errorWithCode(e.toString()))));
               }
             },
             child: Text(l.deleteAccountConfirm, style: const TextStyle(color: Colors.red)),
