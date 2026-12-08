@@ -1,0 +1,58 @@
+# Codemagic derleme ayarları.
+#
+# Gizli değerler bu dosyada yer almaz; Codemagic arayüzünde tutulur:
+#   - App Store Connect API anahtarı: Team/Personal settings → Integrations →
+#     Developer Portal, adı "codemagic" olmalı (aşağıdaki integrations satırı).
+#   - RevenueCat SDK anahtarı: uygulamanın Environment variables bölümünde
+#     "revenuecat" grubuna, Secure işaretli RC_IOS_KEY değişkeni.
+
+workflows:
+  ios-release:
+    name: iOS Release (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      groups:
+        - revenuecat
+      vars:
+        APP_STORE_APPLE_ID: 6759369785
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.vultrafinance.app
+      flutter: 3.50.2
+      xcode: latest
+      cocoapods: default
+    # triggering bölümü yok: derleme sadece elle başlatılır.
+    scripts:
+      - name: RevenueCat anahtarını kontrol et
+        script: |
+          if [ -z "$RC_IOS_KEY" ]; then
+            echo "RC_IOS_KEY tanımlı değil: 'revenuecat' grubuna ekleyin." >&2
+            exit 1
+          fi
+      - name: Flutter paketleri
+        script: flutter pub get
+      - name: Analiz ve testler
+        script: |
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: CocoaPods
+        script: cd ios && pod install --repo-update
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles
+      - name: IPA derle
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          flutter build ipa --release \
+            --build-number=$((LATEST + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=RC_IOS_KEY=$RC_IOS_KEY
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
