@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../premium.dart';
+import '../widgets/premium_gate.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -45,7 +47,45 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     super.initState();
     incomeBox = Hive.box('incomes');
     spendingBox = Hive.box('spending');
+    PremiumService.instance.addListener(_onPremiumChanged);
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    PremiumService.instance.removeListener(_onPremiumChanged);
+    super.dispose();
+  }
+
+  void _onPremiumChanged() {
+    if (!mounted) return;
+    setState(() {
+      // Premium bitince sınır dışındaki görünümden bu aya / harcama raporuna dön.
+      if (!FreeLimits.isPremium) {
+        final now = DateTime.now();
+        _selectedDate = now;
+        _startDate = DateTime(now.year, now.month, 1);
+        _endDate = DateTime(now.year, now.month + 1, 0);
+        if (_reportSubTab == 1) _reportSubTab = 0;
+      }
+    });
+  }
+
+  /// Ücretsiz sürümde yalnızca bu ay; başka bir aya geçmek Premium ister.
+  void _changeMonth(DateTime d) {
+    if (!FreeLimits.canViewMonth(d)) {
+      showPremiumGate(context, context.l10n.limitAnalysisHistory);
+      return;
+    }
+    setState(() => _selectedDate = d);
+  }
+
+  void _pickRangeDate(DateTime d, ValueChanged<DateTime> apply) {
+    if (!FreeLimits.canViewMonth(d)) {
+      showPremiumGate(context, context.l10n.limitAnalysisHistory);
+      return;
+    }
+    setState(() => apply(d));
   }
 
   Future<void> _loadData() async {
@@ -133,7 +173,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         children: [
-          _buildDateNavigator((d) => setState(() => _selectedDate = d), _selectedDate, true),
+          _buildDateNavigator(_changeMonth, _selectedDate, true),
           const SizedBox(height: 30),
           Text(l.netFlow, style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
           Text(_m.money(net), style: GoogleFonts.plusJakartaSans(fontSize: 38, fontWeight: FontWeight.w900, color: net >= 0 ? incomeGreen : expenseRed)),
@@ -168,9 +208,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-               _datePill(_startDate, (d) => setState(() => _startDate = d)),
+               _datePill(_startDate, (d) => _pickRangeDate(d, (v) => _startDate = v)),
                const Icon(Icons.arrow_right_alt, color: Colors.grey),
-               _datePill(_endDate, (d) => setState(() => _endDate = d)),
+               _datePill(_endDate, (d) => _pickRangeDate(d, (v) => _endDate = v)),
             ],
           ),
         ),
@@ -180,7 +220,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Row(children: [
             _subTabBtn(l.reportSpending, 0),
-            _subTabBtn(l.reportCreditCards, 1),
+            _subTabBtn(l.reportCreditCards, 1, premiumOnly: true),
             _subTabBtn(l.reportLoans, 2),
           ]),
         ),
@@ -490,15 +530,28 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     ]);
   }
 
-  Widget _subTabBtn(String label, int idx) {
+  Widget _subTabBtn(String label, int idx, {bool premiumOnly = false}) {
     bool isSel = _reportSubTab == idx;
+    final bool locked = premiumOnly && !FreeLimits.isPremium;
     return GestureDetector(
-      onTap: () => setState(() => _reportSubTab = idx),
+      onTap: () {
+        if (locked) {
+          showPremiumGate(context, context.l10n.limitCardReport);
+          return;
+        }
+        setState(() => _reportSubTab = idx);
+      },
       child: Container(
         margin: const EdgeInsets.only(right: 10),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(color: isSel ? const Color(0xFFD8E5FF) : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: isSel ? primaryBlue : Colors.grey.shade200)),
-        child: Text(label, style: TextStyle(color: isSel ? primaryBlue : Colors.black, fontWeight: FontWeight.bold, fontSize: 12)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (locked) ...[
+            const Icon(Icons.lock_rounded, size: 13, color: Colors.orange),
+            const SizedBox(width: 5),
+          ],
+          Text(label, style: TextStyle(color: isSel ? primaryBlue : Colors.black, fontWeight: FontWeight.bold, fontSize: 12)),
+        ]),
       ),
     );
   }

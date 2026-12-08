@@ -466,5 +466,18 @@
   },
   "manageSubscription": "Aboneliği Yönet",
   "premiumActiveShort": "Aktif",
-  "premiumUpgrade": "Yükselt"
+  "premiumUpgrade": "Yükselt",
+  "premiumFeatureTitle": "Premium özelliği",
+  "goPremium": "Premium'a Geç",
+  "notNow": "Şimdi değil",
+  "limitAccountsReached": "Ücretsiz sürümde en fazla {count} kart veya kredi ekleyebilirsin. Sınırsız hesap için Premium'a geç.",
+  "@limitAccountsReached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "limitAnalysisHistory": "Ücretsiz sürümde analiz yalnızca bu ay için. Geçmiş aylar ve tarih aralıkları Premium'da.",
+  "limitCardReport": "Kredi kartı raporu Premium'a özel."
 }

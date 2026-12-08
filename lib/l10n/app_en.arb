@@ -254,5 +254,11 @@
   "expiresOn": "Your subscription ends on {date}.",
   "manageSubscription": "Manage Subscription",
   "premiumActiveShort": "Active",
-  "premiumUpgrade": "Upgrade"
+  "premiumUpgrade": "Upgrade",
+  "premiumFeatureTitle": "Premium feature",
+  "goPremium": "Go Premium",
+  "notNow": "Not now",
+  "limitAccountsReached": "The free version allows up to {count} cards or loans. Go Premium for unlimited accounts.",
+  "limitAnalysisHistory": "The free version shows analysis for the current month only. Past months and custom ranges are in Premium.",
+  "limitCardReport": "The credit card report is a Premium feature."
 }

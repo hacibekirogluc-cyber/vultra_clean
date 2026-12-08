@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../premium.dart';
+import '../widgets/premium_gate.dart';
 
 // --- GELİŞMİŞ BORÇ MODELİ ---
 class Debt {
@@ -174,11 +176,27 @@ class _BankaScreenState extends State<BankaScreen> {
   @override
   void initState() {
     super.initState();
+    PremiumService.instance.addListener(_onPremiumChanged);
     _loadFromDisk().then((_) => _checkAndResetMonthlyPayments());
+  }
+
+  void _onPremiumChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Ücretsiz sürümde en fazla [FreeLimits.maxAccounts] hesap. Daha fazlası
+  /// olan eski kullanıcıların kayıtları korunur; yalnızca yeni ekleme kapanır.
+  void _startAddAccount() {
+    if (!FreeLimits.canAddAccount(myDebts.length)) {
+      showPremiumGate(context, context.l10n.limitAccountsReached(FreeLimits.maxAccounts));
+      return;
+    }
+    setState(() => _showBankSelection = true);
   }
 
   @override
   void dispose() {
+    PremiumService.instance.removeListener(_onPremiumChanged);
     for (final c in [_amountController, _limitController, _rateController, _termController, _dayController, _customBankNameController, _paymentController, _paidMonthsController]) {
       c.dispose();
     }
@@ -303,7 +321,7 @@ class _BankaScreenState extends State<BankaScreen> {
                 const SizedBox(height: 12),
                 Text(l.banksEmptyBody, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15, height: 1.5)),
                 const SizedBox(height: 35),
-                _buildActionButton(l.addBankAccount, () => setState(() => _showBankSelection = true)),
+                _buildActionButton(l.addBankAccount, _startAddAccount),
               ],
             ),
           ),
@@ -338,7 +356,7 @@ class _BankaScreenState extends State<BankaScreen> {
                   ],
                 ),
                 GestureDetector(
-                  onTap: () => setState(() => _showBankSelection = true),
+                  onTap: _startAddAccount,
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]),
