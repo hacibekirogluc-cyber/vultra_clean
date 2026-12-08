@@ -19,7 +19,8 @@ class LoginScreen extends StatelessWidget {
     try {
       // google_sign_in 7: initialize uygulama ömründe bir kez çağrılmalı
       final GoogleSignIn signIn = GoogleSignIn.instance;
-      await _googleInit ??= signIn.initialize();
+      _googleInit ??= signIn.initialize();
+      await _googleInit;
 
       // Google hesabı seçtir (iptal edilirse GoogleSignInException fırlatır)
       final GoogleSignInAccount googleUser = await signIn.authenticate();
@@ -188,7 +189,7 @@ class LoginScreen extends StatelessWidget {
   Widget _authButton(
     BuildContext context, {
     required String label,
-    required IconData icon,
+    required FaIconData icon, // font_awesome_flutter 11: simgeler FaIconData tipinde
     required Color color,
     required Color textColor,
     required VoidCallback onTap,

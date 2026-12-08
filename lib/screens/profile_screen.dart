@@ -61,16 +61,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _updateProfile() async {
     try {
       await user?.updateDisplayName(_nameController.text);
-      if (_emailController.text != user?.email) {
-        await user?.updateEmail(_emailController.text);
-      }
-      
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('user_name', _nameController.text);
-      await prefs.setString('user_email', _emailController.text);
+
+      // firebase_auth 7: e-posta doğrudan değiştirilemez; yeni adrese doğrulama
+      // bağlantısı gider, kullanıcı onaylayınca e-posta güncellenir.
+      final bool emailChanged = _emailController.text != user?.email;
+      if (emailChanged) {
+        await user?.verifyBeforeUpdateEmail(_emailController.text);
+      }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Profil güncellendi! ✅")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(emailChanged
+            ? "Profil güncellendi. Yeni e-postanıza gelen bağlantıyı onaylayın. ✉️"
+            : "Profil güncellendi! ✅"),
+      ));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: ${e.toString()}")));
     }

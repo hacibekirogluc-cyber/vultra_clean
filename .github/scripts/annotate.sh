@@ -9,7 +9,7 @@ title=$1 file=$2 outcome=$3
 
 if [ "$title" = "analyze" ]; then
   infos=$(grep -c ' info • ' "$file" || true)
-  body=$(grep -E ' (error|warning) • ' "$file" | sed -E 's/^ +//; s#/home/runner/work/[^ ]+/lib/#lib/#')
+  body=$(grep -E '^ *(error|warning) • ' "$file" | sed -E 's/^ +//; s#/home/runner/work/[^ ]+/lib/#lib/#')
   body="${body}"$'\n'"(info sayısı: ${infos}) $(grep -E 'issues? found|No issues found' "$file")"
 elif [ "$title" = "pub get" ] && [ "$outcome" = "success" ]; then
   body=$(grep -E '^(Changed|Got) ' "$file")
