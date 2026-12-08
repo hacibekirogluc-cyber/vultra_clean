@@ -1,30 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vultra_clean/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('Debt JSON', () {
+    test('toJson ve fromJson veriyi kaybetmeden döner', () {
+      final debt = Debt(
+        bankName: 'Garanti',
+        amount: 12500.5,
+        type: 'Kredi Kartı',
+        payDay: 15,
+        monthlyInstallment: 1250,
+        isPaidThisMonth: true,
+      );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      final copy = Debt.fromJson(debt.toJson());
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      expect(copy.bankName, 'Garanti');
+      expect(copy.amount, 12500.5);
+      expect(copy.type, 'Kredi Kartı');
+      expect(copy.payDay, 15);
+      expect(copy.monthlyInstallment, 1250);
+      expect(copy.isPaidThisMonth, isTrue);
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('tam sayı olarak kaydedilmiş tutarları okur', () {
+      final copy = Debt.fromJson({
+        'bankName': 'Ziraat',
+        'amount': 3000,
+        'type': 'Kredi',
+        'payDay': 1,
+        'monthlyInstallment': 500,
+      });
+
+      expect(copy.amount, 3000.0);
+      expect(copy.isPaidThisMonth, isFalse);
+    });
   });
 }

@@ -26,6 +26,27 @@
     <string>$(FLUTTER_BUILD_NUMBER)</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneClassName</key>
+                    <string>UIWindowScene</string>
+                    <key>UISceneConfigurationName</key>
+                    <string>flutter</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>FlutterSceneDelegate</string>
+                    <key>UISceneStoryboardFile</key>
+                    <string>Main</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <key>UIApplicationSupportsIndirectInputEvents</key>
     <true/>
     <key>UILaunchStoryboardName</key>
@@ -49,19 +70,6 @@
 
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Vultra, profil fotoğrafınızı kişiselleştirmeniz için galerinize güvenli bir şekilde erişim sağlar.</string>
-    <key>NSCameraUsageDescription</key>
-    <string>Vultra, profil fotoğrafınızı doğrudan çekip ekleyebilmeniz için kameranızı kullanır.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Vultra, uygulama içindeki medya özellikleri için mikrofon erişimi gerektirebilir.</string>
-    <key>NSPhotoLibraryAddUsageDescription</key>
-    <string>Vultra, düzenlediğiniz veya oluşturduğunuz görselleri galerinize kaydetmenize olanak tanır.</string>
-    
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>Uygulama yerel ağ servislerini kullanır.</string>
-    <key>NSBonjourServices</key>
-    <array>
-        <string>_dartobservatory._tcp</string>
-    </array>
 
     <key>UISupportedInterfaceOrientations</key>
     <array>
