@@ -51,16 +51,6 @@ jobs:
       - name: Sonuçları özetle
         if: always()
         run: |
-          report() {
-            # $1 başlık, $2 dosya, $3 seviye (error/notice)
-            [ -f "$2" ] || return 0
-            body=$(grep -vE '^\s*$' "$2" | grep -vE '^Resolving|^Downloading|^Got dependencies|^Changed [0-9]+ dependenc' | tail -c 60000)
-            body=${body//'%'/'%25'}
-            body=${body//$'\r'/'%0D'}
-            body=${body//$'\n'/'%0A'}
-            echo "::$3 title=$1::$body"
-          }
-          lvl() { [ "$1" = "failure" ] && echo error || echo notice; }
-          report "pub get" pub.txt "$(lvl '${{ steps.pub.outcome }}')"
-          report "analyze" analyze.txt "$(lvl '${{ steps.analyze.outcome }}')"
-          report "test" test.txt "$(lvl '${{ steps.test.outcome }}')"
+          .github/scripts/annotate.sh "pub get" pub.txt "${{ steps.pub.outcome }}"
+          .github/scripts/annotate.sh "analyze" analyze.txt "${{ steps.analyze.outcome }}"
+          .github/scripts/annotate.sh "test" test.txt "${{ steps.test.outcome }}"

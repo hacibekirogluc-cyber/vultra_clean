@@ -17,7 +17,6 @@ import 'notification_service.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'screens/banka_screen.dart'; 
-import 'screens/calender_finance.dart';
 import 'screens/login_screen.dart'; 
 
 // --- DEBT SINIFI (AYNEN KORUNDU) ---

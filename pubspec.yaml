@@ -16,7 +16,7 @@ dependencies:
 
   # --- UI & TASARIM ---
   cupertino_icons: ^1.0.8
-  google_fonts: ^9.0.0
+  google_fonts: ^8.2.1 # 9.x yeni material_ui paketine geçti; uygulama flutter/material kullanıyor
   font_awesome_flutter: ^11.0.0
 
   # --- VERİ VE DEPOLAMA ---
