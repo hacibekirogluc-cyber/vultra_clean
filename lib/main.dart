@@ -11,6 +11,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'l10n/labels.dart';
 import 'market.dart';
+import 'premium.dart';
 import 'widgets/market_picker.dart';
 
 // EKRAN IMPORTLARI
@@ -111,6 +112,7 @@ void main() async {
   final bool hasExistingData = prefs.containsKey('saved_debts') ||
       incomes.isNotEmpty || investments.isNotEmpty || spending.isNotEmpty;
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
+  await PremiumService.instance.init();
 
   runApp(const VultraApp());
 }

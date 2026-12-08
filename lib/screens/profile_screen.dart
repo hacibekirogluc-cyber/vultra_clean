@@ -10,7 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../apple_auth.dart';
 import '../l10n/labels.dart';
+import '../legal.dart';
 import '../market.dart';
+import '../premium.dart';
+import 'premium_screen.dart';
 import '../notification_service.dart';
 import '../widgets/market_picker.dart';
 
@@ -188,6 +191,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 40),
                   _buildSectionTitle(l.profilePreferences),
+                  ListenableBuilder(
+                    listenable: PremiumService.instance,
+                    builder: (context, _) {
+                      final bool premium = PremiumService.instance.isPremium;
+                      return _buildModernItem(
+                        "Vultra Premium",
+                        CupertinoIcons.star_fill,
+                        Colors.orange,
+                        () => PremiumScreen.open(context),
+                        trailingText: premium ? l.premiumActiveShort : l.premiumUpgrade,
+                      );
+                    },
+                  ),
                   _buildModernItem(
                     l.profileCurrency,
                     CupertinoIcons.money_dollar_circle,
@@ -199,10 +215,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 30),
                   _buildSectionTitle(l.profileLegal),
                   _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, Colors.blue, () {
-                    _launchURL("https://doc-hosting.flycricket.io/vultra-privacy-policy/3de41148-a0ba-45f7-adb7-ba6fd75a82eb/privacy");
+                    _launchURL(LegalLinks.privacy);
                   }),
                   _buildModernItem(l.termsOfUse, CupertinoIcons.shield, Colors.blueGrey, () {
-                    _launchURL("https://doc-hosting.flycricket.io/vultra-terms-of-use/7a585d76-0157-4511-a0f5-7f66795ecaf4/terms");
+                    _launchURL(LegalLinks.terms);
                   }),
 
                   const SizedBox(height: 30),

@@ -365,5 +365,106 @@
         "type": "String"
       }
     }
-  }
+  },
+  "premiumSubtitle": "Reklamsız, sınırsız ve tam kontrol. İstediğin zaman iptal et.",
+  "benefitNoAds": "Reklam yok",
+  "benefitUnlimitedCards": "Sınırsız kart, kredi ve hesap",
+  "benefitFullAnalysis": "Tüm geçmişe ait analiz ve kredi kartı raporu",
+  "benefitReminders": "Ödeme günü hatırlatmaları",
+  "premiumUnavailable": "Abonelik şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
+  "planYearly": "Yıllık",
+  "planMonthly": "Aylık",
+  "bestValue": "EN AVANTAJLI",
+  "perYear": "yıllık",
+  "perMonth": "aylık",
+  "pricePerMonth": "ayda {price}",
+  "@pricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "freeTrialDays": "{days} gün ücretsiz",
+  "@freeTrialDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "startFreeTrial": "{days} Gün Ücretsiz Başla",
+  "@startFreeTrial": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "subscribeNow": "Abone Ol",
+  "trialDisclosure": "{days} günlük ücretsiz deneme bittiğinde, deneme bitiminden en az 24 saat önce iptal etmezsen {price} ({period}) Apple hesabından tahsil edilir. Abonelik otomatik yenilenir; App Store ayarlarından istediğin zaman iptal edebilirsin.",
+  "@trialDisclosure": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "renewDisclosure": "{price} ({period}) Apple hesabından tahsil edilir. Dönem bitiminden en az 24 saat önce iptal edilmezse abonelik otomatik yenilenir; App Store ayarlarından istediğin zaman iptal edebilirsin.",
+  "@renewDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumWelcome": "Premium'a hoş geldin!",
+  "purchaseFailed": "Satın alma tamamlanamadı: {error}",
+  "@purchaseFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "restorePurchases": "Satın Alımları Geri Yükle",
+  "restoreSuccess": "Premium aboneliğin geri yüklendi.",
+  "restoreNothing": "Geri yüklenecek bir abonelik bulunamadı.",
+  "premiumActive": "Premium aboneliğin aktif.",
+  "trialEndsOn": "Ücretsiz deneme {date} tarihinde bitiyor.",
+  "@trialEndsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "renewsOn": "Aboneliğin {date} tarihinde yenilenecek.",
+  "@renewsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "expiresOn": "Aboneliğin {date} tarihinde sona erecek.",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "manageSubscription": "Aboneliği Yönet",
+  "premiumActiveShort": "Aktif",
+  "premiumUpgrade": "Yükselt"
 }

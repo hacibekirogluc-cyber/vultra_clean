@@ -39,6 +39,7 @@ dependencies:
   firebase_auth: ^7.1.0
   google_sign_in: ^7.2.0
   crypto: ^3.0.6
+  purchases_flutter: ^12.1.0
   sign_in_with_apple: ^8.2.0 # App Store için ZORUNLU (Guideline 4.8)
 
 dev_dependencies:
