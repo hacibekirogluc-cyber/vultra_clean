@@ -29,7 +29,7 @@ class NotificationService {
     );
 
     await _notificationsPlugin.initialize(
-      initializationSettings,
+      settings: initializationSettings,
       onDidReceiveNotificationResponse: (NotificationResponse details) {
         // Kullanıcı bildirime tıkladığında yapılacak işlem buraya gelir
         debugPrint("Bildirime tıklandı: ${details.payload}");
@@ -59,11 +59,11 @@ class NotificationService {
       final scheduledDate = _nextInstanceOfDay(payDay);
       
       await _notificationsPlugin.zonedSchedule(
-        id,
-        'Vultra: Ödeme Hatırlatıcı 🔔', // Marka ismini başlığa ekledik
-        '$bankName için ${amount.toStringAsFixed(0)}₺ tutarındaki ödemeniz bugün.',
-        scheduledDate,
-        const NotificationDetails(
+        id: id,
+        title: 'Vultra: Ödeme Hatırlatıcı 🔔', // Marka ismini başlığa ekledik
+        body: '$bankName için ${amount.toStringAsFixed(0)}₺ tutarındaki ödemeniz bugün.',
+        scheduledDate: scheduledDate,
+        notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'vultra_debt_channel', // Kanal ID'si güncellendi
             'Borç Hatırlatıcılar',
@@ -78,8 +78,6 @@ class NotificationService {
           ),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.dayOfMonthAndTime, // Her ay aynı gün tekrarlatır
       );
       debugPrint("Bildirim Planlandı: $bankName - Tarih: $scheduledDate");

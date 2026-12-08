@@ -56,6 +56,10 @@
     <key>UIUserInterfaceStyle</key>
     <string>Dark</string>
 
+    <!-- google_sign_in 7: GoogleService-Info.plist içindeki CLIENT_ID -->
+    <key>GIDClientID</key>
+    <string>457469976705-dlagpbh7v30mt0opkmngo7pt2ch1rovv.apps.googleusercontent.com</string>
+
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

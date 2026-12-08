@@ -12,20 +12,21 @@ class LoginScreen extends StatelessWidget {
   final Color primaryBlue = const Color(0xFF4361EE);
   final Color bgDark = const Color(0xFF0A0A0A);
 
+  // GoogleSignIn.initialize() tek seferlik; ekran tekrar açılsa da yeniden çağrılmaz.
+  static Future<void>? _googleInit;
+
   Future<void> _signInWithGoogle(BuildContext context) async {
     try {
-      // Google hesabı seçtir
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) return; // kullanıcı iptal etti
+      // google_sign_in 7: initialize uygulama ömründe bir kez çağrılmalı
+      final GoogleSignIn signIn = GoogleSignIn.instance;
+      await _googleInit ??= signIn.initialize();
 
-      // Token al
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      // Google hesabı seçtir (iptal edilirse GoogleSignInException fırlatır)
+      final GoogleSignInAccount googleUser = await signIn.authenticate();
 
-      // Firebase credential
-      final AuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
+      // Firebase için yalnızca idToken yeterli
+      final String? idToken = googleUser.authentication.idToken;
+      final AuthCredential credential = GoogleAuthProvider.credential(idToken: idToken);
 
       // Firebase ile giriş
       await FirebaseAuth.instance.signInWithCredential(credential);
@@ -37,6 +38,12 @@ class LoginScreen extends StatelessWidget {
         context,
         MaterialPageRoute(builder: (_) => const RootShell()),
         (_) => false,
+      );
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return; // kullanıcı iptal etti
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Google giriş hatası: ${e.description ?? e.code.name}")),
       );
     } catch (e) {
       if (!context.mounted) return;
