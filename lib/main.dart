@@ -810,6 +810,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Takvimdeki gün detayı; şu an hiçbir yerden açılmıyor, ileride bağlanacak.
+  // ignore: unused_element
   void _showDayDetails(int day, List<Debt> debts) {
     showModalBottomSheet(
       context: context,

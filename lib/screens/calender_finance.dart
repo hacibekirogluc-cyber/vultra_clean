@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../main.dart'; // AppData ve myDebts'e ulaşmak için
-import 'banka_screen.dart'; // Debt modeline ulaşmak için
 
 class FinanceCalendarScreen extends StatefulWidget {
   const FinanceCalendarScreen({super.key});

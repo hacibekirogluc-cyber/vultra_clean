@@ -140,7 +140,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     bool isSelected = selectedCategory?['name'] == cat['name'];
 
                     return GestureDetector(
-                      onTap: () => setModalState(() => selectedCategory = cat as Map<String, dynamic>),
+                      onTap: () => setModalState(() => selectedCategory = cat),
                       child: Container(
                         margin: const EdgeInsets.only(right: 10),
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
@@ -353,7 +353,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           leading: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Color(e['color'] ?? 0xFF4361EE).withOpacity(0.1), borderRadius: BorderRadius.circular(15)),
-            child: Icon(IconData(e['icon'] ?? 58823, fontFamily: 'MaterialIcons'), color: Color(e['color'] ?? 0xFF4361EE), size: 22),
+            child: Icon(_iconFor(e['icon'] as int?), color: Color(e['color'] ?? 0xFF4361EE), size: 22),
           ),
           title: Text(e['note']?.isNotEmpty == true ? e['note'] : e['category'], style: TextStyle(color: textDark, fontWeight: FontWeight.bold)),
           subtitle: Text(DateFormat('d MMMM', 'tr_TR').format(DateTime.parse(e['date'])), style: TextStyle(color: textLight, fontSize: 12)),
@@ -374,4 +374,17 @@ class CurrencyInputFormatter extends TextInputFormatter {
     String newText = formatter.format(value);
     return newValue.copyWith(text: newText, selection: TextSelection.collapsed(offset: newText.length));
   }
+}
+
+// Kayıtlarda simge sayısal kod olarak tutuluyor. IconData'yı çalışma anında
+// üretmek iOS release derlemesindeki simge küçültmeyi (tree shaking) bozar;
+// bu yüzden kod, sabit kategori simgelerinden birine eşlenir.
+IconData _iconFor(int? codePoint) {
+  if (codePoint != null) {
+    for (final c in AppData.categories) {
+      final IconData icon = c['icon'] as IconData;
+      if (icon.codePoint == codePoint) return icon;
+    }
+  }
+  return Icons.grid_view_rounded;
 }
