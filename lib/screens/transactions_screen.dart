@@ -9,6 +9,7 @@ import '../l10n/labels.dart';
 import '../market.dart';
 import '../theme/app_theme.dart';
 import '../widgets/expense_sheet.dart';
+import 'quick_setup_screen.dart';
 
 /// Harcamalar: seçili ayın gün gün defteri ve kategori dağılımı.
 class TransactionsScreen extends StatefulWidget {
@@ -101,6 +102,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   body: l.homeNoActivityBody,
                   actionLabel: l.homeAddExpense,
                   onAction: () => showExpenseSheet(context),
+                ),
+              ),
+            if (entries.isEmpty)
+              VSliverBox(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: () => openQuickSetup(context),
+                    icon: const Icon(VIcons.handTap, size: 18),
+                    label: Text(l.emptyQsLink),
+                  ),
                 ),
               )
             else

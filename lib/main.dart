@@ -27,6 +27,8 @@ import 'screens/dashboard_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'screens/banka_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/quick_setup_screen.dart';
 
 // --- DEBT SINIFI (ana sayfa için sade model; banka ekranındaki tam modelle aynı JSON) ---
 class Debt {
@@ -103,6 +105,7 @@ void main() async {
   await Finance.resetMonthlyIfNeeded();
   await AppLockSettings.instance.load();
   await QuickExpenseInbox.importPending(); // Eylem Düğmesi ile eklenenler
+  await QuickSetupCard.load();
   AdsService.instance.init(); // beklemeden: izin formu ilk ekranın üstünde açılır
 
   runApp(const VultraApp());
@@ -186,11 +189,18 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     RootShell.tab.addListener(_onTab);
     WidgetsBinding.instance.addObserver(this);
     MarketSettings.instance.addListener(_onMarketChanged);
-    // Yeni kullanıcıya ilk açılışta para birimi sorulur.
+    // İlk açılış: para birimi (yeni kullanıcı), ardından uygulama turu.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _firstRunFlow());
+  }
+
+  Future<void> _firstRunFlow() async {
+    if (!mounted) return;
     if (!MarketSettings.instance.isChosen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showMarketPicker(context, firstRun: true);
-      });
+      await showMarketPicker(context, firstRun: true);
+    }
+    if (!mounted) return;
+    if (await Onboarding.shouldShow() && mounted) {
+      await Onboarding.show(context);
     }
   }
 

@@ -18,6 +18,8 @@ import '../notification_service.dart';
 import '../widgets/market_picker.dart';
 import '../theme/app_theme.dart';
 import '../app_lock.dart';
+import 'onboarding_screen.dart';
+import 'quick_setup_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -167,53 +169,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Eylem Düğmesi / Siri / Arkaya Dokun ile hızlı harcama kurulumu.
-  void _showQuickExpenseHelp() {
-    final l = context.l10n;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        final c = sheetContext.vc;
-        Widget step(int n, String text) => Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: c.accentSoft, shape: BoxShape.circle),
-                  child: Text('$n', style: VText.label(c, color: c.accent)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: VText.body(c))),
-              ]),
-            );
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const VSheetHandle(),
-              const VTile(icon: VIcons.handTap, colors: [Color(0xFFFCD34D), Color(0xFFD97706)], size: 48),
-              const SizedBox(height: 14),
-              Text(l.quickExpenseTitle, style: VText.title(c)),
-              const SizedBox(height: 6),
-              Text(l.quickExpenseBody, style: VText.body(c, color: c.textMuted)),
-              const SizedBox(height: 20),
-              Text(l.quickExpenseActionButton.toUpperCase(), style: VText.overline(c)),
-              const SizedBox(height: 10),
-              step(1, l.quickExpenseStep1),
-              step(2, l.quickExpenseStep2),
-              step(3, l.quickExpenseStep3),
-              const SizedBox(height: 4),
-              Text(l.quickExpenseOther, style: VText.caption(c)),
-            ]),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -288,8 +243,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            _buildModernItem(l.quickExpenseTitle, VIcons.handTap, const Color(0xFFF59E0B), _showQuickExpenseHelp,
+            _buildModernItem(l.quickExpenseTitle, VIcons.handTap, const Color(0xFFF59E0B), () => openQuickSetup(context),
                 trailingText: l.free),
+            _buildModernItem(l.profileTour, VIcons.sparkle, const Color(0xFF7A95FF), () => Onboarding.show(context)),
           ]),
 
           const SizedBox(height: 28),

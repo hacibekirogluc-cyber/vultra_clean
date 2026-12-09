@@ -13,6 +13,7 @@ import '../market.dart';
 import '../theme/app_theme.dart';
 import '../widgets/expense_sheet.dart';
 import 'profile_screen.dart';
+import 'quick_setup_screen.dart';
 
 /// Ana sayfa: "Defterim".
 ///
@@ -124,6 +125,12 @@ class _HomeScreenState extends State<HomeScreen> {
       header: _hero(l, c, hasIncome: hasIncome, remaining: remaining, due: due, paid: paid, netWorth: netWorth, showNetWorth: assets > 0 || _totalDebt > 0),
       slivers: [
         VSliverBox(child: _budgetPanel(l, c, hasIncome: hasIncome, income: income, spent: spent, due: due, paid: paid)),
+        SliverToBoxAdapter(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: QuickSetupCard.visible,
+            builder: (context, show, _) => show ? _quickSetupCard(l, c) : const SizedBox.shrink(),
+          ),
+        ),
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Row(
@@ -151,6 +158,37 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverToBoxAdapter(child: VSectionHeader(l.homeActivity, action: _spending.isEmpty ? null : l.seeAll, onAction: () => RootShell.goTo(2))),
         VSliverBox(child: _ledger(l, c)),
       ],
+    );
+  }
+
+  /// "Tek tuşla harcama kur" tanıtım kartı; kurulunca ya da kapatılınca kaybolur.
+  Widget _quickSetupCard(AppLocalizations l, VColors c) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: VCard(
+        onTap: () => openQuickSetup(context),
+        padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+        child: Row(
+          children: [
+            const VTile(icon: VIcons.handTap, colors: [Color(0xFFFCD34D), Color(0xFFD97706)], size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.homeQsTitle, style: VText.label(c)),
+                  const SizedBox(height: 3),
+                  Text(l.homeQsBody, style: VText.caption(c)),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: QuickSetupCard.hide,
+              icon: Icon(VIcons.x, size: 18, color: c.textSubtle),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
