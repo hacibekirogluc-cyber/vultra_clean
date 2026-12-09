@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../theme/app_theme.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -19,11 +20,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
 
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color secondaryBlue = const Color(0xFF3F37C9);
-  final Color bgLight = const Color(0xFFF8F9FE);
-  final Color textDark = const Color(0xFF1A1A1A);
-  final Color textLight = const Color(0xFF94A3B8);
+  VColors get c => context.vc;
+  Color get primaryBlue => c.accent;
 
   MarketSettings get _m => MarketSettings.instance;
 
@@ -36,17 +34,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _showMonthPicker() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (context) => Container(
-        height: 350,
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        height: 360,
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
         child: Column(
           children: [
-            Text(context.l10n.selectPeriod, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: textDark)),
-            const Divider(height: 30),
+            const VSheetHandle(),
+            Text(context.l10n.selectPeriod, style: VText.title(c, size: 18)),
+            const SizedBox(height: 8),
             Expanded(
-              child: CupertinoDatePicker(
+              child: CupertinoTheme(
+                data: CupertinoThemeData(brightness: c.isDark ? Brightness.dark : Brightness.light),
+                child: CupertinoDatePicker(
                 mode: CupertinoDatePickerMode.monthYear,
                 initialDateTime: DateTime(_selectedYear, _selectedMonth),
                 onDateTimeChanged: (DateTime newDate) {
@@ -56,16 +55,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   });
                 },
               ),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: SizedBox(
                 width: double.infinity,
-                height: 55,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   onPressed: () => Navigator.pop(context),
-                  child: Text(context.l10n.ok, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(context.l10n.ok),
                 ),
               ),
             ),
@@ -92,29 +90,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Container(
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
           padding: EdgeInsets.fromLTRB(24, 12, 24, MediaQuery.of(context).viewInsets.bottom + 30),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(10)))),
-              const SizedBox(height: 25),
-              Text(existingItem == null ? l.newExpense : l.editTransaction, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: textDark)),
+              const VSheetHandle(),
+              Text(existingItem == null ? l.newExpense : l.editTransaction, style: VText.title(c)),
               const SizedBox(height: 20),
               
               Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(24)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: c.inset(radius: VRadius.card),
                 child: CupertinoTextField(
                   controller: amountCtrl,
                   autofocus: existingItem == null,
                   placeholder: "0",
-                  prefix: Text(_m.symbol, style: TextStyle(fontWeight: FontWeight.bold, color: primaryBlue, fontSize: 32)),
-                  style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: textDark),
+                  prefix: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(_m.symbol, style: VText.display(c, size: 30).copyWith(color: c.textSubtle)),
+                  ),
+                  placeholderStyle: VText.display(c, size: 36).copyWith(color: c.textSubtle),
+                  style: VText.display(c, size: 36),
+                  cursorColor: c.accent,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly, GroupedAmountFormatter()],
                   decoration: null,
@@ -125,17 +125,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               CupertinoTextField(
                 controller: noteCtrl,
                 placeholder: l.noteHint,
-                padding: const EdgeInsets.all(20),
-                style: TextStyle(color: textDark, fontSize: 16, fontWeight: FontWeight.w600),
-                decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(20)),
+                padding: const EdgeInsets.all(14),
+                style: VText.body(c),
+                placeholderStyle: VText.body(c, color: c.textSubtle),
+                cursorColor: c.accent,
+                decoration: c.inset(),
               ),
               const SizedBox(height: 24),
 
-              Text(l.selectCategory, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: textLight, letterSpacing: 1.2)),
+              Text(l.selectCategory.toUpperCase(), style: VText.overline(c)),
               const SizedBox(height: 12),
               
               SizedBox(
-                height: 50,
+                height: 40,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: AppData.categories.length + 1,
@@ -147,18 +149,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     return GestureDetector(
                       onTap: () => setModalState(() => selectedCategory = cat),
                       child: Container(
-                        margin: const EdgeInsets.only(right: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(
-                          color: isSelected ? primaryBlue : Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: isSelected ? primaryBlue : bgLight, width: 2),
+                          color: isSelected ? c.accentSoft : c.surface,
+                          borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
+                          border: Border.all(color: isSelected ? c.accent : c.border),
                         ),
                         child: Row(
                           children: [
-                            Icon(cat['icon'] as IconData, size: 18, color: isSelected ? Colors.white : textLight),
-                            const SizedBox(width: 8),
-                            Text(categoryLabel(l, cat['name'] as String), style: TextStyle(color: isSelected ? Colors.white : textDark, fontWeight: FontWeight.bold)),
+                            Icon(cat['icon'] as IconData, size: 16, color: isSelected ? c.accent : c.textSubtle),
+                            const SizedBox(width: 6),
+                            Text(categoryLabel(l, cat['name'] as String), style: VText.label(c, color: isSelected ? c.accent : c.text)),
                           ],
                         ),
                       ),
@@ -170,9 +172,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
               SizedBox(
                 width: double.infinity,
-                height: 60,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: textDark, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
                   onPressed: () {
                     final double amount = MarketSettings.parseWhole(amountCtrl.text);
                     if (amount <= 0) return;
@@ -189,7 +189,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     Navigator.pop(context);
                     setState(() {});
                   },
-                  child: Text(existingItem == null ? l.saveTransaction : l.update, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  child: Text(existingItem == null ? l.saveTransaction : l.update),
                 ),
               ),
             ],
@@ -203,7 +203,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      backgroundColor: bgLight,
       body: SafeArea(
         bottom: false,
         child: ValueListenableBuilder(
@@ -222,23 +221,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l.periodLabel, style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                        Text(l.periodLabel.toUpperCase(), style: VText.overline(c)),
                         const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(l.mySpending, style: TextStyle(color: textDark, fontWeight: FontWeight.bold, fontSize: 32)),
-                            GestureDetector(
-                              onTap: () => _showExpenseEditor(),
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(color: primaryBlue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                                child: Icon(Icons.add_rounded, color: primaryBlue, size: 28),
-                              ),
+                            Text(l.mySpending, style: VText.display(c, size: 30)),
+                            IconButton.filled(
+                              onPressed: () => _showExpenseEditor(),
+                              icon: const Icon(Icons.add_rounded),
                             ),
                           ],
                         ),
@@ -248,8 +243,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           child: Row(
                             children: [
                               Text(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), 
-                                style: TextStyle(color: primaryBlue, fontSize: 14, fontWeight: FontWeight.w600)),
-                              Icon(Icons.keyboard_arrow_down_rounded, color: primaryBlue, size: 20),
+                                style: VText.label(c, color: c.accent)),
+                              Icon(Icons.keyboard_arrow_down_rounded, color: c.accent, size: 18),
                             ],
                           ),
                         ),
@@ -259,37 +254,37 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
 
                 SliverToBoxAdapter(
-                  child: Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [primaryBlue, secondaryBlue], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      borderRadius: BorderRadius.circular(30),
-                      boxShadow: [BoxShadow(color: primaryBlue.withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 10))],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l.totalSpending, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
-                        const SizedBox(height: 8),
-                        Text(_m.money(total), 
-                          style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 22),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-                          child: Text(l.transactionCount(expenses.length), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                        )
-                      ],
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: VCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(l.totalSpending, style: VText.caption(c)),
+                                const SizedBox(height: 6),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(_m.money(total), style: VText.display(c, size: 34)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          VBadge(l.transactionCount(expenses.length)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
 
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                    child: Text(l.transactionsHeader, style: TextStyle(color: textLight, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                    child: Text(l.transactionsHeader.toUpperCase(), style: VText.overline(c)),
                   ),
                 ),
 
@@ -297,11 +292,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ? SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 80),
-                      child: Center(child: Text(l.noTransactionsYet, style: const TextStyle(color: Colors.grey))),
+                      child: Center(child: Text(l.noTransactionsYet, style: VText.body(c, color: c.textSubtle))),
                     ),
                   )
                 : SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(24, 5, 24, 100),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -327,14 +322,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       key: Key(e['date'] + originalIndex.toString()), // Eşsiz anahtar
       direction: DismissDirection.endToStart, // Sadece sola çekince
       background: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFE63946),
-          borderRadius: BorderRadius.circular(22),
+          color: c.danger,
+          borderRadius: BorderRadius.circular(VRadius.card),
         ),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 25),
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
+        padding: const EdgeInsets.only(right: 20),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 24),
       ),
       onDismissed: (direction) async {
         final messenger = ScaffoldMessenger.of(context);
@@ -344,30 +339,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(l.transactionDeleted),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: textDark,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10)]
-        ),
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: c.card(),
         child: ListTile(
           onTap: () => _showExpenseEditor(existingItem: e, index: originalIndex),
-          leading: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Color(e['color'] ?? 0xFF4361EE).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(15)),
-            child: Icon(_iconFor(e['icon'] as int?), color: Color(e['color'] ?? 0xFF4361EE), size: 22),
-          ),
-          title: Text(e['note']?.isNotEmpty == true ? e['note'] : categoryLabel(l, e['category'] as String), style: TextStyle(color: textDark, fontWeight: FontWeight.bold)),
-          subtitle: Text(DateFormat('d MMMM', context.dateLocale).format(DateTime.parse(e['date'])), style: TextStyle(color: textLight, fontSize: 12)),
-          trailing: Text("-${_m.money(e['amount'] as num)}", 
-            style: const TextStyle(color: Color(0xFFE63946), fontWeight: FontWeight.w900, fontSize: 16)),
+          leading: VIconBox(_iconFor(e['icon'] as int?), color: e['color'] != null ? Color(e['color']) : c.accent),
+          title: Text(e['note']?.isNotEmpty == true ? e['note'] : categoryLabel(l, e['category'] as String)),
+          subtitle: Text(DateFormat('d MMMM', context.dateLocale).format(DateTime.parse(e['date']))),
+          trailing: Text("−${_m.money(e['amount'] as num)}", style: VText.amount(c)),
         ),
       ),
     );

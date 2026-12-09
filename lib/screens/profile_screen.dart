@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +15,7 @@ import '../premium.dart';
 import 'premium_screen.dart';
 import '../notification_service.dart';
 import '../widgets/market_picker.dart';
+import '../theme/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -126,7 +126,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(l.deleteAccountTitle),
         content: Text(l.deleteAccountBody),
         actions: [
@@ -159,7 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 messenger.showSnackBar(SnackBar(content: Text(l.errorWithCode(e.toString()))));
               }
             },
-            child: Text(l.deleteAccountConfirm, style: const TextStyle(color: Colors.red)),
+            child: Text(l.deleteAccountConfirm, style: TextStyle(color: context.vc.danger)),
           ),
         ],
       ),
@@ -169,183 +168,213 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    const Color primaryBlue = Color(0xFF4361EE);
+    final c = context.vc;
     final MarketSettings market = MarketSettings.instance;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FE),
-      body: CustomScrollView(
-        slivers: [
-          _buildSliverAppBar(primaryBlue),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionTitle(l.profileAccountInfo),
-                  _buildInputCard(),
+      appBar: AppBar(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 48),
+        children: [
+          _buildHeader(),
+          const SizedBox(height: 24),
 
-                  const SizedBox(height: 25),
-                  _buildSaveButton(primaryBlue),
+          _buildSectionTitle(l.profileAccountInfo),
+          _buildInputCard(),
+          const SizedBox(height: 12),
+          ElevatedButton(onPressed: _updateProfile, child: Text(l.save)),
 
-                  const SizedBox(height: 40),
-                  _buildSectionTitle(l.profilePreferences),
-                  ListenableBuilder(
-                    listenable: PremiumService.instance,
-                    builder: (context, _) {
-                      final bool premium = PremiumService.instance.isPremium;
-                      return _buildModernItem(
-                        "Vultra Premium",
-                        CupertinoIcons.star_fill,
-                        Colors.orange,
-                        () => PremiumScreen.open(context),
-                        trailingText: premium ? l.premiumActiveShort : l.premiumUpgrade,
-                      );
-                    },
-                  ),
-                  _buildModernItem(
-                    l.profileCurrency,
-                    CupertinoIcons.money_dollar_circle,
-                    Colors.green,
-                    () => showMarketPicker(context),
-                    trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
-                  ),
-
-                  const SizedBox(height: 30),
-                  _buildSectionTitle(l.profileLegal),
-                  _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, Colors.blue, () {
-                    _launchURL(LegalLinks.privacy);
-                  }),
-                  _buildModernItem(l.termsOfUse, CupertinoIcons.shield, Colors.blueGrey, () {
-                    _launchURL(LegalLinks.terms);
-                  }),
-
-                  const SizedBox(height: 30),
-                  const Divider(),
-
-                  ListTile(
-                    onTap: _showDeleteAccountDialog,
-                    leading: const Icon(CupertinoIcons.person_badge_minus, color: Colors.redAccent),
-                    title: Text(l.deleteMyAccount, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-                    trailing: const Icon(Icons.chevron_right, color: Colors.redAccent),
-                  ),
-
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        final navigator = Navigator.of(context);
-                        await FirebaseAuth.instance.signOut();
-                        navigator.pushNamedAndRemoveUntil('/login', (route) => false);
-                      },
-                      icon: const Icon(Icons.logout, color: Colors.grey),
-                      label: Text(l.signOut, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                  const SizedBox(height: 50),
-                ],
-              ),
+          const SizedBox(height: 28),
+          _buildSectionTitle(l.profilePreferences),
+          _group([
+            ListenableBuilder(
+              listenable: PremiumService.instance,
+              builder: (context, _) {
+                final bool premium = PremiumService.instance.isPremium;
+                return _buildModernItem(
+                  "Vultra Premium",
+                  CupertinoIcons.star_fill,
+                  c.accent,
+                  () => PremiumScreen.open(context),
+                  trailingText: premium ? l.premiumActiveShort : l.premiumUpgrade,
+                );
+              },
             ),
-          ),
+            _buildModernItem(
+              l.profileCurrency,
+              CupertinoIcons.money_dollar_circle,
+              c.success,
+              () => showMarketPicker(context),
+              trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
+            ),
+            // iOS'ta uygulamaya özel dil, Ayarlar > Vultra > Dil'den seçilir.
+            _buildModernItem(
+              l.profileLanguage,
+              CupertinoIcons.globe,
+              c.textMuted,
+              () => _launchURL('app-settings:'),
+              trailingText: l.languageCurrent,
+            ),
+          ]),
+          const SizedBox(height: 12),
+          _buildThemePicker(),
+
+          const SizedBox(height: 28),
+          _buildSectionTitle(l.profileLegal),
+          _group([
+            _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, c.textMuted, () => _launchURL(LegalLinks.privacy)),
+            _buildModernItem(l.termsOfUse, CupertinoIcons.shield, c.textMuted, () => _launchURL(LegalLinks.terms)),
+          ]),
+
+          const SizedBox(height: 28),
+          _group([
+            _buildModernItem(l.signOut, Icons.logout_rounded, c.textMuted, () async {
+              final navigator = Navigator.of(context);
+              await FirebaseAuth.instance.signOut();
+              navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+            }),
+            _buildModernItem(l.deleteMyAccount, CupertinoIcons.person_badge_minus, c.danger, _showDeleteAccountDialog,
+                titleColor: c.danger),
+          ]),
         ],
       ),
     );
   }
 
-  Widget _buildSliverAppBar(Color color) {
-    return SliverAppBar(
-      expandedHeight: 200,
-      pinned: true,
-      backgroundColor: color,
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.8)], begin: Alignment.topLeft),
+  Widget _buildHeader() {
+    final c = context.vc;
+    final String name = _nameController.text.isNotEmpty ? _nameController.text : context.l10n.defaultUserName;
+    return Column(
+      children: [
+        Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: c.heroGradient != null ? LinearGradient(colors: c.heroGradient!) : null,
+                border: c.heroGradient == null ? Border.all(color: c.borderStrong) : null,
+              ),
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: c.surfaceAlt,
+                backgroundImage: _image != null ? FileImage(_image!) : null,
+                child: _image == null ? Icon(CupertinoIcons.person_fill, size: 40, color: c.textSubtle) : null,
+              ),
+            ),
+            Positioned(
+              bottom: 0, right: 0,
+              child: GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.border), boxShadow: c.shadow),
+                  child: Icon(Icons.camera_alt_rounded, size: 16, color: c.text),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(name, style: VText.title(c)),
+        if (_emailController.text.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(_emailController.text, style: VText.caption(c)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildThemePicker() {
+    final l = context.l10n;
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.instance,
+      builder: (context, mode, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(l.profileTheme, style: VText.label(context.vc)),
           ),
-          child: Center(
-            child: Stack(
-              children: [
-                CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.white24,
-                  backgroundImage: _image != null ? FileImage(_image!) : null,
-                  child: _image == null ? const Icon(CupertinoIcons.person_fill, size: 50, color: Colors.white) : null,
-                ),
-                Positioned(
-                  bottom: 0, right: 0,
-                  child: GestureDetector(
-                    onTap: _pickImage,
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: Icon(Icons.camera_alt, size: 20, color: color),
-                    ),
-                  ),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: ThemeMode.system, label: Text(l.themeSystem), icon: const Icon(Icons.brightness_auto_rounded, size: 18)),
+                ButtonSegment(value: ThemeMode.light, label: Text(l.themeLight), icon: const Icon(Icons.light_mode_rounded, size: 18)),
+                ButtonSegment(value: ThemeMode.dark, label: Text(l.themeDark), icon: const Icon(Icons.dark_mode_rounded, size: 18)),
               ],
+              selected: {mode},
+              onSelectionChanged: (s) => ThemeController.instance.set(s.first),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 12),
-      child: Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(title.toUpperCase(), style: VText.overline(context.vc)),
+    );
+  }
+
+  /// Satırları ince çizgilerle ayrılmış tek kartta toplar.
+  Widget _group(List<Widget> rows) {
+    final c = context.vc;
+    return VCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (int i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, indent: 56, color: c.border),
+            rows[i],
+          ],
+        ],
+      ),
     );
   }
 
   Widget _buildInputCard() {
     final l = context.l10n;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+    final c = context.vc;
+    const noBorder = InputDecoration(
+      border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
+    );
+    return VCard(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Column(
         children: [
           TextField(
             controller: _nameController,
-            decoration: InputDecoration(labelText: l.nameLabel, prefixIcon: const Icon(CupertinoIcons.person), border: InputBorder.none),
+            decoration: noBorder.copyWith(labelText: l.nameLabel, prefixIcon: const Icon(CupertinoIcons.person, size: 20)),
           ),
-          const Divider(),
+          Divider(height: 1, indent: 48, color: c.border),
           TextField(
             controller: _emailController,
-            decoration: InputDecoration(labelText: l.emailHint, prefixIcon: const Icon(CupertinoIcons.mail), border: InputBorder.none),
+            keyboardType: TextInputType.emailAddress,
+            decoration: noBorder.copyWith(labelText: l.emailHint, prefixIcon: const Icon(CupertinoIcons.mail, size: 20)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSaveButton(Color color) {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton(
-        onPressed: _updateProfile,
-        style: ElevatedButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-        child: Text(context.l10n.save.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
-    );
-  }
-
-  Widget _buildModernItem(String title, IconData icon, Color color, VoidCallback onTap, {String? trailingText}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (trailingText != null)
-              Text(trailingText, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
-            const Icon(Icons.chevron_right, size: 20),
-          ],
-        ),
-        onTap: onTap,
+  Widget _buildModernItem(String title, IconData icon, Color color, VoidCallback onTap, {String? trailingText, Color? titleColor}) {
+    final c = context.vc;
+    return ListTile(
+      onTap: onTap,
+      leading: VIconBox(icon, color: color, size: 32),
+      title: Text(title, style: VText.body(c, color: titleColor, weight: FontWeight.w500)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (trailingText != null) Text(trailingText, style: VText.label(c, color: c.textSubtle)),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, size: 20, color: c.textSubtle),
+        ],
       ),
     );
   }

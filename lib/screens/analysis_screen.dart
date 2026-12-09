@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../main.dart' show AppData;
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
 import '../widgets/premium_gate.dart';
+import '../theme/app_theme.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -33,12 +34,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   late Box spendingBox;
   List<dynamic> _allDebts = [];
 
-  // --- STİL VE RENKLER (DÜZELTİLDİ) ---
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color incomeGreen = const Color(0xFF00D26A);
-  final Color expenseRed = const Color(0xFFFF565E);
-  final Color textDark = const Color(0xFF1A1A1A); // EKSİK OLAN BU EKLENDİ
-  final Color textGrey = const Color(0xFF94A3B8); // BU DA LAZIM OLABİLİR EKLENDİ
+  // --- STİL VE RENKLER: temadan ---
+  VColors get c => context.vc;
+  Color get incomeGreen => c.success;
+  Color get expenseRed => c.danger;
   
   MarketSettings get _m => MarketSettings.instance;
 
@@ -146,10 +145,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FE),
       appBar: AppBar(
-        title: Text(l.navAnalysis, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: Colors.black)),
-        centerTitle: true, backgroundColor: Colors.transparent, elevation: 0,
+        title: Text(l.navAnalysis),
+        titleSpacing: 20,
         automaticallyImplyLeading: false,
       ),
       body: Column(
@@ -170,29 +168,41 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     double net = inc - exp;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildDateNavigator(_changeMonth, _selectedDate, true),
-          const SizedBox(height: 30),
-          Text(l.netFlow, style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
-          Text(_m.money(net), style: GoogleFonts.plusJakartaSans(fontSize: 38, fontWeight: FontWeight.w900, color: net >= 0 ? incomeGreen : expenseRed)),
-          const SizedBox(height: 30),
-          Row(children: [
-            Expanded(child: _miniStatCard(l.income, inc, incomeGreen)),
-            const SizedBox(width: 15),
-            Expanded(child: _miniStatCard(l.expense, exp, expenseRed)),
-          ]),
-          const SizedBox(height: 30),
-          Container(
-            padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          const SizedBox(height: 8),
+          VCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.netFlow, style: VText.caption(c)),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_m.money(net), style: VText.display(c, size: 38).copyWith(color: net >= 0 ? c.text : c.danger)),
+                ),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(child: _miniStatCard(l.income, inc, incomeGreen)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _miniStatCard(l.expense, exp, expenseRed)),
+                ]),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          VCard(
             child: Column(children: [
               _dailyRow(l.dailyAvgIncome, inc/days, incomeGreen),
-              const Divider(height: 30),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: c.border)),
               _dailyRow(l.dailyAvgExpense, exp/days, expenseRed),
             ]),
           ),
-          const SizedBox(height: 100),
+          const SizedBox(height: 110),
         ],
       ),
     );
@@ -204,27 +214,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
                _datePill(_startDate, (d) => _pickRangeDate(d, (v) => _startDate = v)),
-               const Icon(Icons.arrow_right_alt, color: Colors.grey),
+               Icon(Icons.arrow_forward_rounded, color: c.textSubtle, size: 18),
                _datePill(_endDate, (d) => _pickRangeDate(d, (v) => _endDate = v)),
             ],
           ),
         ),
-        
+
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Row(children: [
             _subTabBtn(l.reportSpending, 0),
             _subTabBtn(l.reportCreditCards, 1, premiumOnly: true),
             _subTabBtn(l.reportLoans, 2),
           ]),
         ),
-        
+
         Expanded(child: _buildReportContent()),
       ],
     );
@@ -241,7 +251,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final l = context.l10n;
     final filteredList = spendingBox.values.where((item) {
       DateTime d = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
-      return d.isAfter(_startDate.subtract(const Duration(days: 1))) && 
+      return d.isAfter(_startDate.subtract(const Duration(days: 1))) &&
              d.isBefore(_endDate.add(const Duration(days: 1)));
     }).toList();
 
@@ -255,7 +265,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
       itemCount: groupedMap.keys.length,
       itemBuilder: (context, index) {
         String category = groupedMap.keys.elementAt(index);
@@ -263,28 +273,32 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         double totalAmount = items.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10)]),
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: c.card(),
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
-              leading: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: _getCatColor(category).withValues(alpha: 0.1), shape: BoxShape.circle), child: Icon(_getCatIcon(category), color: _getCatColor(category))),
-              title: Text(categoryLabel(l, category), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: VIconBox(_getCatIcon(category), color: _getCatColor(category)),
+              title: Text(categoryLabel(l, category), style: VText.body(c, weight: FontWeight.w500)),
               trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_m.money(totalAmount), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
-                  Text(l.transactionCount(items.length), style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  Text(_m.money(totalAmount), style: VText.amount(c, size: 14)),
+                  Text(l.transactionCount(items.length), style: VText.caption(c).copyWith(fontSize: 11)),
               ]),
               children: items.map((item) {
                 DateTime date = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(DateFormat('d MMMM, HH:mm', context.dateLocale).format(date), style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
-                          if (item['note'] != null && item['note'].toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(item['note'], style: const TextStyle(fontSize: 13, color: Colors.black87))),
-                      ]),
-                      Text(_m.money(item['amount'] as num), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(DateFormat('d MMMM, HH:mm', context.dateLocale).format(date), style: VText.caption(c)),
+                            if (item['note'] != null && item['note'].toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(item['note'], style: VText.body(c))),
+                        ]),
+                      ),
+                      Text("−${_m.money(item['amount'] as num)}", style: VText.amount(c, size: 14, weight: FontWeight.w500)),
                   ]),
                 );
               }).toList(),
@@ -292,6 +306,56 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Rapor başlığı: küçük etiket + büyük tutar + ilerleme çubuğu.
+  Widget _reportHeader(String label, double amount, double ratio, String ratioText, Color barColor) {
+    return VCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: VText.caption(c)),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(amount), style: VText.display(c, size: 32))),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: ratio, minHeight: 6, color: barColor),
+          ),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: Text(ratioText, style: VText.amount(c, size: 12, color: barColor))),
+        ],
+      ),
+    );
+  }
+
+  /// Bilgi şeridi (ekstre günleri, tahmini bitiş tarihi).
+  Widget _noteStrip(IconData icon, String title, String value, Color col) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: col.withValues(alpha: c.isDark ? 0.10 : 0.07),
+        borderRadius: BorderRadius.circular(VRadius.md),
+        border: Border.all(color: col.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: col, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: VText.caption(c)),
+                const SizedBox(height: 2),
+                Text(value, style: VText.amount(c, size: 14)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -306,81 +370,56 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     int cardCount = cards.length;
     double maxDebt = 0;
     String maxDebtBank = "-";
-    
-    for (var c in cards) {
-      double amt = (c['amount'] ?? 0).toDouble();
+
+    for (var card in cards) {
+      double amt = (card['amount'] ?? 0).toDouble();
       if (amt > maxDebt) {
         maxDebt = amt;
-        maxDebtBank = c['bankName'];
+        maxDebtBank = card['bankName'];
       }
     }
-    
+
     // Asgari ödeme banka ekranındaki kuralla aynı: TR %20/%40, ABD %2 (en az 25$).
     double minPayment = 0;
-    for (var c in cards) {
-      final double amt = ((c['amount'] ?? 0) as num).toDouble();
-      if (c['type'] != DebtType.creditCard) {
+    for (var card in cards) {
+      final double amt = ((card['amount'] ?? 0) as num).toDouble();
+      if (card['type'] != DebtType.creditCard) {
         minPayment += amt;
       } else if (_m.isUS) {
         minPayment += max(amt * 0.02, min(amt, 25.0));
       } else {
-        minPayment += amt * ((((c['limit'] ?? 0) as num) > 100000) ? 0.40 : 0.20);
+        minPayment += amt * ((((card['limit'] ?? 0) as num) > 100000) ? 0.40 : 0.20);
       }
     }
     final List<int> statementDays = cards
-        .where((c) => c['type'] == DebtType.creditCard && c['statementDay'] != null)
-        .map((c) => c['statementDay'] as int)
+        .where((card) => card['type'] == DebtType.creditCard && card['statementDay'] != null)
+        .map((card) => card['statementDay'] as int)
         .toSet()
         .toList()
       ..sort();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.totalCardDebt, style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          Text(_m.money(totalDebt), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
-
-          const SizedBox(height: 20),
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: usage, minHeight: 12, color: Colors.orange, backgroundColor: Colors.grey[200])),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: Text(l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12))),
-
-          const SizedBox(height: 30),
-          
+          _reportHeader(l.totalCardDebt, totalDebt, usage,
+              l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), c.warning),
+          const SizedBox(height: 12),
           GridView.count(
+            padding: EdgeInsets.zero,
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.5,
+            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6,
             children: [
-              _infoBox(Icons.credit_card, "$cardCount", l.activeCards, primaryBlue),
-              _infoBox(Icons.star_border, _m.money(maxDebt), l.highestDebt(maxDebtBank), Colors.redAccent),
-              _infoBox(Icons.savings_outlined, _m.money(minPayment), l.estimatedMinimum, Colors.orange),
-              _infoBox(Icons.account_balance_wallet, _m.money(totalDebt), l.homeTotalDebt, textDark),
+              _infoBox(Icons.credit_card_rounded, "$cardCount", l.activeCards, c.accent),
+              _infoBox(Icons.trending_up_rounded, _m.money(maxDebt), l.highestDebt(maxDebtBank), c.danger),
+              _infoBox(Icons.savings_outlined, _m.money(minPayment), l.estimatedMinimum, c.warning),
+              _infoBox(Icons.account_balance_wallet_outlined, _m.money(totalDebt), l.homeTotalDebt, c.textMuted),
             ],
           ),
-          
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(15)),
-            child: Row(
-              children: [
-                const Icon(Icons.date_range, color: Colors.orange),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.statementDays, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.deepOrange)),
-                      Text(statementDays.isEmpty ? "-" : statementDays.join(", "), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.deepOrange)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          )
+          const SizedBox(height: 12),
+          _noteStrip(Icons.date_range_rounded, l.statementDays,
+              statementDays.isEmpty ? "-" : statementDays.join(", "), c.warning),
         ],
       ),
     );
@@ -396,52 +435,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final double paidRatio = (total + paidTotal) > 0 ? paidTotal / (total + paidTotal) : 0.0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.totalLoanStatus, style: TextStyle(color: Colors.grey[600], fontSize: 13, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          Text(_m.money(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.black)),
-
-          const SizedBox(height: 20),
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: paidRatio, minHeight: 12, color: incomeGreen, backgroundColor: Colors.grey[200])),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: Text(l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12))),
-
-          const SizedBox(height: 30),
-          
+          _reportHeader(l.totalLoanStatus, total, paidRatio,
+              l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), c.success),
+          const SizedBox(height: 12),
           GridView.count(
+            padding: EdgeInsets.zero,
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.5,
+            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6,
             children: [
-              _infoBox(Icons.account_balance, "${loans.length}", l.activeLoans, primaryBlue),
-              _infoBox(Icons.calendar_today, _m.money(monthly), l.monthlyInstallment, Colors.orange),
-              _infoBox(Icons.check_circle_outline, _m.money(paidTotal), l.totalPaid, incomeGreen),
-              _infoBox(Icons.hourglass_bottom, _m.money(total), l.remainingDebt, expenseRed),
+              _infoBox(Icons.account_balance_rounded, "${loans.length}", l.activeLoans, c.accent),
+              _infoBox(Icons.calendar_today_rounded, _m.money(monthly), l.monthlyInstallment, c.warning),
+              _infoBox(Icons.check_circle_outline_rounded, _m.money(paidTotal), l.totalPaid, c.success),
+              _infoBox(Icons.hourglass_bottom_rounded, _m.money(total), l.remainingDebt, c.danger),
             ],
           ),
-          
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(15)),
-            child: Row(
-              children: [
-                const Icon(Icons.event_available, color: Color(0xFF2E7D32)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.estimatedEndDate, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1B5E20))),
-                      Text(_calcEndDate(total, monthly), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1B5E20))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          )
+          const SizedBox(height: 12),
+          _noteStrip(Icons.event_available_rounded, l.estimatedEndDate, _calcEndDate(total, monthly), c.success),
         ],
       ),
     );
@@ -451,26 +464,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _buildMainNavigation() {
     final l = context.l10n;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 10, 20, 20), padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.1), blurRadius: 10)]),
-      child: Row(children: [
-        _navBtn(l.tabSummary, 0), 
-        _navBtn(l.tabReports, 1), 
-      ]),
-    );
-  }
-
-  Widget _navBtn(String label, int idx) {
-    bool isSel = _mainTab == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _mainTab = idx),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: isSel ? primaryBlue : Colors.transparent, borderRadius: BorderRadius.circular(25)),
-          child: Text(label, textAlign: TextAlign.center, style: TextStyle(color: isSel ? Colors.white : Colors.grey, fontWeight: FontWeight.bold)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: 0, label: Text(l.tabSummary)),
+            ButtonSegment(value: 1, label: Text(l.tabReports)),
+          ],
+          selected: {_mainTab},
+          onSelectionChanged: (s) => setState(() => _mainTab = s.first),
         ),
       ),
     );
@@ -478,9 +483,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _buildDateNavigator(Function(DateTime) onChange, DateTime date, bool isMonth) {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => onChange(DateTime(date.year, date.month - 1))),
-      Text(DateFormat(isMonth ? 'MMMM yyyy' : 'd MMM yyyy', context.dateLocale).format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-      IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => onChange(DateTime(date.year, date.month + 1))),
+      IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onChange(DateTime(date.year, date.month - 1))),
+      Text(DateFormat(isMonth ? 'MMMM yyyy' : 'd MMM yyyy', context.dateLocale).format(date), style: VText.heading(c)),
+      IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onChange(DateTime(date.year, date.month + 1))),
     ]);
   }
 
@@ -492,12 +497,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         if (picked != null) onPick(picked);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.grey.shade300)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
+          border: Border.all(color: c.border),
+        ),
         child: Row(children: [
-          Text(DateFormat('d MMM', context.dateLocale).format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-          const SizedBox(width: 5),
-          const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
+          Icon(Icons.calendar_today_rounded, size: 14, color: c.textSubtle),
+          const SizedBox(width: 6),
+          Text(DateFormat('d MMM yyyy', context.dateLocale).format(date), style: VText.label(c, color: c.text)),
         ]),
       ),
     );
@@ -505,28 +514,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _miniStatCard(String label, double val, Color col) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 10)]),
-      child: Column(children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Text(label, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold, fontSize: 12)),
+      padding: const EdgeInsets.all(12),
+      decoration: c.inset(radius: VRadius.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(label, style: VText.caption(c)),
         ]),
-        const SizedBox(height: 5),
-        FittedBox(child: Text(_m.money(val), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20))),
+        const SizedBox(height: 6),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(val), style: VText.amount(c, size: 17))),
       ]),
     );
   }
 
   Widget _dailyRow(String title, double val, Color col) {
     return Row(children: [
-      Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: col.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)), child: Icon(Icons.show_chart, color: col, size: 18)),
-      const SizedBox(width: 15),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold)),
-        Text(_m.money(val), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-      ]))
+      VIconBox(Icons.show_chart_rounded, color: col),
+      const SizedBox(width: 12),
+      Expanded(child: Text(title, style: VText.label(c))),
+      Text(_m.money(val), style: VText.amount(c)),
     ]);
   }
 
@@ -541,16 +548,21 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         }
         setState(() => _reportSubTab = idx);
       },
-      child: Container(
-        margin: const EdgeInsets.only(right: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(color: isSel ? const Color(0xFFD8E5FF) : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: isSel ? primaryBlue : Colors.grey.shade200)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSel ? c.accentSoft : c.surface,
+          borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
+          border: Border.all(color: isSel ? c.accent : c.border),
+        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (locked) ...[
-            const Icon(Icons.lock_rounded, size: 13, color: Colors.orange),
+            Icon(Icons.lock_rounded, size: 13, color: c.textSubtle),
             const SizedBox(width: 5),
           ],
-          Text(label, style: TextStyle(color: isSel ? primaryBlue : Colors.black, fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(label, style: VText.label(c, color: isSel ? c.accent : c.text)),
         ]),
       ),
     );
@@ -558,16 +570,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _infoBox(IconData icon, String val, String label, Color col) {
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.05), blurRadius: 10)]),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: col), const SizedBox(height: 8),
-        FittedBox(child: Text(val, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+      padding: const EdgeInsets.all(14),
+      decoration: c.card(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Icon(icon, color: col, size: 18),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Text(val, style: VText.amount(c, size: 17))),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c)),
+        ]),
       ]),
     );
   }
 
-  Widget _emptyState(String msg) => Center(child: Padding(padding: const EdgeInsets.all(20.0), child: Text(msg, style: const TextStyle(color: Colors.grey))));
+  Widget _emptyState(String msg) => Center(child: Padding(padding: const EdgeInsets.all(20.0), child: Text(msg, textAlign: TextAlign.center, style: VText.body(c, color: c.textSubtle))));
 
   String _calcEndDate(double total, double monthly) {
     if (monthly <= 0) return context.l10n.unknown;
@@ -585,9 +601,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Color _getCatColor(String cat) {
-    if (cat.contains("Market")) return Colors.green;
-    if (cat.contains("Yemek")) return Colors.orange;
-    if (cat.contains("Fatura")) return Colors.purple;
-    return primaryBlue;
+    for (final cat0 in AppData.categories) {
+      if (cat0['name'] == cat) return cat0['color'] as Color;
+    }
+    return c.accent;
   }
 }

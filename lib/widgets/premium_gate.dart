@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/labels.dart';
 import '../premium.dart';
 import '../screens/premium_screen.dart';
+import '../theme/app_theme.dart';
 
 /// Ücretsiz sürüm sınırları. Deneme ya da abonelik bitince kullanıcı buraya
 /// döner; mevcut verisi silinmez, yalnızca yeni ekleme / eski dönem kapanır.
@@ -26,47 +27,45 @@ class FreeLimits {
 /// Premium gerektiren bir işlemde gösterilen kısa açıklama penceresi.
 Future<void> showPremiumGate(BuildContext context, String message) {
   final l = context.l10n;
+  final c = context.vc;
   return showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
     builder: (sheetContext) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const VSheetHandle(),
             Container(
-              padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [Color(0xFFFFC857), Color(0xFFFF8A3D)]),
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(VRadius.card),
+                color: c.heroGradient == null ? c.accentSoft : null,
+                gradient: c.heroGradient != null ? LinearGradient(colors: c.heroGradient!, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+                border: c.isDark ? Border.all(color: c.accent.withValues(alpha: 0.4)) : null,
               ),
-              child: const Icon(CupertinoIcons.star_fill, color: Colors.white, size: 28),
+              child: Icon(CupertinoIcons.star_fill, color: c.isDark ? c.accent : Colors.white, size: 24),
             ),
             const SizedBox(height: 16),
-            Text(l.premiumFeatureTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 15, height: 1.4)),
+            Text(l.premiumFeatureTitle, style: VText.title(c)),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
-              height: 54,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4361EE),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
                 onPressed: () {
                   Navigator.pop(sheetContext);
                   PremiumScreen.open(context);
                 },
-                child: Text(l.goPremium, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                child: Text(l.goPremium),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(sheetContext),
-              child: Text(l.notNow, style: const TextStyle(color: Colors.grey)),
+              child: Text(l.notNow, style: TextStyle(color: c.textMuted)),
             ),
           ],
         ),

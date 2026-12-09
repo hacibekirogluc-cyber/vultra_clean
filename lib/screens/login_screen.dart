@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -9,12 +8,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../apple_auth.dart';
 import '../main.dart';
 import '../l10n/labels.dart';
+import '../theme/app_theme.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
-
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color bgDark = const Color(0xFF0A0A0A);
 
   // GoogleSignIn.initialize() tek seferlik; ekran tekrar açılsa da yeniden çağrılmaz.
   static Future<void>? _googleInit;
@@ -78,19 +75,17 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.vc;
+    final bool onHero = c.heroGradient != null;
     return Scaffold(
-      backgroundColor: bgDark,
       body: Stack(
         children: [
-          Positioned(
-            top: -100,
-            right: -100,
-            child: CircleAvatar(radius: 200, backgroundColor: primaryBlue.withValues(alpha: 0.05)),
-          ),
+          const VHeroBackground(height: 460),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 30),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Spacer(flex: 2),
 
@@ -98,13 +93,11 @@ class LoginScreen extends StatelessWidget {
                   Hero(
                     tag: 'logo',
                     child: Container(
-                      width: 120,
-                      height: 120,
+                      width: 72,
+                      height: 72,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: [
-                          BoxShadow(color: primaryBlue.withValues(alpha: 0.2), blurRadius: 40, spreadRadius: 5)
-                        ],
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: onHero ? Colors.white.withValues(alpha: 0.4) : c.border),
                         image: const DecorationImage(
                           image: AssetImage('assets/logos/app_icon.png'),
                           fit: BoxFit.cover,
@@ -112,28 +105,22 @@ class LoginScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 28),
                   Text(
                     "Vultra Finance",
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                    ),
+                    style: VText.display(c, size: 44).copyWith(color: onHero ? Colors.white : c.text),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     l.loginTagline,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white54,
+                    style: TextStyle(
+                      color: onHero ? Colors.white.withValues(alpha: 0.85) : c.textMuted,
                       fontSize: 16,
                       height: 1.5,
                     ),
                   ),
 
-                  const Spacer(flex: 2),
+                  const Spacer(flex: 3),
 
                   // APPLE GİRİŞ (yalnızca iOS; Android'de web akışı gerekir)
                   if (Platform.isIOS) ...[
@@ -141,11 +128,12 @@ class LoginScreen extends StatelessWidget {
                       context,
                       label: l.continueWithApple,
                       icon: FontAwesomeIcons.apple,
-                      color: Colors.white,
-                      textColor: Colors.black,
+                      // Apple yönergesi: açık zeminde siyah, koyu zeminde beyaz düğme
+                      color: c.isDark ? Colors.white : Colors.black,
+                      textColor: c.isDark ? Colors.black : Colors.white,
                       onTap: () => _signInWithApple(context),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                   ],
 
                   // GOOGLE GİRİŞ
@@ -153,20 +141,20 @@ class LoginScreen extends StatelessWidget {
                     context,
                     label: l.continueWithGoogle,
                     icon: FontAwesomeIcons.google,
-                    color: const Color(0xFF1F1F1F),
-                    textColor: Colors.white,
+                    color: c.surface,
+                    textColor: c.text,
                     isBordered: true,
                     onTap: () => _signInWithGoogle(context),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // MAIL İLE GİRİŞ
                   _authButton(
                     context,
                     label: l.continueWithEmail,
                     icon: FontAwesomeIcons.envelope,
-                    color: const Color(0xFF1F1F1F),
-                    textColor: Colors.white,
+                    color: c.surface,
+                    textColor: c.text,
                     isBordered: true,
                     onTap: () {
                       Navigator.push(
@@ -176,15 +164,15 @@ class LoginScreen extends StatelessWidget {
                     },
                   ),
 
-                  const Spacer(),
+                  const SizedBox(height: 24),
 
                   // ALT METİN
                   Text(
                     l.loginTermsNotice,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(color: Colors.white24, fontSize: 11),
+                    style: VText.caption(c),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),
@@ -203,17 +191,17 @@ class LoginScreen extends StatelessWidget {
     required VoidCallback onTap,
     bool isBordered = false,
   }) {
+    final c = context.vc;
     return SizedBox(
       width: double.infinity,
-      height: 60,
+      height: 52,
       child: OutlinedButton.icon(
         onPressed: onTap,
-        icon: FaIcon(icon, size: 20, color: textColor),
-        label: Text(label, style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 16)),
+        icon: FaIcon(icon, size: 18, color: textColor),
+        label: Text(label, style: TextStyle(color: textColor, fontWeight: FontWeight.w600, fontSize: 15)),
         style: OutlinedButton.styleFrom(
           backgroundColor: color,
-          side: isBordered ? const BorderSide(color: Colors.white10) : BorderSide.none,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          side: isBordered ? BorderSide(color: c.border) : BorderSide.none,
         ),
       ),
     );
@@ -234,9 +222,6 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
   bool _isLogin = true; // true: giriş, false: kayıt
   bool _loading = false;
-
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color bgDark = const Color(0xFF0A0A0A);
 
   @override
   void dispose() {
@@ -313,99 +298,72 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.vc;
     return Scaffold(
-      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _isLogin ? l.emailSignInTitle : l.emailSignUpTitle,
-              style: GoogleFonts.plusJakartaSans(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
+      body: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _isLogin ? l.emailSignInTitle : l.emailSignUpTitle,
+                style: VText.display(c, size: 32),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l.emailSubtitle,
-              style: GoogleFonts.plusJakartaSans(color: Colors.white54, fontSize: 16),
-            ),
-            const SizedBox(height: 30),
+              const SizedBox(height: 12),
+              Text(l.emailSubtitle, style: VText.body(c, color: c.textMuted)),
+              const SizedBox(height: 28),
 
-            _field(controller: _email, hint: l.emailHint, isPass: false),
-            const SizedBox(height: 16),
-            _field(controller: _pass, hint: l.passwordHint, isPass: true),
-
-            const SizedBox(height: 10),
-            if (_isLogin)
-              TextButton(
-                onPressed: _resetPassword,
-                child: Text(l.forgotPassword, style: const TextStyle(color: Colors.white70)),
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: InputDecoration(hintText: l.emailHint, prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _pass,
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+                autofillHints: const [AutofillHints.password],
+                decoration: InputDecoration(hintText: l.passwordHint, prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20)),
               ),
 
-            const Spacer(),
-
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              if (_isLogin)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: _resetPassword, child: Text(l.forgotPassword)),
                 ),
-                onPressed: _loading ? null : _submit,
-                child: Text(
-                  _loading ? l.pleaseWait : (_isLogin ? l.signInButton : l.signUpButton),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+
+              const Spacer(),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _submit,
+                  child: Text(_loading ? l.pleaseWait : (_isLogin ? l.signInButton : l.signUpButton)),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 8),
 
-            Center(
-              child: TextButton(
-                onPressed: () => setState(() => _isLogin = !_isLogin),
-                child: Text(
-                  _isLogin ? l.noAccountSignUp : l.haveAccountSignIn,
-                  style: const TextStyle(color: Colors.white70),
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() => _isLogin = !_isLogin),
+                  child: Text(
+                    _isLogin ? l.noAccountSignUp : l.haveAccountSignIn,
+                    style: TextStyle(color: c.textMuted),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _field({required TextEditingController controller, required String hint, required bool isPass}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: isPass,
-        keyboardType: isPass ? TextInputType.visiblePassword : TextInputType.emailAddress,
-        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(color: Colors.white24),
-          border: InputBorder.none,
+            ],
+          ),
         ),
       ),
     );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +13,7 @@ import 'l10n/labels.dart';
 import 'market.dart';
 import 'premium.dart';
 import 'widgets/market_picker.dart';
+import 'theme/app_theme.dart';
 
 // EKRAN IMPORTLARI
 import 'screens/analysis_screen.dart';
@@ -113,6 +114,7 @@ void main() async {
       incomes.isNotEmpty || investments.isNotEmpty || spending.isNotEmpty;
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
   await PremiumService.instance.init();
+  await ThemeController.instance.load();
 
   runApp(const VultraApp());
 }
@@ -122,29 +124,30 @@ class VultraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      onGenerateTitle: (context) => context.l10n.appTitle,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      // Cihaz dili Türkçe değilse İngilizce
-      localeResolutionCallback: (locale, supported) =>
-          (locale?.languageCode == 'tr') ? const Locale('tr') : const Locale('en'),
-      theme: ThemeData(
-        useMaterial3: true,
-        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
-        colorSchemeSeed: const Color(0xFF4361EE),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.instance,
+      builder: (context, mode, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        onGenerateTitle: (context) => context.l10n.appTitle,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        // Cihaz dili Türkçe değilse İngilizce
+        localeResolutionCallback: (locale, supported) =>
+            (locale?.languageCode == 'tr') ? const Locale('tr') : const Locale('en'),
+        theme: VTheme.light(),
+        darkTheme: VTheme.dark(),
+        themeMode: mode,
+        home: const AuthWrapper(),
+        routes: {
+          '/login': (context) => const LoginScreen(),
+          '/dashboard': (context) => const RootShell(),
+        },
       ),
-      home: const AuthWrapper(),
-      routes: {
-        '/login': (context) => const LoginScreen(),
-        '/dashboard': (context) => const RootShell(),
-      },
     );
   }
 }
@@ -158,9 +161,7 @@ class AuthWrapper extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator(color: Color(0xFF4361EE))),
-          );
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         if (snapshot.hasData && snapshot.data != null) {
           return const RootShell();
@@ -223,29 +224,29 @@ class _RootShellState extends State<RootShell> {
         key: ValueKey(MarketSettings.instance.market),
         child: _screenForIndex(_index),
       ),
-      bottomNavigationBar: _buildBottomNavBar()
+      bottomNavigationBar: _buildBottomNavBar(),
     );
   }
 
   Widget _buildBottomNavBar() {
     final l = context.l10n;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+    final c = context.vc;
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Container(
-        height: 72,
+        height: 64,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.98),
-          borderRadius: BorderRadius.circular(35),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 25, offset: const Offset(0, 10))
-          ]
+          color: c.raised.withValues(alpha: c.isDark ? 0.96 : 0.98),
+          borderRadius: BorderRadius.circular(c.isDark ? VRadius.card : 999),
+          border: Border.all(color: c.border),
+          boxShadow: c.shadow,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _navItem(0, Icons.home_filled, l.navHome),
+            _navItem(0, Icons.home_rounded, l.navHome),
             _navItem(1, Icons.account_tree_rounded, l.navPlan),
-            _navItem(2, Icons.local_atm_rounded, l.navSpending),
+            _navItem(2, Icons.receipt_long_rounded, l.navSpending),
             _navItem(3, Icons.account_balance_rounded, l.navAccounts),
             _navItem(4, Icons.insights_rounded, l.navAnalysis),
           ],
@@ -255,33 +256,32 @@ class _RootShellState extends State<RootShell> {
   }
 
   Widget _navItem(int i, IconData icon, String label) {
-    bool isSelected = _index == i;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _index = i);
-        if (i == 0) {
-          _homeKey.currentState?._loadAndRefresh();
-        }
-      },
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+    final c = context.vc;
+    final bool isSelected = _index == i;
+    final Color color = isSelected ? c.accent : c.textSubtle;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => _index = i);
+          if (i == 0) {
+            _homeKey.currentState?._loadAndRefresh();
+          }
+        },
+        behavior: HitTestBehavior.opaque,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: isSelected ? 28 : 24,
-              color: isSelected ? const Color(0xFF4361EE) : Colors.black38
-            ),
+            Icon(icon, size: 22, color: color),
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? const Color(0xFF4361EE) : Colors.black38
-              )
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
             ),
           ],
         ),
@@ -380,108 +380,106 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF4361EE), Color(0xFF4CC9F0), Color(0xFFF2F2F7)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight, stops: [0.0, 0.25, 0.7]
-        )
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent, elevation: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "${_getGreeting()}, ${FirebaseAuth.instance.currentUser?.displayName ?? l.defaultUserName} 👋",
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal)
-              ),
-              const Text(
-                "Vultra",
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.person_outline_rounded, color: Colors.white),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                );
-              }
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-              onPressed: _loadAndRefresh
-            )
-          ],
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              _buildMotivationCard(),
-              const SizedBox(height: 12),
-              _buildSummarySection(),
-              const SizedBox(height: 12),
-              _buildUpcomingSection(),
-              const SizedBox(height: 12),
-              _buildCollapsibleCalendar(),
-              const SizedBox(height: 100)
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMotivationCard() {
-    final l = context.l10n;
-    double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
-    String message = progress > 0.8 ? l.motivationMostlyPaid : l.motivationOnTrack;
+    final c = context.vc;
+    // Gündüz: başlık renk geçişinin üstünde beyaz; gece: düz zeminde normal yazı.
+    final bool onHero = c.heroGradient != null;
+    final Color headFg = onHero ? Colors.white : c.text;
+    final Color headFgMuted = onHero ? Colors.white.withValues(alpha: 0.8) : c.textMuted;
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2))
-      ),
-      child: Row(
+      color: c.bg,
+      child: Stack(
         children: [
-          const CircleAvatar(
-            radius: 18,
-            backgroundColor: Colors.white,
-            child: Icon(Icons.auto_awesome, color: Color(0xFF4361EE), size: 18)
+          const VHeroBackground(height: 340),
+          Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              systemOverlayStyle: onHero ? SystemUiOverlayStyle.light : null,
+              titleSpacing: 20,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "${_getGreeting()}, ${FirebaseAuth.instance.currentUser?.displayName ?? l.defaultUserName}",
+                    style: TextStyle(color: headFgMuted, fontSize: 13, fontWeight: FontWeight.w400),
+                  ),
+                  Text(
+                    "Vultra",
+                    style: TextStyle(color: headFg, fontWeight: FontWeight.w600, fontSize: 20, letterSpacing: -0.4),
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  icon: Icon(Icons.refresh_rounded, color: headFg),
+                  onPressed: _loadAndRefresh,
+                ),
+                IconButton(
+                  icon: Icon(Icons.person_outline_rounded, color: headFg),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+            body: RefreshIndicator(
+              onRefresh: _loadAndRefresh,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 8),
+                    _buildHeroFigure(headFg, headFgMuted),
+                    const SizedBox(height: 20),
+                    _buildSummarySection(),
+                    const SizedBox(height: 12),
+                    _buildUpcomingSection(),
+                    const SizedBox(height: 12),
+                    _buildCollapsibleCalendar(),
+                    const SizedBox(height: 110),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500))),
         ],
       ),
     );
   }
 
-  Widget _actionBtn(String label, IconData icon, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
+  /// Başlıktaki büyük rakam: bu ay ödenecek toplam ve kısa durum mesajı.
+  Widget _buildHeroFigure(Color fg, Color fgMuted) {
+    final l = context.l10n;
+    final c = context.vc;
+    final double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
+    final String message = progress > 0.8 ? l.motivationMostlyPaid : l.motivationOnTrack;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle
-            ),
-            child: Icon(icon, color: color, size: 22),
+          Text(l.homeInstallments, style: TextStyle(color: fgMuted, fontSize: 13, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(_m.moneyWhole(AppData.thisMonthInstallments), style: VText.display(c, size: 40).copyWith(color: fg)),
           ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black87)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 14, color: fgMuted),
+              const SizedBox(width: 6),
+              Expanded(child: Text(message, style: TextStyle(color: fgMuted, fontSize: 13))),
+            ],
+          ),
         ],
       ),
     );
@@ -489,120 +487,107 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSummarySection() {
     final l = context.l10n;
-    double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
+    final c = context.vc;
+    final double progress = AppData.thisMonthInstallments > 0 ? (AppData.spent / AppData.thisMonthInstallments) : 0;
     final String monthTitle = DateFormat('MMMM yyyy', context.dateLocale).format(DateTime.now());
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(l.homeMonthSummary(monthTitle), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Icon(Icons.auto_graph_rounded, color: const Color(0xFF4361EE).withValues(alpha: 0.7), size: 18),
-              ],
+    return VCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.homeMonthSummary(monthTitle), style: VText.heading(c)),
+          const SizedBox(height: 14),
+          GridView.count(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            childAspectRatio: 1.75,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            children: [
+              _infoBox(l.homeTotalDebt, _m.moneyWhole(AppData.totalTargets), Icons.account_balance_wallet_rounded, c.accent,
+                  () => _showSummaryDetail(_SummaryDetail.totalDebt)),
+              _infoBox(l.homeInstallments, _m.moneyWhole(AppData.thisMonthInstallments), Icons.calendar_month_rounded, c.warning,
+                  () => _showSummaryDetail(_SummaryDetail.installments)),
+              _infoBox(l.homeSpending, _m.moneyWhole(AppData.assigned), Icons.shopping_bag_rounded, c.danger, null),
+              _infoBox(l.homePaid, _m.moneyWhole(AppData.spent), Icons.check_circle_rounded, c.success, null),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(l.homePaymentProgress, style: VText.caption(c)),
+              Text(NumberFormat.percentPattern(context.dateLocale).format(progress.clamp(0, 1)),
+                  style: VText.amount(c, size: 12, color: c.accent)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress.clamp(0, 1).toDouble()),
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 6),
             ),
-            const SizedBox(height: 15),
-
-            GridView.count(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              childAspectRatio: 1.4,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              children: [
-                _infoBox(l.homeTotalDebt, _m.moneyWhole(AppData.totalTargets), Icons.account_balance_wallet, const Color(0xFF4361EE),
-                    () => _showSummaryDetail(_SummaryDetail.totalDebt)),
-                _infoBox(l.homeInstallments, _m.moneyWhole(AppData.thisMonthInstallments), Icons.calendar_month, Colors.orange,
-                    () => _showSummaryDetail(_SummaryDetail.installments)),
-                _infoBox(l.homeSpending, _m.moneyWhole(AppData.assigned), Icons.shopping_bag, Colors.redAccent, null),
-                _infoBox(l.homePaid, _m.moneyWhole(AppData.spent), Icons.check_circle, Colors.green, null),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _actionBtn(l.homeAddExpense, Icons.add_shopping_cart_rounded, Colors.orange, () => _showQuickExpense()),
-                _actionBtn(l.homePayDebt, Icons.check_circle_outline_rounded, Colors.green, () => _showSummaryDetail(_SummaryDetail.installments)),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(l.homePaymentProgress, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600)),
-                    Text(NumberFormat.percentPattern(context.dateLocale).format(progress.clamp(0, 1)),
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4361EE))),
-                  ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _showQuickExpense,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.homeAddExpense, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
-                const SizedBox(height: 6),
-                Stack(
-                  children: [
-                    Container(
-                      height: 6,
-                      width: double.infinity,
-                      decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(10)),
-                    ),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 800),
-                      height: 6,
-                      width: (MediaQuery.of(context).size.width - 64) * (progress > 1 ? 1 : progress),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF4361EE), Color(0xFF4CC9F0)]),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _showSummaryDetail(_SummaryDetail.installments),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(l.homePayDebt, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _infoBox(String title, String value, IconData icon, Color color, VoidCallback? onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 4))],
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.05))
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 26),
-            const SizedBox(height: 10),
-            FittedBox(
-              child: Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.black87)
-              )
-            ),
-            const SizedBox(height: 4),
-            Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-          ],
+    final c = context.vc;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(VRadius.md),
+        child: Ink(
+          padding: const EdgeInsets.all(12),
+          decoration: c.inset(radius: VRadius.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: color, size: 16),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c))),
+                  if (onTap != null) Icon(Icons.chevron_right_rounded, size: 16, color: c.textSubtle),
+                ],
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value, style: VText.amount(c, size: 18)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -616,52 +601,45 @@ class _HomeScreenState extends State<HomeScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom, left: 24, right: 24, top: 24),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom, left: 24, right: 24, top: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l.quickExpenseTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const VSheetHandle(),
+            Text(l.quickExpenseTitle, style: VText.title(sheetContext.vc, size: 18)),
             const SizedBox(height: 20),
             TextField(
               controller: amountCtrl,
+              autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(hintText: l.amountHint(_m.symbol), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+              decoration: InputDecoration(hintText: l.amountHint(_m.symbol)),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: selectedCat,
               items: AppData.categories
                   .map((c) => DropdownMenuItem(value: c['name'] as String, child: Text(categoryLabel(l, c['name'] as String))))
                   .toList(),
               onChanged: (v) => selectedCat = v!,
-              decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4361EE),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))
-                ),
-                onPressed: () async {
-                  if (amountCtrl.text.isNotEmpty) {
-                    var box = Hive.box('spending');
-                    await box.add({
-                      'amount': MarketSettings.parseDecimal(amountCtrl.text),
-                      'category': selectedCat,
-                      'date': DateTime.now().toIso8601String(),
-                    });
-                    if (!sheetContext.mounted) return;
-                    Navigator.pop(sheetContext);
-                    _loadAndRefresh();
-                  }
-                },
-                child: Text(l.save, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              ),
+            ElevatedButton(
+              onPressed: () async {
+                if (amountCtrl.text.isNotEmpty) {
+                  var box = Hive.box('spending');
+                  await box.add({
+                    'amount': MarketSettings.parseDecimal(amountCtrl.text),
+                    'category': selectedCat,
+                    'date': DateTime.now().toIso8601String(),
+                  });
+                  if (!sheetContext.mounted) return;
+                  Navigator.pop(sheetContext);
+                  _loadAndRefresh();
+                }
+              },
+              child: Text(l.save),
             ),
             const SizedBox(height: 30),
           ],
@@ -672,39 +650,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showSummaryDetail(_SummaryDetail detail) {
     final l = context.l10n;
+    final c = context.vc;
     final String title = detail == _SummaryDetail.totalDebt ? l.homeTotalDebt : l.homeInstallments;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (sheetContext) {
         Widget content;
 
         if (detail == _SummaryDetail.totalDebt) {
           content = Column(
             children: myDebts.isEmpty
-              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoDebts))]
+              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoDebts, style: VText.body(c, color: c.textMuted)))]
               : myDebts.map((d) => ListTile(
-                  leading: const Icon(Icons.account_balance_rounded, color: Colors.blueAccent),
-                  title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  contentPadding: EdgeInsets.zero,
+                  leading: VIconBox(Icons.account_balance_rounded, color: c.accent),
+                  title: Text(d.bankName),
                   subtitle: Text(debtTypeLabel(l, d.type)),
-                  trailing: Text(_m.money(d.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                  trailing: Text(_m.money(d.amount), style: VText.amount(c)),
                 )).toList(),
           );
         } else {
           content = Column(
             children: myDebts.isEmpty
-              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoInstallments))]
+              ? [Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoInstallments, style: VText.body(c, color: c.textMuted)))]
               : myDebts.map((d) {
                   return ListTile(
-                    leading: Icon(Icons.calendar_today, color: d.isPaidThisMonth ? Colors.green : Colors.orange),
-                    title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    contentPadding: EdgeInsets.zero,
+                    leading: VIconBox(Icons.calendar_today_rounded, color: d.isPaidThisMonth ? c.success : c.warning),
+                    title: Text(d.bankName),
                     subtitle: Text(d.isPaidThisMonth ? l.statusPaid : l.statusAwaitingPayment),
                     trailing: d.isPaidThisMonth
-                      ? const Icon(Icons.check_circle, color: Colors.green)
-                      : ElevatedButton(
+                      ? Icon(Icons.check_circle_rounded, color: c.success)
+                      : OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
                           onPressed: () async {
                             d.isPaidThisMonth = true;
                             final prefs = await SharedPreferences.getInstance();
@@ -727,13 +707,15 @@ class _HomeScreenState extends State<HomeScreen> {
           expand: false,
           builder: (context, scrollController) => SingleChildScrollView(
             controller: scrollController,
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))),
-                const SizedBox(height: 20),
-                Text(l.detailsTitle(title), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const Divider(height: 30),
+                const VSheetHandle(),
+                Text(l.detailsTitle(title), style: VText.title(c, size: 18)),
+                const SizedBox(height: 12),
+                const Divider(),
+                const SizedBox(height: 4),
                 content,
                 const SizedBox(height: 30),
               ],
@@ -744,30 +726,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _sectionHeader(String title, bool expanded, VoidCallback onTap) {
+    final c = context.vc;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(VRadius.card),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: VText.heading(c))),
+            Icon(expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: c.textSubtle),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildUpcomingSection() {
     final l = context.l10n;
+    final c = context.vc;
     final upcoming = _getUpcomingDebts();
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
-      ),
+    return VCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          ListTile(
-            dense: true,
-            title: Text(l.homeUpcomingPayments, style: const TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Icon(_isUpcomingExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded),
-            onTap: () => setState(() => _isUpcomingExpanded = !_isUpcomingExpanded),
-          ),
-          if (_isUpcomingExpanded)
+          _sectionHeader(l.homeUpcomingPayments, _isUpcomingExpanded,
+              () => setState(() => _isUpcomingExpanded = !_isUpcomingExpanded)),
+          if (_isUpcomingExpanded) ...[
+            Divider(height: 1, color: c.border),
             upcoming.isEmpty
-            ? Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoPayments, style: const TextStyle(fontSize: 12, color: Colors.grey)))
-            : ListView.builder(
+            ? Padding(padding: const EdgeInsets.all(20), child: Text(l.homeNoPayments, style: VText.caption(c)))
+            : ListView.separated(
                 shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: upcoming.length,
+                separatorBuilder: (_, _) => Divider(height: 1, indent: 64, color: c.border),
                 itemBuilder: (context, index) {
                   final d = upcoming[index];
                   final bool isLoan = d.type == DebtType.loan;
@@ -776,17 +771,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   return ListTile(
                     dense: true,
-                    leading: CircleAvatar(
-                      radius: 12,
-                      backgroundColor: Colors.red.withValues(alpha: 0.1),
-                      child: Text("${d.payDay}", style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold)),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: c.tint(c.danger),
+                      child: Text("${d.payDay}", style: VText.amount(c, size: 13, color: c.danger)),
                     ),
-                    title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    subtitle: Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                    trailing: Text(_m.money(amountToShow), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    title: Text(d.bankName),
+                    subtitle: Text(label),
+                    trailing: Text(_m.money(amountToShow), style: VText.amount(c, size: 14)),
                   );
                 },
               ),
+          ],
         ],
       ),
     );
@@ -794,30 +792,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildCollapsibleCalendar() {
     final l = context.l10n;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20)]
-      ),
+    final c = context.vc;
+    final int today = DateTime.now().day;
+    return VCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          ListTile(
-            dense: true,
-            title: Text(l.homePaymentCalendar, style: const TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Icon(_isCalendarExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded),
-            onTap: () => setState(() => _isCalendarExpanded = !_isCalendarExpanded),
-          ),
+          _sectionHeader(l.homePaymentCalendar, _isCalendarExpanded,
+              () => setState(() => _isCalendarExpanded = !_isCalendarExpanded)),
           if (_isCalendarExpanded)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: GridView.builder(
                 shrinkWrap: true,
+                padding: EdgeInsets.zero,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 7,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
                 ),
                 itemCount: 31,
                 itemBuilder: (context, index) {
@@ -827,26 +820,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   bool hasDebt = daysDebts.isNotEmpty;
                   bool isFullyPaid = hasDebt && daysDebts.every((d) => d.isPaidThisMonth);
 
-                  Color boxColor = Colors.grey.withValues(alpha: 0.05);
-                  Color textColor = Colors.black38;
+                  BoxDecoration deco = BoxDecoration(
+                    color: c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(VRadius.xs),
+                    border: day == today ? Border.all(color: c.accent) : null,
+                  );
+                  Color textColor = c.textSubtle;
 
                   if (isFullyPaid) {
-                    boxColor = Colors.green.withValues(alpha: 0.2);
-                    textColor = Colors.green;
+                    deco = c.tint(c.success, radius: VRadius.xs);
+                    textColor = c.success;
                   } else if (hasDebt) {
-                    boxColor = Colors.red.withValues(alpha: 0.1);
-                    textColor = Colors.red;
+                    deco = c.tint(c.danger, radius: VRadius.xs);
+                    textColor = c.danger;
                   }
 
                   return GestureDetector(
                     onTap: hasDebt ? () => _showDayDetails(day, daysDebts) : null,
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: boxColor,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      decoration: deco,
                       child: Center(
-                        child: Text("$day", style: TextStyle(fontSize: 11, color: textColor, fontWeight: FontWeight.bold)),
+                        child: Text("$day", style: VText.amount(c, size: 12, color: textColor, weight: FontWeight.w500)),
                       ),
                     ),
                   );
@@ -860,22 +854,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showDayDetails(int day, List<Debt> debts) {
     final l = context.l10n;
+    final c = context.vc;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.dayPaymentsTitle(day), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const Divider(height: 32),
+            const VSheetHandle(),
+            Text(l.dayPaymentsTitle(day), style: VText.title(c, size: 18)),
+            const SizedBox(height: 12),
+            const Divider(),
             ...debts.map((d) => ListTile(
-              title: Text(d.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
+              contentPadding: EdgeInsets.zero,
+              title: Text(d.bankName),
               subtitle: Text(debtTypeLabel(l, d.type)),
-              trailing: Text(_m.money(d.type == DebtType.loan ? d.monthlyInstallment : d.amount)),
+              trailing: Text(_m.money(d.type == DebtType.loan ? d.monthlyInstallment : d.amount), style: VText.amount(c)),
             )),
             const SizedBox(height: 20),
           ],

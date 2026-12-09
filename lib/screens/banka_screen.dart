@@ -9,6 +9,7 @@ import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
 import '../widgets/premium_gate.dart';
+import '../theme/app_theme.dart';
 
 // --- GELİŞMİŞ BORÇ MODELİ ---
 class Debt {
@@ -170,6 +171,7 @@ class _BankaScreenState extends State<BankaScreen> {
   int _tempOffset = 10;
 
   MarketSettings get _m => MarketSettings.instance;
+  VColors get c => context.vc;
 
   List<_Bank> get _banks => _m.isTR ? _turkishBanks : _usBanks;
 
@@ -227,10 +229,10 @@ class _BankaScreenState extends State<BankaScreen> {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(size * 0.3)),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(VRadius.sm)),
       child: Text(
         _Bank(name, color).initials,
-        style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: size * 0.34),
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: size * 0.34, letterSpacing: -0.2),
       ),
     );
   }
@@ -283,7 +285,6 @@ class _BankaScreenState extends State<BankaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FE),
       body: SafeArea(
         child: _showBankSelection
           ? _buildBankSelection()
@@ -299,7 +300,7 @@ class _BankaScreenState extends State<BankaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.banksTitle, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, letterSpacing: -1)),
+          Text(l.banksTitle, style: VText.display(c, size: 30)),
           const Spacer(),
           Center(
             child: Column(
@@ -309,17 +310,17 @@ class _BankaScreenState extends State<BankaScreen> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Container(width: 180, height: 180, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF4361EE).withValues(alpha: 0.05))),
-                      _creativeCard(const Color(0xFF1E264D), -15, 0),
-                      _creativeCard(const Color(0xFF4361EE), 15, 20),
-                      const Icon(CupertinoIcons.shield_fill, size: 50, color: Colors.white),
+                      Container(width: 180, height: 180, decoration: BoxDecoration(shape: BoxShape.circle, color: c.accentSoft)),
+                      _creativeCard(c.isDark ? c.raised : c.text, -15, 0),
+                      _creativeCard(c.accent, 15, 20),
+                      const Icon(CupertinoIcons.shield_fill, size: 44, color: Colors.white),
                     ],
                   ),
                 ),
                 const SizedBox(height: 40),
-                Text(l.banksEmptyTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                Text(l.banksEmptyTitle, style: VText.title(c)),
                 const SizedBox(height: 12),
-                Text(l.banksEmptyBody, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15, height: 1.5)),
+                Text(l.banksEmptyBody, textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
                 const SizedBox(height: 35),
                 _buildActionButton(l.addBankAccount, _startAddAccount),
               ],
@@ -351,17 +352,14 @@ class _BankaScreenState extends State<BankaScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("VULTRA FINANCE", style: TextStyle(fontSize: 10, color: Colors.blueAccent, fontWeight: FontWeight.bold, letterSpacing: 2)),
-                    Text(l.myAccounts, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1)),
+                    Text("VULTRA FINANCE", style: VText.overline(c)),
+                    const SizedBox(height: 4),
+                    Text(l.myAccounts, style: VText.display(c, size: 30)),
                   ],
                 ),
-                GestureDetector(
-                  onTap: _startAddAccount,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]),
-                    child: const Icon(CupertinoIcons.plus, color: Color(0xFF4361EE), size: 24),
-                  ),
+                IconButton.filled(
+                  onPressed: _startAddAccount,
+                  icon: const Icon(Icons.add_rounded),
                 ),
               ],
             ),
@@ -387,10 +385,10 @@ class _BankaScreenState extends State<BankaScreen> {
     final l = context.l10n;
     var bankNames = groupedByBank.keys.toList();
     return SizedBox(
-      height: 240,
+      height: 220,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         itemCount: bankNames.length,
         itemBuilder: (context, index) {
           String bName = bankNames[index];
@@ -405,32 +403,37 @@ class _BankaScreenState extends State<BankaScreen> {
             onTap: () { if (cc != null) _showCardDetails(cc); },
             child: Container(
               width: MediaQuery.of(context).size.width * 0.8,
-              margin: const EdgeInsets.only(right: 15),
-              padding: const EdgeInsets.all(24),
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [bankColor, bankColor.withValues(alpha: 0.85)]),
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [BoxShadow(color: bankColor.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 8))]
+                gradient: LinearGradient(
+                  colors: [bankColor, Color.lerp(bankColor, Colors.black, 0.35)!],
+                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(VRadius.sheet),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                boxShadow: c.shadow,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Flexible(child: Text(bName, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18))),
-                    const Icon(CupertinoIcons.waveform_circle, color: Colors.white70, size: 24),
+                    Flexible(child: Text(bName, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16))),
+                    const Icon(Icons.contactless_rounded, color: Colors.white70, size: 22),
                   ]),
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(l.totalDebtCaps, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1)),
-                    Text(_formatDisplay(totalBankDebt), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-                    if (loan != null) Text(l.loanAmountLine(_formatDisplay(loan.amount)), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    Text(l.totalDebtCaps, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500, letterSpacing: 0.6)),
+                    const SizedBox(height: 2),
+                    Text(_formatDisplay(totalBankDebt), style: VText.display(c, size: 30).copyWith(color: Colors.white)),
+                    if (loan != null) Text(l.loanAmountLine(_formatDisplay(loan.amount)), style: const TextStyle(color: Colors.white70, fontSize: 12)),
                   ]),
                   if (cc != null) ...[
                     Column(
                       children: [
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text(l.limitLine(_formatDisplay(cc.limit)), style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                          Text(l.availableLine(_formatDisplay(cc.limit - cc.amount)), style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                          Text(l.limitLine(_formatDisplay(cc.limit)), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                          Text(l.availableLine(_formatDisplay(cc.limit - cc.amount)), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
                         ]),
                         const SizedBox(height: 4),
                         ClipRRect(
@@ -438,7 +441,7 @@ class _BankaScreenState extends State<BankaScreen> {
                           child: LinearProgressIndicator(
                             value: cc.limit > 0 ? ((cc.limit - cc.amount) / cc.limit).clamp(0.0, 1.0) : 0,
                             backgroundColor: Colors.white24,
-                            color: Colors.greenAccent,
+                            color: Colors.white,
                             minHeight: 4,
                           ),
                         )
@@ -458,17 +461,19 @@ class _BankaScreenState extends State<BankaScreen> {
     final l = context.l10n;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (sheetContext) => Container(
-        padding: const EdgeInsets.all(30),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.detailsTitle(cc.bankName), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const Divider(height: 30),
+            const VSheetHandle(),
+            Text(l.detailsTitle(cc.bankName), style: VText.title(c, size: 18)),
+            const SizedBox(height: 12),
+            const Divider(),
             _infoRow(l.totalLimit, _formatDisplay(cc.limit)),
-            _infoRow(l.currentDebt, _formatDisplay(cc.amount), color: Colors.red),
-            _infoRow(l.availableLimit, _formatDisplay(cc.limit - cc.amount), color: Colors.green),
+            _infoRow(l.currentDebt, _formatDisplay(cc.amount), color: c.danger),
+            _infoRow(l.availableLimit, _formatDisplay(cc.limit - cc.amount), color: c.success),
             _infoRow(l.statementDay, "${cc.statementDay}"),
             _infoRow(l.dueDay, l.dayOfMonth(cc.payDay)),
             const SizedBox(height: 20),
@@ -483,8 +488,8 @@ class _BankaScreenState extends State<BankaScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(color: Colors.grey)),
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+        Text(label, style: VText.body(c, color: c.textMuted)),
+        Text(value, style: VText.amount(c, color: color)),
       ]),
     );
   }
@@ -495,12 +500,11 @@ class _BankaScreenState extends State<BankaScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setModalState) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 24),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l.paymentTitle(debt.bankName), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const VSheetHandle(),
+          Text(l.paymentTitle(debt.bankName), style: VText.title(c, size: 18)),
           const SizedBox(height: 24),
           if (debt.type == DebtType.creditCard) ...[
             _paymentOptionTile(
@@ -569,12 +573,7 @@ class _BankaScreenState extends State<BankaScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(builder: (context, setModalState) => Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFFF8F9FE),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        ),
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
           left: 20, right: 20, top: 12
@@ -583,17 +582,16 @@ class _BankaScreenState extends State<BankaScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 20),
+              const VSheetHandle(),
 
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(child: Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E264D)))),
-                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(CupertinoIcons.xmark_circle_fill, color: Colors.grey))
+                  Flexible(child: Text(title, style: VText.title(c))),
+                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: Icon(Icons.close_rounded, color: c.textSubtle))
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               if (_selectedBank?.isOther == true)
                 _buildTextInput(_customBankNameController, l.bankNameHint),
@@ -671,28 +669,23 @@ class _BankaScreenState extends State<BankaScreen> {
       padding: const EdgeInsets.only(left: 4, bottom: 8, top: 8),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueAccent, letterSpacing: 1.1)),
+        child: Text(title.toUpperCase(), style: VText.overline(c)),
       ),
     );
   }
 
   Widget _buildValueCard(String label, TextEditingController ctrl, ValueChanged<String> onChanged) {
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1E264D), Color(0xFF4361EE)]),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: const Color(0xFF4361EE).withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 8))]
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: c.inset(radius: VRadius.card),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-          const SizedBox(height: 8),
+          Text(label, style: VText.overline(c)),
           Row(
             children: [
-              Text(_m.symbol, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white)),
-              const SizedBox(width: 12),
+              Text(_m.symbol, style: VText.display(c, size: 30).copyWith(color: c.textSubtle)),
+              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: ctrl,
@@ -700,8 +693,11 @@ class _BankaScreenState extends State<BankaScreen> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [GroupedAmountFormatter()],
                   onChanged: onChanged,
-                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
-                  decoration: const InputDecoration(hintText: "0", hintStyle: TextStyle(color: Colors.white24), border: InputBorder.none),
+                  style: VText.display(c, size: 32),
+                  decoration: InputDecoration(
+                    hintText: "0", hintStyle: VText.display(c, size: 32).copyWith(color: c.textSubtle),
+                    border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false,
+                  ),
                 ),
               ),
             ],
@@ -716,15 +712,15 @@ class _BankaScreenState extends State<BankaScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.5))),
+      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(VRadius.md), border: Border.all(color: c.accent.withValues(alpha: 0.35))),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.monthlyInstallmentCaps, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
-            Text(l.calculatedAmount, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(l.monthlyInstallmentCaps, style: VText.overline(c)),
+            Text(l.calculatedAmount, style: VText.label(c, color: c.text)),
           ]),
-          Text(_formatDisplay(_calculateLoanInstallment()), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF4361EE))),
+          Text(_formatDisplay(_calculateLoanInstallment()), style: VText.amount(c, size: 20, color: c.accent)),
         ],
       ),
     );
@@ -732,23 +728,12 @@ class _BankaScreenState extends State<BankaScreen> {
 
   Widget _buildTextInput(TextEditingController ctrl, String hint) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: ctrl,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        style: const TextStyle(fontWeight: FontWeight.bold),
-        decoration: InputDecoration(
-          hintText: hint,
-          border: InputBorder.none,
-          hintStyle: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.normal),
-        ),
+        decoration: InputDecoration(hintText: hint),
       ),
     );
   }
@@ -756,52 +741,43 @@ class _BankaScreenState extends State<BankaScreen> {
   Widget _buildModernInput(TextEditingController ctrl, String hint, {String suffix = "", TextInputFormatter? formatter, ValueChanged<String>? onChanged}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-      ),
       child: TextField(
         controller: ctrl,
         onChanged: onChanged,
         keyboardType: TextInputType.number,
         inputFormatters: formatter != null ? [formatter] : [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: VText.amount(c, weight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: hint,
           suffixText: suffix,
-          suffixStyle: const TextStyle(color: Color(0xFF4361EE), fontWeight: FontWeight.bold),
-          border: InputBorder.none,
-          hintStyle: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.normal),
+          suffixStyle: VText.label(c),
         ),
       ),
     );
   }
 
   Widget _buildModernPicker(String label, String value, VoidCallback onTap) {
-    return InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-        ),
+      borderRadius: BorderRadius.circular(VRadius.sm),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: c.inset(),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600)),
+            Text(label, style: VText.body(c)),
             Row(
               children: [
-                Text(value, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4361EE))),
-                const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+                Text(value, style: VText.label(c, color: c.accent)),
+                Icon(Icons.chevron_right_rounded, size: 18, color: c.textSubtle),
               ],
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -810,21 +786,20 @@ class _BankaScreenState extends State<BankaScreen> {
     final l = context.l10n;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (pickerContext) => Container(
-        height: 350,
-        padding: const EdgeInsets.all(24),
+        height: 360,
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
+            const VSheetHandle(),
+            Text(title, style: VText.title(c, size: 18)),
+            const SizedBox(height: 12),
             Expanded(
               child: CupertinoPicker(
                 scrollController: FixedExtentScrollController(initialItem: initial - 1),
                 itemExtent: 45,
                 onSelectedItemChanged: (i) => onSelect(i + 1),
-                children: List.generate(max, (i) => Center(child: Text("${i + 1}", style: const TextStyle(fontSize: 20)))),
+                children: List.generate(max, (i) => Center(child: Text("${i + 1}", style: VText.amount(c, size: 20, weight: FontWeight.w400)))),
               ),
             ),
             const SizedBox(height: 20),
@@ -891,42 +866,38 @@ class _BankaScreenState extends State<BankaScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(8, 12, 20, 16),
           child: Row(
             children: [
-              IconButton(onPressed: () => setState(() => _showBankSelection = false), icon: const Icon(Icons.arrow_back_ios)),
-              Text(l.selectBank, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              IconButton(onPressed: () => setState(() => _showBankSelection = false), icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20)),
+              Text(l.selectBank, style: VText.title(c, size: 24)),
             ],
           ),
         ),
         Expanded(
           child: GridView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 1.5, crossAxisSpacing: 15, mainAxisSpacing: 15),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 1.5, crossAxisSpacing: 10, mainAxisSpacing: 10),
             itemCount: banks.length,
             itemBuilder: (context, index) {
               final bank = banks[index];
-              return InkWell(
+              return VCard(
+                padding: EdgeInsets.zero,
                 onTap: () {
                   setState(() { _selectedBank = bank; });
                   _showCategorySelection();
                 },
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10)],
-                  ),
+                child: SizedBox.expand(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       bank.isOther
-                        ? const Icon(Icons.account_balance, size: 40, color: _otherBankColor)
-                        : _bankAvatar(bank.name, size: 44),
+                        ? VIconBox(Icons.account_balance_rounded, color: c.textMuted, size: 40)
+                        : _bankAvatar(bank.name, size: 40),
                       const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(bank.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(bank.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w500)),
                       ),
                     ],
                   ),
@@ -971,33 +942,34 @@ class _BankaScreenState extends State<BankaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 25),
-        Row(children: [Icon(icon, size: 14, color: Colors.grey), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2))]),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10)]),
+        const SizedBox(height: 20),
+        Row(children: [Icon(icon, size: 13, color: c.textSubtle), const SizedBox(width: 6), Text(title.toUpperCase(), style: VText.overline(c))]),
+        const SizedBox(height: 8),
+        VCard(
+          padding: EdgeInsets.zero,
           child: ListView.separated(
+            padding: EdgeInsets.zero,
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: filtered.length,
-            separatorBuilder: (context, index) => Divider(height: 1, indent: 70, color: Colors.grey.withValues(alpha: 0.05)),
+            separatorBuilder: (context, index) => Divider(height: 1, indent: 72, color: c.border),
             itemBuilder: (context, index) {
               final debt = filtered[index];
               return Dismissible(
                 key: ObjectKey(debt),
                 direction: DismissDirection.endToStart,
-                background: Container(alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 20), color: Colors.red, child: const Icon(CupertinoIcons.trash, color: Colors.white)),
+                background: Container(alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 20), color: c.danger, child: const Icon(CupertinoIcons.trash, color: Colors.white)),
                 onDismissed: (direction) {
                   setState(() => myDebts.remove(debt));
                   _saveToDisk();
                 },
                 child: ListTile(
                   onTap: () => _editDebt(debt),
-                  leading: _bankAvatar(debt.bankName),
-                  title: Text(_debtTitle(debt), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  subtitle: Text(l.paymentDayLine(debt.payDay), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  leading: _bankAvatar(debt.bankName, size: 40),
+                  title: Text(_debtTitle(debt), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(l.paymentDayLine(debt.payDay)),
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(_formatDisplay(debt.amount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(_formatDisplay(debt.amount), style: VText.amount(c, size: 14)),
                     const SizedBox(height: 4),
-                    GestureDetector(onTap: () => _showPaymentSheet(debt), child: Text(debt.isPaidThisMonth ? l.paidCaps : l.payArrow, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: debt.isPaidThisMonth ? Colors.green : const Color(0xFF4361EE)))),
+                    GestureDetector(onTap: () => _showPaymentSheet(debt), child: Text(debt.isPaidThisMonth ? l.paidCaps : l.payArrow, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: debt.isPaidThisMonth ? c.success : c.accent))),
                   ]),
                 ),
               );
@@ -1017,16 +989,15 @@ class _BankaScreenState extends State<BankaScreen> {
 
     showModalBottomSheet(
       context: context, isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setModalState) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 24),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const VSheetHandle(),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: Text(l.editTitle(debt.bankName), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-              IconButton(icon: const Icon(CupertinoIcons.trash, color: Colors.red), onPressed: () {
+              Flexible(child: Text(l.editTitle(debt.bankName), style: VText.title(c, size: 18))),
+              IconButton(icon: Icon(CupertinoIcons.trash, color: c.danger, size: 20), onPressed: () {
                 setState(() { myDebts.remove(debt); });
                 _saveToDisk();
                 Navigator.pop(sheetContext);
@@ -1065,8 +1036,9 @@ class _BankaScreenState extends State<BankaScreen> {
           width: 140, height: 90,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 10)]
+            borderRadius: BorderRadius.circular(VRadius.card),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            boxShadow: c.shadow,
           ),
         ),
       ),
@@ -1077,19 +1049,15 @@ class _BankaScreenState extends State<BankaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
-        const SizedBox(height: 8),
+        Text(label, style: VText.label(c)),
+        const SizedBox(height: 6),
         TextField(
           controller: ctrl,
           onChanged: onChanged,
           keyboardType: TextInputType.number,
           inputFormatters: isAmount ? [GroupedAmountFormatter()] : [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            suffixText: suffix,
-            filled: true,
-            fillColor: const Color(0xFFF2F2F7),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-          ),
+          style: VText.amount(c, weight: FontWeight.w500),
+          decoration: InputDecoration(suffixText: suffix, suffixStyle: VText.label(c)),
         ),
         const SizedBox(height: 16),
       ],
@@ -1099,16 +1067,10 @@ class _BankaScreenState extends State<BankaScreen> {
   Widget _buildActionButton(String text, VoidCallback onTap) {
     return SizedBox(
       width: double.infinity,
-      height: 58,
+      height: 50,
       child: ElevatedButton(
         onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF1E264D),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          elevation: 4,
-          shadowColor: const Color(0xFF1E264D).withValues(alpha: 0.4),
-        ),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+        child: Text(text),
       ),
     );
   }
@@ -1116,14 +1078,15 @@ class _BankaScreenState extends State<BankaScreen> {
   Widget _paymentOptionTile({required IconData icon, required String title, required String value, required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: const Color(0xFFF8F9FE), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.black.withValues(alpha: 0.05))),
+      borderRadius: BorderRadius.circular(VRadius.md),
+      child: Ink(
+        padding: const EdgeInsets.all(14),
+        decoration: c.inset(radius: VRadius.md),
         child: Row(children: [
-          Icon(icon, color: const Color(0xFF4361EE)),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey)), Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))])),
-          const Icon(Icons.chevron_right, color: Colors.grey)
+          VIconBox(icon, color: c.accent, size: 36),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: VText.caption(c)), const SizedBox(height: 2), Text(value, style: VText.amount(c, size: 16))])),
+          Icon(Icons.chevron_right_rounded, color: c.textSubtle)
         ]),
       ),
     );

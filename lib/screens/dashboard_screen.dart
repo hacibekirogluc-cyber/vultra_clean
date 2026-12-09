@@ -3,11 +3,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../currency_service.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../theme/app_theme.dart';
 
 enum _EntryKind { income, investment }
 
@@ -31,10 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   MarketQuotes _quotes = CurrencyService.last;
   bool _isLoadingRates = true;
 
-  final Color primaryBlue = const Color(0xFF4361EE);
-  final Color bgLight = const Color(0xFFF8F9FE);
-  final Color textDark = const Color(0xFF1A1A1A);
-  final Color textLight = const Color(0xFF94A3B8);
+  VColors get c => context.vc;
 
   @override
   void initState() {
@@ -205,7 +202,6 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      backgroundColor: bgLight,
       body: SafeArea(
         bottom: false,
         child: ValueListenableBuilder(
@@ -223,17 +219,17 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                   _buildLiveCurrencyStrip(),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: _buildMainCard(inc, inv),
                     ),
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Column(
                         children: [
                           _buildExpandableSection(l.planIncomes, incomeBox, _EntryKind.income),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 12),
                           _buildExpandableSection(l.planInvestments, investmentBox, _EntryKind.investment),
                           const SizedBox(height: 120),
                         ],
@@ -255,7 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     final l = context.l10n;
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -264,16 +260,16 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
               children: [
                 Row(
                   children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle)),
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: c.success, shape: BoxShape.circle)),
                     const SizedBox(width: 6),
-                    Text(l.planMarketLive, style: GoogleFonts.plusJakartaSans(color: textLight, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                    Text(l.planMarketLive.toUpperCase(), style: VText.overline(c)),
                   ],
                 ),
                 _isLoadingRates
                   ? const CupertinoActivityIndicator(radius: 8)
                   : GestureDetector(
                       onTap: _fetchLiveRates,
-                      child: Icon(CupertinoIcons.refresh_circled_solid, size: 20, color: primaryBlue.withValues(alpha: 0.5)),
+                      child: Icon(Icons.refresh_rounded, size: 20, color: c.textSubtle),
                     ),
               ],
             ),
@@ -281,11 +277,11 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(l.planMyAssets, style: GoogleFonts.plusJakartaSans(color: textDark, fontWeight: FontWeight.bold, fontSize: 28)),
+                Text(l.planMyAssets, style: VText.display(c, size: 30)),
                 _buildYearPickerPopUp(),
               ],
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 16),
             _buildMonthStrip(),
           ],
         ),
@@ -299,18 +295,18 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     final l = context.l10n;
     final List<Widget> cards = _m.isTR
         ? [
-            _currencySmallCard(l.quoteUsd, _quotes.usdTry, r"$", Colors.green),
-            _currencySmallCard(l.quoteEur, _quotes.eurTry, "€", Colors.blue),
-            _currencySmallCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", Colors.amber),
+            _currencySmallCard(l.quoteUsd, _quotes.usdTry, r"$"),
+            _currencySmallCard(l.quoteEur, _quotes.eurTry, "€"),
+            _currencySmallCard(l.quoteGoldGram, _quotes.goldGramTry, "gr"),
           ]
         : [
-            _currencySmallCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", Colors.amber),
-            _currencySmallCard("EUR/USD", _quotes.eurUsd, "€", Colors.blue, decimals: 4),
-            _currencySmallCard(l.quoteBrent, _quotes.brentUsd, r"$", Colors.brown),
+            _currencySmallCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz"),
+            _currencySmallCard("EUR/USD", _quotes.eurUsd, "€", decimals: 4),
+            _currencySmallCard(l.quoteBrent, _quotes.brentUsd, r"$"),
           ];
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Row(
           children: [
             for (int i = 0; i < cards.length; i++) ...[
@@ -323,33 +319,23 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     );
   }
 
-  Widget _currencySmallCard(String title, double val, String sign, Color color, {int decimals = 2}) {
+  Widget _currencySmallCard(String title, double val, String sign, {int decimals = 2}) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withValues(alpha: 0.1)),
-        ),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: c.card(radius: VRadius.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textLight)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c).copyWith(fontSize: 11)),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(sign, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11)),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: FittedBox(
-                    child: Text(
-                      val == 0 ? "..." : NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: decimals).format(val),
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)
-                    )
-                  ),
-                ),
-              ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                val == 0 ? "…" : "$sign ${NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: decimals).format(val)}",
+                style: VText.amount(c, size: 14),
+              ),
             ),
           ],
         ),
@@ -360,26 +346,20 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   Widget _buildMainCard(double inc, double inv) {
     final l = context.l10n;
     double balanceProgress = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1C1C1E), Color(0xFF3A3A3C)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: primaryBlue.withValues(alpha: 0.2), blurRadius: 20, offset: const Offset(0, 10))]
-      ),
+    return VCard(
+      padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          Row(
-            children: [
-              _summaryItem(l.planMonthlyNetIncome, inc, Colors.white54),
-              Container(width: 1, height: 30, color: Colors.white10),
-              _summaryItem(l.planTotalAssets, inv, Colors.greenAccent),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                _summaryItem(l.planMonthlyNetIncome, inc, c.textSubtle),
+                VerticalDivider(width: 24, color: c.border),
+                _summaryItem(l.planTotalAssets, inv, c.success),
+              ],
+            ),
           ),
-          const SizedBox(height: 25),
+          const SizedBox(height: 20),
           _buildModernProgressBar(l.planInvestmentRatio, balanceProgress),
         ],
       ),
@@ -391,11 +371,11 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: labelColor, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1)),
-          const SizedBox(height: 4),
+          Text(label, style: VText.caption(c, color: labelColor)),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(_m.money(value), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            child: Text(_m.money(value), style: VText.display(c, size: 22)),
           ),
         ],
       ),
@@ -409,20 +389,15 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: const TextStyle(color: Colors.white38, fontSize: 10, fontWeight: FontWeight.bold)),
+            Text(title, style: VText.caption(c)),
             Text(NumberFormat.percentPattern(context.dateLocale).format(percent),
-                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                style: VText.amount(c, size: 12, color: c.accent)),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: LinearProgressIndicator(
-            value: percent,
-            minHeight: 8,
-            backgroundColor: Colors.white10,
-            valueColor: AlwaysStoppedAnimation<Color>(primaryBlue),
-          ),
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(value: percent, minHeight: 6),
         ),
       ],
     );
@@ -430,20 +405,18 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
 
   Widget _buildExpandableSection(String title, Box box, _EntryKind kind) {
     final bool isIncome = kind == _EntryKind.income;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 15)],
-      ),
+    return VCard(
+      padding: EdgeInsets.zero,
       child: ExpansionTile(
         initiallyExpanded: true,
         shape: const Border(),
-        leading: Icon(isIncome ? CupertinoIcons.money_dollar_circle : CupertinoIcons.chart_bar_square, color: primaryBlue),
-        title: Text(title, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: textDark, fontSize: 17)),
+        collapsedShape: const Border(),
+        leading: VIconBox(isIncome ? CupertinoIcons.money_dollar_circle : CupertinoIcons.chart_bar_square,
+            color: isIncome ? c.success : c.accent, size: 32),
+        title: Text(title, style: VText.heading(c)),
         trailing: IconButton(
-          icon: const Icon(CupertinoIcons.plus_circle_fill, size: 24),
-          color: primaryBlue,
+          icon: const Icon(Icons.add_rounded, size: 22),
+          color: c.accent,
           onPressed: () => _showEditorModal(kind: kind),
         ),
         children: [
@@ -480,7 +453,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     if (entries.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20),
-        child: Text(l.noRecords, style: TextStyle(color: textLight, fontSize: 12)),
+        child: Text(l.noRecords, style: VText.caption(c)),
       );
     }
 
@@ -510,7 +483,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
           direction: DismissDirection.endToStart,
           background: Container(
             padding: const EdgeInsets.only(right: 20),
-            color: Colors.redAccent,
+            color: c.danger,
             alignment: Alignment.centerRight,
             child: const Icon(Icons.delete_outline, color: Colors.white),
           ),
@@ -518,9 +491,9 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
           child: ListTile(
             dense: true,
             leading: _getLeadingIcon(kind, unit),
-            title: Text(item['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            subtitle: Text("$recurrence$unitInfo", style: const TextStyle(fontSize: 10)),
-            trailing: Text(_m.money(displayValue), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+            title: Text(item['title']),
+            subtitle: Text("$recurrence$unitInfo"),
+            trailing: Text(_m.money(displayValue), style: VText.amount(c, size: 14)),
             onTap: () => _showEditorModal(kind: kind, existingKey: entry.key, existingItem: item),
           ),
         );
@@ -554,17 +527,17 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setMState) => Container(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 32),
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+        builder: (context, setMState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(isIncome ? l.editIncome : l.editInvestment, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const VSheetHandle(),
+              Text(isIncome ? l.editIncome : l.editInvestment, style: VText.title(c, size: 18)),
               const SizedBox(height: 20),
-              TextField(controller: tCon, decoration: InputDecoration(hintText: l.titleHint, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
+              TextField(controller: tCon, decoration: InputDecoration(hintText: l.titleHint)) ,
               const SizedBox(height: 15),
 
               // Brüt maaş hesaplayıcısı Türk vergi kurallarına göre; ABD'de gösterilmez.
@@ -577,7 +550,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                   ],
                 ),
                 if (isGross)
-                  TextField(controller: gCon, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: l.grossAmountHint, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
+                  TextField(controller: gCon, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: l.grossAmountHint)) ,
               ],
 
               if (!isGross)
@@ -591,7 +564,6 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                         decoration: InputDecoration(
                           hintText: l.quantityHint,
                           suffixText: isIncome ? _m.symbol : null,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                         ),
                       ),
                     ),
@@ -602,7 +574,6 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                           initialValue: unit,
                           items: units.map((e) => DropdownMenuItem(value: e, child: Text(assetUnitLabel(l, e)))).toList(),
                           onChanged: (v) { unit = v!; updateLive(); setMState(() {}); },
-                          decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
                         ),
                       ),
                     ],
@@ -615,7 +586,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                   if (unit == _m.currencyCode || val == 0) return const SizedBox();
                   return Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: Text("= ${_m.money(val)}", style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                    child: Text("= ${_m.money(val)}", style: VText.amount(c, color: c.success)),
                   );
                 }
               ),
@@ -630,12 +601,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
               const SizedBox(height: 25),
 
               SizedBox(
-                width: double.infinity, height: 50,
+                width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))
-                  ),
                   onPressed: () {
                     final String recordDate = existingItem != null
                         ? existingItem['date']
@@ -661,7 +628,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                     setState(() {});
                     Navigator.pop(sheetContext);
                   },
-                  child: Text(l.save, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(l.save),
                 ),
               ),
               const SizedBox(height: 30),
@@ -675,16 +642,15 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   Widget _getLeadingIcon(_EntryKind kind, String unit) {
     final bool isIncome = kind == _EntryKind.income;
     IconData icon = isIncome ? CupertinoIcons.money_dollar : CupertinoIcons.chart_pie_fill;
-    Color color = isIncome ? Colors.green : primaryBlue;
-    if (unit == "XAU" || unit == "XAU_OZ") color = Colors.amber;
-    if (unit == "USD") color = Colors.green;
-    if (unit == "EUR") color = Colors.blue;
-    return CircleAvatar(radius: 16, backgroundColor: color.withValues(alpha: 0.1), child: Icon(icon, color: color, size: 16));
+    Color color = isIncome ? c.success : c.accent;
+    if (unit == "XAU" || unit == "XAU_OZ") color = c.warning;
+    if (unit == "USD") color = c.success;
+    return VIconBox(icon, color: color, size: 32);
   }
 
   Widget _buildMonthStrip() {
     return SizedBox(
-      height: 40,
+      height: 34,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: 12,
@@ -693,11 +659,17 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
           bool isSel = _selectedMonth == m;
           return GestureDetector(
             onTap: () => setState(() => _selectedMonth = m),
-            child: Container(
-              margin: const EdgeInsets.only(right: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(color: isSel ? primaryBlue : Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: Text(DateFormat('MMM', context.dateLocale).format(DateTime(2024, m)), style: TextStyle(color: isSel ? Colors.white : textDark, fontSize: 12, fontWeight: FontWeight.bold))),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: isSel ? (c.isDark ? c.raised : c.text) : c.surface,
+                borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
+                border: Border.all(color: isSel && c.isDark ? c.borderStrong : c.border),
+              ),
+              child: Center(child: Text(DateFormat('MMM', context.dateLocale).format(DateTime(2024, m)),
+                  style: TextStyle(color: isSel ? (c.isDark ? c.text : Colors.white) : c.textMuted, fontSize: 13, fontWeight: isSel ? FontWeight.w600 : FontWeight.w500))),
             ),
           );
         },
@@ -714,8 +686,14 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: primaryBlue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-        child: Text("$_selectedYear", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryBlue)),
+        decoration: c.inset(radius: c.isDark ? VRadius.sm : 999),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text("$_selectedYear", style: VText.amount(c, size: 13, weight: FontWeight.w500)),
+            Icon(Icons.expand_more_rounded, size: 16, color: c.textSubtle),
+          ],
+        ),
       ),
     );
   }

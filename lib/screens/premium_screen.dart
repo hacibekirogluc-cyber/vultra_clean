@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/labels.dart';
 import '../legal.dart';
 import '../premium.dart';
+import '../theme/app_theme.dart';
 
 /// Premium satın alma ekranı.
 ///
@@ -25,9 +25,6 @@ class PremiumScreen extends StatefulWidget {
 }
 
 class _PremiumScreenState extends State<PremiumScreen> {
-  static const Color _blue = Color(0xFF4361EE);
-  static const Color _dark = Color(0xFF0F1222);
-
   final PremiumService _premium = PremiumService.instance;
 
   bool _loading = true;
@@ -145,69 +142,80 @@ class _PremiumScreenState extends State<PremiumScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.vc;
+    final bool onHero = c.heroGradient != null;
     return Scaffold(
-      backgroundColor: _dark,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                icon: const Icon(CupertinoIcons.xmark_circle_fill, color: Colors.white38, size: 30),
-                onPressed: () => Navigator.pop(context),
-              ),
+      body: Stack(
+        children: [
+          const VHeroBackground(height: 330),
+          SafeArea(
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    icon: Icon(Icons.close_rounded, color: onHero ? Colors.white : c.textMuted),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _premium.isPremium ? _buildActive(l) : _buildOffer(l),
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _premium.isPremium ? _buildActive(l) : _buildOffer(l),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _header(AppLocalizations l, String subtitle) {
+    final c = context.vc;
+    final bool onHero = c.heroGradient != null;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(colors: [Color(0xFFFFC857), Color(0xFFFF8A3D)]),
-            boxShadow: [BoxShadow(color: Colors.orange.withValues(alpha: 0.35), blurRadius: 30)],
+            color: onHero ? Colors.white.withValues(alpha: 0.18) : c.accentSoft,
+            borderRadius: BorderRadius.circular(VRadius.card),
+            border: Border.all(color: onHero ? Colors.white.withValues(alpha: 0.35) : c.accent.withValues(alpha: 0.4)),
           ),
-          child: const Icon(CupertinoIcons.star_fill, color: Colors.white, size: 36),
+          child: Icon(CupertinoIcons.star_fill, color: onHero ? Colors.white : c.accent, size: 22),
         ),
         const SizedBox(height: 18),
-        Text("Vultra Premium", style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+        Text("Vultra Premium", style: VText.display(c, size: 36).copyWith(color: onHero ? Colors.white : c.text)),
         const SizedBox(height: 8),
-        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 15, height: 1.4)),
+        Text(subtitle, style: TextStyle(color: onHero ? Colors.white.withValues(alpha: 0.85) : c.textMuted, fontSize: 15, height: 1.45)),
       ],
     );
   }
 
   Widget _benefits(AppLocalizations l) {
+    final c = context.vc;
     final items = [
       (CupertinoIcons.nosign, l.benefitNoAds),
       (CupertinoIcons.creditcard_fill, l.benefitUnlimitedCards),
       (CupertinoIcons.chart_bar_alt_fill, l.benefitFullAnalysis),
       (CupertinoIcons.bell_fill, l.benefitReminders),
     ];
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(22)),
+    return VCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         children: [
           for (final (icon, text) in items)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Icon(icon, color: const Color(0xFFFFC857), size: 22),
-                const SizedBox(width: 14),
-                Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600))),
+                VIconBox(icon, color: c.accent, size: 32),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text, style: VText.body(c, weight: FontWeight.w500))),
+                Icon(Icons.check_rounded, size: 18, color: c.success),
               ]),
             ),
         ],
@@ -216,38 +224,33 @@ class _PremiumScreenState extends State<PremiumScreen> {
   }
 
   Widget _buildOffer(AppLocalizations l) {
+    final c = context.vc;
     final Package? sel = _selected;
     final bool trial = sel != null && _hasTrial(sel);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _header(l, l.premiumSubtitle),
-        const SizedBox(height: 24),
+        const SizedBox(height: 40),
         _benefits(l),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         if (_loading)
-          const Padding(padding: EdgeInsets.all(30), child: CupertinoActivityIndicator(color: Colors.white))
+          const Padding(padding: EdgeInsets.all(30), child: CupertinoActivityIndicator())
         else if (_packages.isEmpty)
           Padding(
             padding: const EdgeInsets.all(20),
-            child: Text(l.premiumUnavailable, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+            child: Text(l.premiumUnavailable, textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
           )
         else ...[
           for (final p in _packages) _packageTile(l, p),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           SizedBox(
-            width: double.infinity,
-            height: 58,
+            height: 52,
             child: ElevatedButton(
               onPressed: _busy ? null : _buy,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _blue,
-                disabledBackgroundColor: _blue.withValues(alpha: 0.5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              ),
               child: _busy
-                  ? const CupertinoActivityIndicator(color: Colors.white)
-                  : Text(trial ? l.startFreeTrial(_trialDays(sel)) : l.subscribeNow,
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  ? CupertinoActivityIndicator(color: c.onAccent)
+                  : Text(trial ? l.startFreeTrial(_trialDays(sel)) : l.subscribeNow),
             ),
           ),
           const SizedBox(height: 12),
@@ -257,7 +260,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ? l.trialDisclosure(_trialDays(sel), sel.storeProduct.priceString, _periodLabel(sel))
                   : l.renewDisclosure(sel.storeProduct.priceString, _periodLabel(sel)),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white38, fontSize: 11.5, height: 1.4),
+              style: VText.caption(c).copyWith(height: 1.45),
             ),
         ],
         const SizedBox(height: 8),
@@ -268,43 +271,42 @@ class _PremiumScreenState extends State<PremiumScreen> {
   }
 
   Widget _packageTile(AppLocalizations l, Package p) {
+    final c = context.vc;
     final bool isSel = identical(p, _selected);
     final bool annual = p.packageType == PackageType.annual;
     final String? perMonth = annual ? p.storeProduct.pricePerMonthString : null;
     return GestureDetector(
       onTap: () => setState(() => _selected = p),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(18),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSel ? _blue.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSel ? _blue : Colors.white12, width: 2),
+          color: isSel ? (c.isDark ? c.raised : c.surface) : c.surface,
+          borderRadius: BorderRadius.circular(VRadius.card),
+          border: Border.all(color: isSel ? c.accent : c.border, width: isSel ? 1.5 : 1),
+          boxShadow: isSel ? c.shadow : null,
         ),
         child: Row(
           children: [
-            Icon(isSel ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle, color: isSel ? _blue : Colors.white38),
-            const SizedBox(width: 14),
+            Icon(isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                color: isSel ? c.accent : c.textSubtle, size: 22),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Text(annual ? l.planYearly : l.planMonthly,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                    Text(annual ? l.planYearly : l.planMonthly, style: VText.body(c, weight: FontWeight.w600)),
                     if (annual) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(8)),
-                        child: Text(l.bestValue, style: const TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w900)),
-                      ),
+                      VBadge(l.bestValue, color: c.accent),
                     ],
                   ]),
                   if (_hasTrial(p))
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(l.freeTrialDays(_trialDays(p)), style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text(l.freeTrialDays(_trialDays(p)), style: VText.caption(c, color: c.success)),
                     ),
                 ],
               ),
@@ -312,9 +314,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(p.storeProduct.priceString, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-                Text(perMonth != null ? l.pricePerMonth(perMonth) : _periodLabel(p),
-                    style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                Text(p.storeProduct.priceString, style: VText.amount(c, size: 16)),
+                Text(perMonth != null ? l.pricePerMonth(perMonth) : _periodLabel(p), style: VText.caption(c)),
               ],
             ),
           ],
@@ -341,21 +342,17 @@ class _PremiumScreenState extends State<PremiumScreen> {
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _header(l, status),
-        const SizedBox(height: 24),
+        const SizedBox(height: 40),
         _benefits(l),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         SizedBox(
-          width: double.infinity,
-          height: 54,
+          height: 52,
           child: OutlinedButton(
             onPressed: () => _open(_premium.managementUrl ?? LegalLinks.manageSubscriptions),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Colors.white24),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            ),
-            child: Text(l.manageSubscription, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(l.manageSubscription),
           ),
         ),
         const SizedBox(height: 8),
@@ -365,7 +362,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   }
 
   Widget _footer(AppLocalizations l) {
-    const style = TextStyle(color: Colors.white54, fontSize: 12, fontWeight: FontWeight.w600);
+    final style = VText.caption(context.vc).copyWith(fontWeight: FontWeight.w500);
     return Wrap(
       alignment: WrapAlignment.center,
       children: [

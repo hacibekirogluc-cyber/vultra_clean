@@ -479,5 +479,11 @@
     }
   },
   "limitAnalysisHistory": "Ücretsiz sürümde analiz yalnızca bu ay için. Geçmiş aylar ve tarih aralıkları Premium'da.",
-  "limitCardReport": "Kredi kartı raporu Premium'a özel."
+  "limitCardReport": "Kredi kartı raporu Premium'a özel.",
+  "profileTheme": "Görünüm",
+  "themeSystem": "Sistem",
+  "themeLight": "Gündüz",
+  "themeDark": "Gece",
+  "profileLanguage": "Dil",
+  "languageCurrent": "Türkçe"
 }

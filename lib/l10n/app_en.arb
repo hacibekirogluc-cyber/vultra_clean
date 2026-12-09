@@ -260,5 +260,11 @@
   "notNow": "Not now",
   "limitAccountsReached": "The free version allows up to {count} cards or loans. Go Premium for unlimited accounts.",
   "limitAnalysisHistory": "The free version shows analysis for the current month only. Past months and custom ranges are in Premium.",
-  "limitCardReport": "The credit card report is a Premium feature."
+  "limitCardReport": "The credit card report is a Premium feature.",
+  "profileTheme": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "profileLanguage": "Language",
+  "languageCurrent": "English"
 }

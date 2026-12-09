@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../theme/app_theme.dart';
 
 /// Ana para birimi (pazar) seçimi. İlk açılışta ve profil ekranından açılır.
 Future<void> showMarketPicker(BuildContext context, {bool firstRun = false}) {
@@ -13,25 +14,24 @@ Future<void> showMarketPicker(BuildContext context, {bool firstRun = false}) {
     context: context,
     isDismissible: !firstRun,
     enableDrag: !firstRun,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
     builder: (context) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.marketPickerTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(l.marketPickerSubtitle, style: const TextStyle(color: Colors.grey)),
+            const VSheetHandle(),
+            Text(l.marketPickerTitle, style: VText.title(context.vc, size: 18)),
+            const SizedBox(height: 6),
+            Text(l.marketPickerSubtitle, style: VText.body(context.vc, color: context.vc.textMuted)),
             const SizedBox(height: 20),
             _option(context, Market.tr, '🇹🇷', l.marketTurkey, 'TL (₺)'),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _option(context, Market.us, '🇺🇸', l.marketUnitedStates, r'US Dollar ($)'),
             if (hasLocalData) ...[
               const SizedBox(height: 16),
-              Text(l.marketChangeWarning, style: const TextStyle(fontSize: 12, color: Colors.orange)),
+              Text(l.marketChangeWarning, style: VText.caption(context.vc, color: context.vc.warning)),
             ],
           ],
         ),
@@ -42,33 +42,34 @@ Future<void> showMarketPicker(BuildContext context, {bool firstRun = false}) {
 
 Widget _option(BuildContext context, Market market, String flag, String title, String subtitle) {
   final bool selected = MarketSettings.instance.market == market;
+  final c = context.vc;
   return InkWell(
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(VRadius.card),
     onTap: () async {
       await MarketSettings.instance.setMarket(market);
       if (context.mounted) Navigator.pop(context);
     },
-    child: Container(
-      padding: const EdgeInsets.all(16),
+    child: Ink(
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFFEEF1FF) : const Color(0xFFF8F9FE),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: selected ? const Color(0xFF4361EE) : Colors.transparent, width: 2),
+        color: selected ? c.accentSoft : c.surfaceAlt,
+        borderRadius: BorderRadius.circular(VRadius.card),
+        border: Border.all(color: selected ? c.accent : c.border, width: selected ? 1.5 : 1),
       ),
       child: Row(
         children: [
-          Text(flag, style: const TextStyle(fontSize: 28)),
-          const SizedBox(width: 16),
+          Text(flag, style: const TextStyle(fontSize: 26)),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text(subtitle, style: const TextStyle(color: Colors.grey)),
+                Text(title, style: VText.body(c, weight: FontWeight.w600)),
+                Text(subtitle, style: VText.caption(c)),
               ],
             ),
           ),
-          if (selected) const Icon(Icons.check_circle, color: Color(0xFF4361EE)),
+          if (selected) Icon(Icons.check_circle_rounded, color: c.accent),
         ],
       ),
     ),
