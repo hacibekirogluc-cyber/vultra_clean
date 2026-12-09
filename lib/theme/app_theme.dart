@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
@@ -576,28 +577,32 @@ class _VPageState extends State<VPage> {
         color: c.bg,
         child: Stack(
           children: [
+            // Geçiş kaydırma görünümünün ARKASINDA durur ve kaydırmayla birlikte
+            // kayar. Viewport ilk dilimi en üste boyadığı için geçişi başlık
+            // diliminin içine koymak altındaki kartları örtüyordu.
+            Positioned(
+              top: -400,
+              left: 0,
+              right: 0,
+              height: widget.heroHeight + 400,
+              child: RepaintBoundary(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _offset,
+                  builder: (context, off, child) => Transform.translate(
+                    offset: Offset(0, -math.max(off, 0)),
+                    child: child,
+                  ),
+                  child: const VHeroBackground(),
+                ),
+              ),
+            ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 slivers: [
                   if (widget.onRefresh != null) CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
-                  SliverToBoxAdapter(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Geçiş yukarı taşar: aşağı çekince üstte boşluk görünmez.
-                        Positioned(
-                          top: -400,
-                          left: 0,
-                          right: 0,
-                          height: widget.heroHeight + 400,
-                          child: const VHeroBackground(),
-                        ),
-                        heading,
-                      ],
-                    ),
-                  ),
+                  SliverToBoxAdapter(child: heading),
                   ...widget.slivers,
                   SliverToBoxAdapter(child: SizedBox(height: widget.bottomPadding + MediaQuery.paddingOf(context).bottom)),
                 ],
