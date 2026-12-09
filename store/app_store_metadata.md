@@ -34,6 +34,7 @@ Vultra is free to use with ads. Premium unlocks:
 • No ads
 • Unlimited cards, loans and accounts (the free version includes 2)
 • Full analysis history and the credit card report
+• Payment due reminders
 
 Premium is available as a monthly or yearly auto-renewing subscription and starts with a 7-day free trial.
 
@@ -80,6 +81,7 @@ Vultra reklamlı olarak ücretsiz kullanılabilir. Premium ile:
 • Reklam yok
 • Sınırsız kart, kredi ve hesap (ücretsiz sürümde 2)
 • Tüm geçmiş analizler ve kredi kartı raporu
+• Ödeme günü hatırlatmaları
 
 Premium aylık veya yıllık otomatik yenilenen abonelik olarak sunulur ve 7 gün ücretsiz denemeyle başlar.
 
@@ -104,3 +106,40 @@ ABONELİK BİLGİLERİ
 | Yıllık – açıklama | Reklamsız, sınırsız hesap ve tam analiz | No ads, unlimited accounts, full analysis |
 
 (Abonelik görünen adı ≤30, açıklaması ≤45 karakter.)
+
+---
+
+## Bu sürümde neler yeni (1.1.0)
+
+**TR:**
+• Yeni tasarım: gündüz ve gece modu
+• İngilizce dil ve ABD doları desteği
+• Vultra Premium: reklamsız kullanım, sınırsız hesap, tüm analizler ve ödeme günü hatırlatmaları
+• Performans iyileştirmeleri ve hata düzeltmeleri
+
+**EN:**
+• All-new design with light and dark mode
+• English language and US dollar support
+• Vultra Premium: no ads, unlimited accounts, full analysis history and payment due reminders
+• Performance improvements and bug fixes
+
+---
+
+## App Privacy (gizlilik etiketi) — reklam eklendiği için eklenecekler
+
+Mevcut beyan: E-posta, Telefon, Fotoğraf (uygulama işlevi, kimliğe bağlı).
+AdMob (Google'ın beyan rehberine göre) ve RevenueCat için eklenecek veri türleri:
+
+| Veri türü | Amaç | Kimliğe bağlı mı | İzleme (tracking) |
+|---|---|---|---|
+| Identifiers → Device ID (IDFA) | Third-Party Advertising, Analytics | Hayır | **Evet** |
+| Location → Coarse Location (IP'den) | Third-Party Advertising | Hayır | **Evet** |
+| Usage Data → Advertising Data | Third-Party Advertising, Analytics | Hayır | **Evet** |
+| Usage Data → Product Interaction | Third-Party Advertising, Analytics | Hayır | **Evet** |
+| Diagnostics → Crash Data, Performance Data | Analytics | Hayır | Hayır |
+| Purchases → Purchase History (RevenueCat) | App Functionality | Hayır | Hayır |
+
+Bu bir yasal beyan olduğu için son "Publish" düğmesine uygulama sahibi basar.
+
+**Gizlilik politikası:** flycricket'teki metne AdMob/Google reklamları, IDFA ve
+RevenueCat eklenmeli; İngilizce sürümü de olmalı.
