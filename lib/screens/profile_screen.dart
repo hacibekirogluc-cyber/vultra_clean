@@ -17,6 +17,7 @@ import 'premium_screen.dart';
 import '../notification_service.dart';
 import '../widgets/market_picker.dart';
 import '../theme/app_theme.dart';
+import '../app_lock.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -166,20 +167,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Eylem Düğmesi / Siri / Arkaya Dokun ile hızlı harcama kurulumu.
+  void _showQuickExpenseHelp() {
+    final l = context.l10n;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final c = sheetContext.vc;
+        Widget step(int n, String text) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.accentSoft, shape: BoxShape.circle),
+                  child: Text('$n', style: VText.label(c, color: c.accent)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text, style: VText.body(c))),
+              ]),
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const VSheetHandle(),
+              const VTile(icon: VIcons.handTap, colors: [Color(0xFFFCD34D), Color(0xFFD97706)], size: 48),
+              const SizedBox(height: 14),
+              Text(l.quickExpenseTitle, style: VText.title(c)),
+              const SizedBox(height: 6),
+              Text(l.quickExpenseBody, style: VText.body(c, color: c.textMuted)),
+              const SizedBox(height: 20),
+              Text(l.quickExpenseActionButton.toUpperCase(), style: VText.overline(c)),
+              const SizedBox(height: 10),
+              step(1, l.quickExpenseStep1),
+              step(2, l.quickExpenseStep2),
+              step(3, l.quickExpenseStep3),
+              const SizedBox(height: 4),
+              Text(l.quickExpenseOther, style: VText.caption(c)),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.vc;
     final MarketSettings market = MarketSettings.instance;
 
-    return Scaffold(
-      appBar: AppBar(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 48),
+    return VPage(
+      title: l.profileTitle,
+      showBack: true,
+      heroHeight: 360,
+      bottomPadding: 48,
+      header: _buildHeader(),
+      slivers: [
+        VSliverBox(
+          child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeader(),
-          const SizedBox(height: 24),
-
           _buildSectionTitle(l.profileAccountInfo),
           _buildInputCard(),
           const SizedBox(height: 12),
@@ -194,7 +245,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final bool premium = PremiumService.instance.isPremium;
                 return _buildModernItem(
                   "Vultra Premium",
-                  CupertinoIcons.star_fill,
+                  VIcons.crown,
                   c.accent,
                   () => PremiumScreen.open(context),
                   trailingText: premium ? l.premiumActiveShort : l.premiumUpgrade,
@@ -203,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _buildModernItem(
               l.profileCurrency,
-              CupertinoIcons.money_dollar_circle,
+              VIcons.currencyCircleDollar,
               c.success,
               () => showMarketPicker(context),
               trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
@@ -211,37 +262,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // iOS'ta uygulamaya özel dil, Ayarlar > Vultra > Dil'den seçilir.
             _buildModernItem(
               l.profileLanguage,
-              CupertinoIcons.globe,
+              VIcons.globe,
               c.textMuted,
               () => _launchURL('app-settings:'),
               trailingText: l.languageCurrent,
             ),
           ]),
-          const SizedBox(height: 12),
-          _buildThemePicker(),
+
+          const SizedBox(height: 28),
+          _buildSectionTitle(l.profileSecurity),
+          _group([
+            ValueListenableBuilder<bool>(
+              valueListenable: AppLockSettings.instance,
+              builder: (context, enabled, _) => ListTile(
+                leading: const VTile(icon: VIcons.scan, colors: [Color(0xFF6EE7B7), Color(0xFF047857)], size: 32),
+                title: Text(l.faceIdLock, style: VText.body(c, weight: FontWeight.w500)),
+                subtitle: Text(l.faceIdLockBody, style: VText.caption(c)),
+                trailing: Switch(
+                  value: enabled,
+                  onChanged: (v) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await AppLockSettings.instance.setEnabled(v, l.lockReason);
+                    if (!ok) messenger.showSnackBar(SnackBar(content: Text(l.faceIdFailed)));
+                  },
+                ),
+              ),
+            ),
+            _buildModernItem(l.quickExpenseTitle, VIcons.handTap, const Color(0xFFF59E0B), _showQuickExpenseHelp,
+                trailingText: l.free),
+          ]),
 
           const SizedBox(height: 28),
           _buildSectionTitle(l.profileLegal),
           _group([
-            _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, c.textMuted, () => _launchURL(LegalLinks.privacy)),
-            _buildModernItem(l.termsOfUse, CupertinoIcons.shield, c.textMuted, () => _launchURL(LegalLinks.terms)),
+            _buildModernItem(l.privacyPolicy, VIcons.fileText, c.textMuted, () => _launchURL(LegalLinks.privacy)),
+            _buildModernItem(l.termsOfUse, VIcons.shieldCheck, c.textMuted, () => _launchURL(LegalLinks.terms)),
             // Google izin formunun gerektirdiği yerlerde reklam tercihini değiştirme yolu.
             if (AdsService.instance.privacyOptionsRequired)
-              _buildModernItem(l.privacyChoices, CupertinoIcons.hand_raised, c.textMuted, AdsService.instance.showPrivacyOptions),
+              _buildModernItem(l.privacyChoices, VIcons.hand, c.textMuted, AdsService.instance.showPrivacyOptions),
           ]),
 
           const SizedBox(height: 28),
           _group([
-            _buildModernItem(l.signOut, Icons.logout_rounded, c.textMuted, () async {
+            _buildModernItem(l.signOut, VIcons.signOut, c.textMuted, () async {
               final navigator = Navigator.of(context);
               await FirebaseAuth.instance.signOut();
               navigator.pushNamedAndRemoveUntil('/login', (route) => false);
             }),
-            _buildModernItem(l.deleteMyAccount, CupertinoIcons.person_badge_minus, c.danger, _showDeleteAccountDialog,
+            _buildModernItem(l.deleteMyAccount, VIcons.userMinus, c.danger, _showDeleteAccountDialog,
                 titleColor: c.danger),
           ]),
         ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -254,16 +328,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: c.heroGradient != null ? LinearGradient(colors: c.heroGradient!) : null,
-                border: c.heroGradient == null ? Border.all(color: c.borderStrong) : null,
+                gradient: LinearGradient(colors: [Color(0xFF8FA5FF), Color(0xFF3550D8)]),
               ),
               child: CircleAvatar(
                 radius: 44,
                 backgroundColor: c.surfaceAlt,
                 backgroundImage: _image != null ? FileImage(_image!) : null,
-                child: _image == null ? Icon(CupertinoIcons.person_fill, size: 40, color: c.textSubtle) : null,
+                child: _image == null ? Icon(VIcons.user, size: 40, color: c.textSubtle) : null,
               ),
             ),
             Positioned(
@@ -273,48 +346,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.border), boxShadow: c.shadow),
-                  child: Icon(Icons.camera_alt_rounded, size: 16, color: c.text),
+                  child: Icon(VIcons.camera, size: 16, color: c.text),
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        Text(name, style: VText.title(c)),
+        Text(name, style: VText.title(c).copyWith(color: Colors.white)),
         if (_emailController.text.isNotEmpty) ...[
           const SizedBox(height: 2),
-          Text(_emailController.text, style: VText.caption(c)),
+          Text(_emailController.text, style: const TextStyle(fontSize: 13, color: Color(0xB3FFFFFF))),
         ],
       ],
-    );
-  }
-
-  Widget _buildThemePicker() {
-    final l = context.l10n;
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: ThemeController.instance,
-      builder: (context, mode, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(l.profileTheme, style: VText.label(context.vc)),
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<ThemeMode>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: ThemeMode.system, label: Text(l.themeSystem), icon: const Icon(Icons.brightness_auto_rounded, size: 18)),
-                ButtonSegment(value: ThemeMode.light, label: Text(l.themeLight), icon: const Icon(Icons.light_mode_rounded, size: 18)),
-                ButtonSegment(value: ThemeMode.dark, label: Text(l.themeDark), icon: const Icon(Icons.dark_mode_rounded, size: 18)),
-              ],
-              selected: {mode},
-              onSelectionChanged: (s) => ThemeController.instance.set(s.first),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -353,13 +397,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           TextField(
             controller: _nameController,
-            decoration: noBorder.copyWith(labelText: l.nameLabel, prefixIcon: const Icon(CupertinoIcons.person, size: 20)),
+            decoration: noBorder.copyWith(labelText: l.nameLabel, prefixIcon: const Icon(VIconsLine.user, size: 20)),
           ),
           Divider(height: 1, indent: 48, color: c.border),
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: noBorder.copyWith(labelText: l.emailHint, prefixIcon: const Icon(CupertinoIcons.mail, size: 20)),
+            decoration: noBorder.copyWith(labelText: l.emailHint, prefixIcon: const Icon(VIconsLine.envelope, size: 20)),
           ),
         ],
       ),
@@ -377,7 +421,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           if (trailingText != null) Text(trailingText, style: VText.label(c, color: c.textSubtle)),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right_rounded, size: 20, color: c.textSubtle),
+          Icon(VIcons.caretRight, size: 14, color: c.textSubtle),
         ],
       ),
     );

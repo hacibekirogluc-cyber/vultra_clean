@@ -54,3 +54,15 @@ jobs:
           .github/scripts/annotate.sh "pub get" pub.txt "${{ steps.pub.outcome }}"
           .github/scripts/annotate.sh "analyze" analyze.txt "${{ steps.analyze.outcome }}"
           .github/scripts/annotate.sh "test" test.txt "${{ steps.test.outcome }}"
+
+  # Eylem Düğmesi kestirmesinin Swift kodu: iOS SDK'ya göre tür denetimi.
+  swift:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kestirme kodunu denetle
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck \
+            -target arm64-apple-ios15.0 \
+            ios/Runner/QuickExpenseIntent.swift

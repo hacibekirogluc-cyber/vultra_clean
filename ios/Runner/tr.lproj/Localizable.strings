@@ -1,0 +1,25 @@
+/* Eylem Düğmesi / Siri kestirmesi (QuickExpenseIntent.swift) */
+"Add Expense" = "Harcama ekle";
+"Log an expense in Vultra without opening the app." = "Uygulamayı açmadan Vultra'ya harcama ekler.";
+"Amount" = "Tutar";
+"How much did you spend?" = "Ne kadar harcadın?";
+"Category" = "Kategori";
+"Which category?" = "Hangi kategori?";
+"Note" = "Not";
+"Add ${amount} to ${category}" = "${category} kategorisine ${amount} ekle";
+"Enter an amount greater than zero." = "Sıfırdan büyük bir tutar gir.";
+"%@ saved." = "%@ kaydedildi.";
+"Groceries" = "Market";
+"Food" = "Yemek";
+"Coffee" = "Kahve";
+"Transport" = "Ulaşım";
+"Fuel" = "Yakıt";
+"Bills" = "Fatura";
+"Rent" = "Kira";
+"Subscriptions" = "Abonelik";
+"Health" = "Sağlık";
+"Entertainment" = "Eğlence";
+"Clothing" = "Giyim";
+"Education" = "Eğitim";
+"Travel" = "Seyahat";
+"Other" = "Diğer";

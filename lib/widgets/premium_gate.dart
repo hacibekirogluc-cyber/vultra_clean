@@ -46,7 +46,7 @@ Future<void> showPremiumGate(BuildContext context, String message) {
                 gradient: c.heroGradient != null ? LinearGradient(colors: c.heroGradient!, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
                 border: c.isDark ? Border.all(color: c.accent.withValues(alpha: 0.4)) : null,
               ),
-              child: Icon(CupertinoIcons.star_fill, color: c.isDark ? c.accent : Colors.white, size: 24),
+              child: Icon(VIcons.crown, color: c.isDark ? c.accent : Colors.white, size: 24),
             ),
             const SizedBox(height: 16),
             Text(l.premiumFeatureTitle, style: VText.title(c)),

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Vultra – yeni tasarım taslağı (koyu)</title>
+<style>
+  :root { --f: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --bg:#05070D; --card:#10141F; --card2:#161B29; --text:#F2F4F8; --muted:#9AA3B5; --subtle:#646D80; --line:rgba(255,255,255,.07);
+    --accent:#6E8BFF; --pos:#2FCB8B; --neg:#FF6B69; --warn:#F2A64A; --tint:#18203A;
+    --shadow: 0 0 0 .5px rgba(255,255,255,.06), 0 1px 0 rgba(255,255,255,.04) inset, 0 14px 30px -14px rgba(0,0,0,.9); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--f); background: #1A1D24; padding: 32px 16px; display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items:flex-start; -webkit-font-smoothing: antialiased; color: var(--text); }
+  .cap { width: 100%; text-align: center; font: 600 15px var(--f); color: #C9CED8; margin-bottom: -18px; }
+  .col { display:flex; flex-direction:column; align-items:center; gap: 12px; }
+  .col > span { font: 600 13px var(--f); color: #9AA3B5; }
+  .phone { width: 390px; border-radius: 52px; padding: 12px; background: #000; box-shadow: 0 0 0 1px #2A2E38, 0 30px 60px -20px rgba(0,0,0,.6); }
+  .screen { border-radius: 42px; overflow: hidden; height: 844px; position: relative; background: var(--bg); }
+  .pi { width: 1em; height: 1em; display:block; }
+  .bi { width: 1em; height: 1em; display:block; }
+
+  /* Kayan içerik: geçiş içerikle birlikte kayar, hiçbir şey kesilmez */
+  .scroll { position:absolute; inset:0; overflow-y:auto; scrollbar-width:none; padding: 0 16px 120px; }
+  .scroll::-webkit-scrollbar { display:none; }
+  .heroBg { position:absolute; left:0; right:0; top:0; height: 460px; pointer-events:none;
+    background: radial-gradient(110% 70% at 100% 0%, rgba(86,116,255,.55) 0%, rgba(86,116,255,0) 55%),
+                radial-gradient(70% 45% at 0% 10%, rgba(40,200,255,.16) 0%, transparent 70%),
+                linear-gradient(175deg, #10205A 0%, #0A1436 42%, #05070D 100%); }
+  .inner { position: relative; }
+
+  /* Üstte beliren buzlu cam başlık */
+  .status { position:absolute; z-index:3; top:0; left:0; right:0; height: 50px; display:flex; justify-content:space-between; align-items:flex-end; padding: 0 30px 6px; font: 600 15px var(--f); pointer-events:none; }
+  .nav { position:absolute; z-index:2; top:0; left:0; right:0; height: 96px; display:flex; align-items:flex-end; justify-content:center; padding-bottom: 12px;
+    background: rgba(8,11,20,.72); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    border-bottom: .5px solid rgba(255,255,255,.08); opacity: 0; transition: opacity .18s; font: 600 17px var(--f); }
+  .nav.show { opacity: 1; }
+  .top { display:flex; justify-content:space-between; align-items:center; padding: 62px 4px 20px; }
+  .date { font-size: 13px; color: rgba(255,255,255,.62); font-weight: 500; letter-spacing: .03em; text-transform: uppercase; }
+  .title { font: 700 34px/1.1 var(--f); letter-spacing: -.025em; margin-top: 2px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1); border: .5px solid rgba(255,255,255,.2); display:grid; place-items:center; font-weight:600; font-size:14px; }
+  .avatar .pi { font-size: 20px; }
+
+  .lbl { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.66); }
+  .big { font: 700 46px/1.05 var(--f); letter-spacing: -.035em; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+  .big small { font-size: 24px; color: rgba(255,255,255,.6); font-weight: 600; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 99px; background: rgba(255,255,255,.08); border: .5px solid rgba(255,255,255,.14); }
+  .chip span { font-weight: 400; color: rgba(255,255,255,.7); }
+  .chip.pos { color: var(--pos); }
+
+  .actions { display:grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 24px 0 20px; }
+  .act { display:flex; flex-direction:column; align-items:center; gap: 8px; font-size: 12px; font-weight: 500; color: rgba(255,255,255,.88); }
+  .act i { width: 56px; height: 56px; border-radius: 19px; display:grid; place-items:center; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); border: .5px solid rgba(255,255,255,.14); font-size: 24px; color:#fff; }
+
+  .panel { background: var(--card); border-radius: 26px; padding: 18px; box-shadow: var(--shadow); }
+  .ph { display:flex; justify-content:space-between; align-items:baseline; margin-bottom: 12px; }
+  .ph b { font-size: 15px; font-weight: 600; }
+  .ph span { font-size: 13px; color: var(--muted); }
+  .meter { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; display:flex; gap:2px; }
+  .meter i { display:block; height:100%; border-radius: 99px; }
+  .legend { display:flex; justify-content:space-between; margin-top: 12px; }
+  .legend div { font-size: 12px; color: var(--muted); }
+  .legend div b { display:block; font: 600 15px var(--f); color: var(--text); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .legend em { display:inline-block; width:8px; height:8px; border-radius:3px; margin-right:5px; }
+
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .w { background: var(--card); border-radius: 22px; padding: 14px 14px 16px; box-shadow: var(--shadow); min-height: 112px; display:flex; flex-direction:column; justify-content:space-between; }
+  .w .v { font: 600 22px var(--f); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .w .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* B seçeneği: renk geçişli kare, beyaz dolu simge */
+  .tile { width: 40px; height: 40px; border-radius: 12px; display:grid; place-items:center; font-size: 21px; color:#fff; position: relative;
+    background: linear-gradient(160deg, var(--c1), var(--c2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -1px 0 rgba(0,0,0,.2), 0 4px 10px -4px var(--c2); }
+  .tile.s { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
+  /* A seçeneği: renkli yarı saydam kare, iki tonlu simge */
+  .tileA { width: 40px; height: 40px; border-radius: 12px; display:grid; place-items:center; font-size: 22px; color: var(--c1);
+    background: color-mix(in srgb, var(--c1) 15%, transparent); border: .5px solid color-mix(in srgb, var(--c1) 25%, transparent); }
+  .tileM { width: 40px; height: 40px; border-radius: 50%; display:grid; place-items:center; font-size: 20px; color: var(--c1); background: color-mix(in srgb, var(--c1) 18%, transparent); font-weight:700; }
+
+  .c-market { --c1:#34D399; --c2:#059669; } .c-yemek { --c1:#FDBA74; --c2:#EA580C; } .c-kahve { --c1:#D6A77A; --c2:#8B5A2B; }
+  .c-kira { --c1:#A5B4FC; --c2:#4F46E5; } .c-yakit { --c1:#94A3B8; --c2:#475569; } .c-fatura { --c1:#F9A8D4; --c2:#DB2777; }
+  .c-maas { --c1:#6EE7B7; --c2:#047857; } .c-ulasim { --c1:#67E8F9; --c2:#0891B2; } .c-ucak { --c1:#FCA5A5; --c2:#DC2626; }
+  .c-kart { --c1:#93C5FD; --c2:#2563EB; } .c-warn { --c1:#FCD34D; --c2:#D97706; } .c-faiz { --c1:#C4B5FD; --c2:#7C3AED; }
+  .b-spotify { --c1:#1ED760; --c2:#0E9F45; } .b-netflix { --c1:#1A1A1A; --c2:#000; } .b-youtube { --c1:#FF3B3B; --c2:#CC0000; } .b-apple { --c1:#3A3A3C; --c2:#1C1C1E; }
+  .b-netflix { color:#E50914 !important; }
+
+  .sec { display:flex; justify-content:space-between; align-items:baseline; margin: 28px 4px 10px; }
+  .sec h3 { font: 600 20px var(--f); letter-spacing: -.015em; }
+  .sec a { font-size: 15px; color: var(--accent); }
+
+  .up { display:flex; gap: 10px; overflow-x:auto; scrollbar-width:none; margin: 0 -16px; padding: 0 16px; }
+  .uc { flex: 0 0 160px; background: var(--card); border-radius: 22px; padding: 14px; box-shadow: var(--shadow); }
+  .uc .d { font-size: 12px; font-weight: 600; color: var(--warn); margin-top: 12px; }
+  .uc .n { font-size: 14px; font-weight: 500; margin: 2px 0 2px; }
+  .uc .a { font: 600 19px var(--f); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  .ledger { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow:hidden; }
+  .day { display:flex; justify-content:space-between; padding: 13px 16px 4px; font-size: 12px; color: var(--subtle); font-weight: 600; text-transform: uppercase; letter-spacing:.05em; }
+  .row { display:grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items:center; padding: 10px 16px; position: relative; }
+  .row + .row::before { content:""; position:absolute; left: 68px; right: 0; top: 0; height: .5px; background: var(--line); }
+  .nm { font-size: 15px; font-weight: 500; }
+  .ct { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .amt { text-align:right; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+  .amt small { display:block; font-size: 11px; color: var(--subtle); font-weight: 400; margin-top: 2px; }
+  .posv { color: var(--pos); }
+
+  .seg { display:flex; background: rgba(255,255,255,.07); border: .5px solid rgba(255,255,255,.1); border-radius: 12px; padding: 3px; margin: 0 0 18px; }
+  .seg div { flex:1; text-align:center; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.7); padding: 7px 0; border-radius: 9px; }
+  .seg .on { background: rgba(255,255,255,.16); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+  /* Ek hesap kartı */
+  .kmh { border-radius: 24px; padding: 18px 20px; position: relative; overflow:hidden; background: linear-gradient(140deg, #1C3F94 0%, #102463 55%, #0A1640 100%); box-shadow: 0 18px 36px -16px rgba(5,10,40,.8), inset 0 0 0 .5px rgba(255,255,255,.14); }
+  .kmh::before { content:""; position:absolute; inset:0; background: radial-gradient(80% 70% at 100% 0%, rgba(255,255,255,.22), transparent 60%); }
+  .kmh > * { position: relative; }
+  .kmh .bn { display:flex; justify-content:space-between; align-items:center; font: 600 15px var(--f); }
+  .kmh .bn span { font-size: 12px; font-weight: 500; opacity: .75; }
+  .kmh .used { font: 700 34px var(--f); letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin: 18px 0 2px; }
+  .kmh .sub { font-size: 13px; opacity: .75; }
+  .kmh .meter { margin: 16px 0 8px; height: 8px; background: rgba(255,255,255,.14); }
+  .kmh .lrow { display:flex; justify-content:space-between; font-size: 12px; opacity: .85; font-variant-numeric: tabular-nums; }
+  .note { display:flex; gap: 12px; align-items:flex-start; background: color-mix(in srgb, var(--warn) 10%, var(--card)); border: .5px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 20px; padding: 14px; margin-top: 12px; }
+  .note .t { font-size: 14px; font-weight: 600; }
+  .note .x { font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+
+  .tab { position:absolute; z-index:2; left: 14px; right: 14px; bottom: 26px; height: 66px; border-radius: 26px; background: rgba(18,22,34,.78); backdrop-filter: blur(28px) saturate(1.8); -webkit-backdrop-filter: blur(28px) saturate(1.8); box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 14px 34px -12px rgba(0,0,0,.6); display:flex; justify-content:space-around; align-items:center; font-size: 10px; color: var(--subtle); font-weight: 500; }
+  .tab div { display:flex; flex-direction:column; align-items:center; gap: 4px; }
+  .tab .on { color: #fff; }
+  .tab .pi { font-size: 24px; }
+
+  /* Simge karşılaştırma paneli */
+  .cmp { width: 420px; background: #0B0E16; border-radius: 28px; padding: 22px; box-shadow: 0 0 0 1px #2A2E38; }
+  .cmp h4 { font: 600 15px var(--f); margin: 0 0 4px; }
+  .cmp p { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.45; }
+  .cmp .set { display:grid; grid-template-columns: repeat(6, 40px); gap: 14px 18px; margin-bottom: 26px; }
+  .cmp .tag { display:inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; margin-left: 6px; vertical-align: 2px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+</style>
+</head>
+<body>
+<p class="cap">Sadece koyu mod · Phosphor simgeleri · telefonların içini kaydır: başlık buzlu cama dönüşür, içerik kesilmez</p>
+
+<template id="tabbar">
+  <div class="tab">
+    <div data-i="0"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>Özet</div>
+    <div data-i="1"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,80V192a8,8,0,0,1-8,8H56a16,16,0,0,1-16-16V56A16,16,0,0,0,56,72H216A8,8,0,0,1,224,80Z" opacity="0.2"/><path d="M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,128H56a8,8,0,0,1-8-8V78.63A23.84,23.84,0,0,0,56,80H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z"/></svg>Plan</div>
+    <div data-i="2"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216,64V192H88V64Z" opacity="0.2"/><path d="M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z"/></svg>Harcamalar</div>
+    <div data-i="3"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z" opacity="0.2"/><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z"/></svg>Borçlar</div>
+    <div data-i="4"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40V208H152V40Z" opacity="0.2"/><path d="M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z"/></svg>Analiz</div>
+  </div>
+</template>
+
+<template id="home">
+  <div class="screen">
+    <div class="scroll">
+      <div class="heroBg"></div>
+      <div class="inner">
+        <div class="top">
+          <div><div class="date">Salı, 9 Aralık</div><div class="title">Defterim</div></div>
+          <div class="avatar"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a95.76,95.76,0,0,1-31.8,71.37A72,72,0,0,0,128,160a40,40,0,1,0-40-40,40,40,0,0,0,40,40,72,72,0,0,0-64.2,39.37h0A96,96,0,1,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z"/></svg></div>
+        </div>
+        <div class="lbl">Ay sonunda kalan</div>
+        <div class="big">₺18.420<small>,50</small></div>
+        <div class="chips">
+          <div class="chip pos">↑ ₺2.140 <span>geçen aya göre</span></div>
+          <div class="chip">Net varlık <span>₺212.300</span></div>
+        </div>
+
+        <div class="actions">
+          <div class="act"><i><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H136v48a8,8,0,0,1-16,0V136H72a8,8,0,0,1,0-16h48V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/></svg></i>Harcama</div>
+          <div class="act"><i><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,117.66-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L120,148.69V88a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32Z"/></svg></i>Gelir</div>
+          <div class="act"><i><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128.09,57.38a36,36,0,0,1,55.17-27.82,4,4,0,0,1-.56,7A52.06,52.06,0,0,0,152,84c0,1.17,0,2.34.12,3.49a4,4,0,0,1-6,3.76A36,36,0,0,1,128.09,57.38ZM240,160.61a24.47,24.47,0,0,1-13.6,22l-.44.2-38.83,16.54a6.94,6.94,0,0,1-1.19.4l-64,16A7.93,7.93,0,0,1,120,216H16A16,16,0,0,1,0,200V160a16,16,0,0,1,16-16H44.69l22.62-22.63A31.82,31.82,0,0,1,89.94,112H140a28,28,0,0,1,27.25,34.45l41.84-9.62A24.61,24.61,0,0,1,240,160.61Zm-16,0a8.61,8.61,0,0,0-10.87-8.3l-.31.08-67,15.41a8.32,8.32,0,0,1-1.79.2H112a8,8,0,0,1,0-16h28a12,12,0,0,0,0-24H89.94a15.86,15.86,0,0,0-11.31,4.69L56,155.31V200h63l62.43-15.61,38-16.18A8.56,8.56,0,0,0,224,160.61ZM168,84a36,36,0,1,0,36-36A36,36,0,0,0,168,84Z"/></svg></i>Borç öde</div>
+          <div class="act"><i><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z"/></svg></i>Takvim</div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><b>Aralık bütçesi</b><span>₺41.000 gelir</span></div>
+          <div class="meter"><i style="width:40%;background:var(--accent)"></i><i style="width:18%;background:var(--warn)"></i><i style="width:10%;background:var(--neg)"></i></div>
+          <div class="legend">
+            <div><em style="background:var(--accent)"></em>Harcama<b>₺16.380</b></div>
+            <div><em style="background:var(--warn)"></em>Taksit<b>₺7.250</b></div>
+            <div><em style="background:var(--neg)"></em>Kart<b>₺4.120</b></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="w"><div class="tile s c-kart"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM136,176H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm64,0H168a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16ZM32,88V64H224V88Z"/></svg></div><div><div class="v">₺71.200</div><div class="s">Toplam borç</div></div></div>
+          <div class="w"><div class="tile s c-faiz"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M176,172a12,12,0,1,1-12-12A12,12,0,0,1,176,172ZM92,96A12,12,0,1,0,80,84,12,12,0,0,0,92,96ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM64,84A28,28,0,1,0,92,56,28,28,0,0,0,64,84Zm128,88a28,28,0,1,0-28,28A28,28,0,0,0,192,172ZM189.66,66.34a8,8,0,0,0-11.32,0l-112,112a8,8,0,0,0,11.32,11.32l112-112A8,8,0,0,0,189.66,66.34Z"/></svg></div><div><div class="v">₺1.940</div><div class="s">Bu ay ödenecek faiz</div></div></div>
+        </div>
+
+        <div class="sec"><h3>Yaklaşan ödemeler</h3><a>Tümü</a></div>
+        <div class="up">
+          <div class="uc"><div class="tile s c-kart"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM136,176H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm64,0H168a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16ZM32,88V64H224V88Z"/></svg></div><div class="d">2 gün sonra</div><div class="n">Garanti Bonus</div><div class="a">₺4.120</div></div>
+          <div class="uc"><div class="tile s b-spotify"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></div><div class="d" style="color:var(--muted)">12 Aralık</div><div class="n">Spotify</div><div class="a">₺99,99</div></div>
+          <div class="uc"><div class="tile s c-kira"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg></div><div class="d" style="color:var(--muted)">15 Aralık</div><div class="n">Konut kredisi</div><div class="a">₺2.400</div></div>
+        </div>
+
+        <div class="sec"><h3>Hareketler</h3><a>Tümü</a></div>
+        <div class="ledger">
+          <div class="day"><span>Bugün</span><span>−₺1.384</span></div>
+          <div class="row"><div class="tile c-market"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Z"/></svg></div><div><div class="nm">Migros</div><div class="ct">Market · Garanti</div></div><div class="amt">−₺842,30</div></div>
+          <div class="row"><div class="tile c-kahve"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,80H32a8,8,0,0,0-8,8v48a96.3,96.3,0,0,0,32.54,72H32a8,8,0,0,0,0,16H208a8,8,0,0,0,0-16H183.46a96.59,96.59,0,0,0,27-40.09A40,40,0,0,0,248,128v-8A40,40,0,0,0,208,80Zm24,48a24,24,0,0,1-17.2,23,95.78,95.78,0,0,0,1.2-15V97.38A24,24,0,0,1,232,120ZM112,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm32,0V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0ZM80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Z"/></svg></div><div><div class="nm">Kahve</div><div class="ct">Kahve · Nakit</div></div><div class="amt">−₺100,00</div></div>
+          <div class="row"><div class="tile c-ulasim"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M248,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM16,72a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V80A8,8,0,0,0,16,72Zm200-8V208a16,16,0,0,1-16,16H184a16,16,0,0,1-16-16v-8H88v8a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V64A32,32,0,0,1,72,32H184A32,32,0,0,1,216,64ZM104,148a12,12,0,1,0-12,12A12,12,0,0,0,104,148Zm72,0a12,12,0,1,0-12,12A12,12,0,0,0,176,148Zm24-76H56v40H200Z"/></svg></div><div><div class="nm">İstanbulkart</div><div class="ct">Ulaşım · Nakit</div></div><div class="amt">−₺442,00</div></div>
+          <div class="day"><span>Dün</span><span>+₺40.100</span></div>
+          <div class="row"><div class="tile c-maas"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z"/></svg></div><div><div class="nm">Maaş</div><div class="ct">Gelir</div></div><div class="amt posv">+₺41.000</div></div>
+          <div class="row"><div class="tile b-spotify"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></div><div><div class="nm">Spotify</div><div class="ct">Abonelik · Her ay</div></div><div class="amt">−₺99,99</div></div>
+          <div class="row"><div class="tile b-netflix"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z"/></svg></div><div><div class="nm">Netflix</div><div class="ct">Abonelik · Her ay</div></div><div class="amt">−₺229,99</div></div>
+          <div class="row"><div class="tile c-fatura"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></svg></div><div><div class="nm">Elektrik</div><div class="ct">Fatura · Garanti</div></div><div class="amt">−₺570,00</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="nav">Defterim</div>
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  </div>
+</template>
+
+<template id="kmh">
+  <div class="screen">
+    <div class="scroll">
+      <div class="heroBg"></div>
+      <div class="inner">
+        <div class="top">
+          <div><div class="date">2 kart · 1 kredi · 1 ek hesap</div><div class="title">Borçlar</div></div>
+          <div class="avatar"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H136v48a8,8,0,0,1-16,0V136H72a8,8,0,0,1,0-16h48V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/></svg></div>
+        </div>
+        <div class="seg"><div>Kartlar</div><div>Krediler</div><div class="on">Ek hesap</div></div>
+
+        <div class="kmh">
+          <div class="bn">İş Bankası · Artı Para<span>Ek hesap (KMH)</span></div>
+          <div class="used">₺6.300,00</div>
+          <div class="sub">kullanılan · limit ₺20.000</div>
+          <div class="meter"><i style="width:31.5%;background:linear-gradient(90deg,#FCD34D,#F59E0B)"></i></div>
+          <div class="lrow"><span>Kalan limit ₺13.700</span><span>Aylık faiz %4,25</span></div>
+        </div>
+
+        <div class="note">
+          <div class="tile s c-warn"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z"/></svg></div>
+          <div><div class="t">Bu ay ≈ ₺348 faiz işleyecek</div><div class="x">₺268 faiz + ₺80 vergi (KKDF ve BSMV). Hesap her ayın 1'inde faizlenir. ₺6.300'ü kapatırsan bu masraf sıfırlanır.</div></div>
+        </div>
+
+        <div class="grid">
+          <div class="w"><div class="tile s c-faiz"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,96a12,12,0,1,1,12,12A12,12,0,0,1,208,96ZM196,72a12,12,0,1,0-12-12A12,12,0,0,0,196,72Zm28.66,56a8,8,0,0,0-8.63,7.31A88.12,88.12,0,1,1,120.66,40,8,8,0,0,0,119.34,24,104.12,104.12,0,1,0,232,136.66,8,8,0,0,0,224.66,128ZM128,56a72,72,0,1,1-72,72A72.08,72.08,0,0,1,128,56Zm-8,72a8,8,0,0,0,8,8h48a8,8,0,0,0,0-16H136V80a8,8,0,0,0-16,0Zm40-80a12,12,0,1,0-12-12A12,12,0,0,0,160,48Z"/></svg></div><div><div class="v">₺11,60</div><div class="s">Günlük faiz maliyeti</div></div></div>
+          <div class="w"><div class="tile s c-maas"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v64a8,8,0,0,1-13.66,5.66L200,99.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31,29.66,189.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0L136,140.69,188.69,88,162.34,61.66A8,8,0,0,1,168,48h64A8,8,0,0,1,240,56Z"/></svg></div><div><div class="v">23 gün</div><div class="s">Ekside geçen süre</div></div></div>
+        </div>
+
+        <div class="sec"><h3>Hesap hareketleri</h3><a>Tümü</a></div>
+        <div class="ledger">
+          <div class="row"><div class="tile c-kira"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM180,92a16,16,0,1,1,16-16A16,16,0,0,1,180,92Z"/></svg></div><div><div class="nm">Kira</div><div class="ct">1 Aralık · eksiye düştü</div></div><div class="amt">−₺15.000</div></div>
+          <div class="row"><div class="tile c-faiz"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M176,172a12,12,0,1,1-12-12A12,12,0,0,1,176,172ZM92,96A12,12,0,1,0,80,84,12,12,0,0,0,92,96ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM64,84A28,28,0,1,0,92,56,28,28,0,0,0,64,84Zm128,88a28,28,0,1,0-28,28A28,28,0,0,0,192,172ZM189.66,66.34a8,8,0,0,0-11.32,0l-112,112a8,8,0,0,0,11.32,11.32l112-112A8,8,0,0,0,189.66,66.34Z"/></svg></div><div><div class="nm">KMH faizi</div><div class="ct">1 Aralık · faiz ve vergi</div></div><div class="amt">−₺312,40</div></div>
+          <div class="row"><div class="tile c-maas"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z"/></svg></div><div><div class="nm">Maaş yatışı</div><div class="ct">28 Kasım</div></div><div class="amt posv">+₺41.000</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="nav">Borçlar</div>
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  </div>
+</template>
+
+<div class="col"><span>Ana sayfa</span><div class="phone" data-t="home" data-tab="0"></div></div>
+<div class="col"><span>Borçlar → Ek hesap (KMH)</span><div class="phone" data-t="kmh" data-tab="3"></div></div>
+
+<div class="col"><span>Simge seçenekleri</span>
+<div class="cmp">
+  <h4>B · Renk geçişli kare, beyaz dolu simge <span class="tag">önerim</span></h4>
+  <p>Apple Cüzdan ve Copilot tarzı. Koyu zeminde en "premium" duran seçenek. Ana sayfada bu kullanıldı.</p>
+  <div class="set">
+    <div class="tile c-market"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Z"/></svg></div><div class="tile c-yemek"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/></svg></div><div class="tile c-kahve"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,80H32a8,8,0,0,0-8,8v48a96.3,96.3,0,0,0,32.54,72H32a8,8,0,0,0,0,16H208a8,8,0,0,0,0-16H183.46a96.59,96.59,0,0,0,27-40.09A40,40,0,0,0,248,128v-8A40,40,0,0,0,208,80Zm24,48a24,24,0,0,1-17.2,23,95.78,95.78,0,0,0,1.2-15V97.38A24,24,0,0,1,232,120ZM112,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm32,0V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0ZM80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Z"/></svg></div>
+    <div class="tile c-kira"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM180,92a16,16,0,1,1,16-16A16,16,0,0,1,180,92Z"/></svg></div><div class="tile c-yakit"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M241,69.66,221.66,50.34a8,8,0,0,0-11.32,11.32L229.66,81A8,8,0,0,1,232,86.63V168a8,8,0,0,1-16,0V128a24,24,0,0,0-24-24H176V56a24,24,0,0,0-24-24H72A24,24,0,0,0,48,56V208H32a8,8,0,0,0,0,16H192a8,8,0,0,0,0-16H176V120h16a8,8,0,0,1,8,8v40a24,24,0,0,0,48,0V86.63A23.85,23.85,0,0,0,241,69.66ZM144,120H80a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z"/></svg></div><div class="tile c-fatura"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></svg></div>
+    <div class="tile c-maas"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z"/></svg></div><div class="tile c-ulasim"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M248,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM16,72a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V80A8,8,0,0,0,16,72Zm200-8V208a16,16,0,0,1-16,16H184a16,16,0,0,1-16-16v-8H88v8a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V64A32,32,0,0,1,72,32H184A32,32,0,0,1,216,64ZM104,148a12,12,0,1,0-12,12A12,12,0,0,0,104,148Zm72,0a12,12,0,1,0-12,12A12,12,0,0,0,176,148Zm24-76H56v40H200Z"/></svg></div><div class="tile c-ucak"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M215.52,197.26a8,8,0,0,1-1.86,8.39l-24,24A8,8,0,0,1,184,232a7.09,7.09,0,0,1-.79,0,8,8,0,0,1-5.87-3.52l-44.07-66.12L112,183.59V208a8,8,0,0,1-2.34,5.65s-14,14.06-15.88,15.88A7.91,7.91,0,0,1,91,231.41a8,8,0,0,1-10.41-4.35l-.06-.15-14.7-36.76L29,175.42a8,8,0,0,1-2.69-13.08l16-16A8,8,0,0,1,48,144H72.4l21.27-21.27L27.56,78.65a8,8,0,0,1-1.22-12.32l24-24a8,8,0,0,1,8.39-1.86l85.94,31.25L176.2,40.19a28,28,0,0,1,39.6,39.6l-31.53,31.53Z"/></svg></div>
+    <div class="tile c-faiz"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M176,207.24a119,119,0,0,0,16-7.73V240a8,8,0,0,1-16,0Zm11.76-88.43-56-29.87a8,8,0,0,0-7.52,14.12L171,128l17-9.06Zm64-29.87-120-64a8,8,0,0,0-7.52,0l-120,64a8,8,0,0,0,0,14.12L32,117.87v48.42a15.91,15.91,0,0,0,4.06,10.65C49.16,191.53,78.51,216,128,216a130,130,0,0,0,48-8.76V130.67L171,128l-43,22.93L43.83,106l0,0L25,96,128,41.07,231,96l-18.78,10-.06,0L188,118.94a8,8,0,0,1,4,6.93v73.64a115.63,115.63,0,0,0,27.94-22.57A15.91,15.91,0,0,0,224,166.29V117.87l27.76-14.81a8,8,0,0,0,0-14.12Z"/></svg></div><div class="tile c-fatura"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0c-3.35-1.8-63.55-34.69-92.68-80.89A4,4,0,0,1,34.92,144H72a8,8,0,0,0,6.66-3.56l9.34-14,25.34,38a8,8,0,0,0,9.16,3.16,8.23,8.23,0,0,0,4.28-3.34L140.28,144H160a8,8,0,0,0,8-8.53,8.18,8.18,0,0,0-8.25-7.47H136a8,8,0,0,0-6.66,3.56l-9.34,14-25.34-38a8,8,0,0,0-9.17-3.16,8.25,8.25,0,0,0-4.27,3.34L67.72,128H23.53a4,4,0,0,1-3.83-2.81A76.93,76.93,0,0,1,16,102,62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></svg></div><div class="tile c-warn"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/></svg></div>
+  </div>
+  <h4>A · Yarı saydam kare, iki tonlu simge</h4>
+  <p>Daha sakin ve hafif; Linear ve Revolut tarzı.</p>
+  <div class="set">
+    <div class="tileA c-market"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,64l-12.16,66.86A16,16,0,0,1,196.1,144H70.55L56,64Z" opacity="0.2"/><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z"/></svg></div><div class="tileA c-yemek"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40V168H152S152,64,208,40Z" opacity="0.2"/><path d="M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/></svg></div><div class="tileA c-kahve"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,88v48a88,88,0,0,1-51.3,80H83.3A88,88,0,0,1,32,136V88Z" opacity="0.2"/><path d="M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z"/></svg></div>
+    <div class="tileA c-kira"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M232,98.36C230.73,136.92,198.67,168,160.09,168a71.68,71.68,0,0,1-26.92-5.17h0L120,176H96v24H72v24H40a8,8,0,0,1-8-8V187.31a8,8,0,0,1,2.34-5.65l58.83-58.83h0A71.68,71.68,0,0,1,88,95.91c0-38.58,31.08-70.64,69.64-71.87A72,72,0,0,1,232,98.36Z" opacity="0.2"/><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></svg></div><div class="tileA c-yakit"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M168,56V216H56V56A16,16,0,0,1,72,40h80A16,16,0,0,1,168,56Z" opacity="0.2"/><path d="M241,69.66,221.66,50.34a8,8,0,0,0-11.32,11.32L229.66,81A8,8,0,0,1,232,86.63V168a8,8,0,0,1-16,0V128a24,24,0,0,0-24-24H176V56a24,24,0,0,0-24-24H72A24,24,0,0,0,48,56V208H32a8,8,0,0,0,0,16H192a8,8,0,0,0,0-16H176V120h16a8,8,0,0,1,8,8v40a24,24,0,0,0,48,0V86.63A23.85,23.85,0,0,0,241,69.66ZM64,208V56a8,8,0,0,1,8-8h80a8,8,0,0,1,8,8V208Zm80-96a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h48A8,8,0,0,1,144,112Z"/></svg></div><div class="tileA c-fatura"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M96,240l16-80L48,136,160,16,144,96l64,24Z" opacity="0.2"/><path d="M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z"/></svg></div>
+    <div class="tileA c-maas"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,118.31V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V118.31h0A191.14,191.14,0,0,0,128,144,191.08,191.08,0,0,0,224,118.31Z" opacity="0.2"/><path d="M104,112a8,8,0,0,1,8-8h32a8,8,0,0,1,0,16H112A8,8,0,0,1,104,112ZM232,72V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8ZM40,72v41.62A184.07,184.07,0,0,0,128,136a184,184,0,0,0,88-22.39V72ZM216,200V131.63A200.25,200.25,0,0,1,128,152a200.19,200.19,0,0,1-88-20.36V200H216Z"/></svg></div><div class="tileA c-ulasim"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M48,184H88v24a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8Zm120,24a8,8,0,0,0,8,8h24a8,8,0,0,0,8-8V184H168ZM48,72v40H208V72Z" opacity="0.2"/><path d="M184,32H72A32,32,0,0,0,40,64V208a16,16,0,0,0,16,16H80a16,16,0,0,0,16-16V192h64v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V64A32,32,0,0,0,184,32ZM56,176V120H200v56Zm0-96H200v24H56ZM72,48H184a16,16,0,0,1,16,16H56A16,16,0,0,1,72,48Zm8,160H56V192H80Zm96,0V192h24v16Zm-72-60a12,12,0,1,1-12-12A12,12,0,0,1,104,148Zm72,0a12,12,0,1,1-12-12A12,12,0,0,1,176,148Zm72-68v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM24,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0Z"/></svg></div><div class="tileA c-ucak"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M209,81l-33,31,32,88-24,24-48-72-24,24v24L88,224,72,184,32,168l24-24H80l24-24L32,72,56,48l88,32,31-33A24,24,0,0,1,209,81Z" opacity="0.2"/><path d="M185.33,114.21l29.14-27.43.17-.16a32,32,0,0,0-45.26-45.26l-.16.17L141.79,70.67l-83-30.2a8,8,0,0,0-8.39,1.86l-24,24a8,8,0,0,0,1.22,12.31l63.89,42.59L76.69,136H56a8,8,0,0,0-5.65,2.34l-24,24A8,8,0,0,0,29,175.42l36.82,14.73,14.7,36.75.06.16a8,8,0,0,0,13.18,2.47l23.87-23.88A8,8,0,0,0,120,200V179.31l14.76-14.76,42.59,63.89a8,8,0,0,0,12.31,1.22l24-24a8,8,0,0,0,1.86-8.39Zm-.07,97.23-42.59-63.89A8,8,0,0,0,136.8,144a7.09,7.09,0,0,0-.79,0,8,8,0,0,0-5.66,2.34l-24,24A8,8,0,0,0,104,176v20.69L90.93,209.76,79.43,181A8,8,0,0,0,75,176.57l-28.74-11.5L59.32,152H80a8,8,0,0,0,5.66-2.34l24-24a8,8,0,0,0-1.22-12.32L44.56,70.74l13.5-13.49,83.22,30.26a8,8,0,0,0,8.56-2l30.94-32.88A16,16,0,0,1,203.4,75.22l-32.87,30.94a8,8,0,0,0-2,8.56l30.26,83.22Z"/></svg></div>
+    <div class="tileA c-faiz"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216,113.07v53.22a8,8,0,0,1-2,5.31c-11.3,12.59-38.9,36.4-86,36.4s-74.68-23.81-86-36.4a8,8,0,0,1-2-5.31V113.07L128,160Z" opacity="0.2"/><path d="M251.76,88.94l-120-64a8,8,0,0,0-7.52,0l-120,64a8,8,0,0,0,0,14.12L32,117.87v48.42a15.91,15.91,0,0,0,4.06,10.65C49.16,191.53,78.51,216,128,216a130,130,0,0,0,48-8.76V240a8,8,0,0,0,16,0V199.51a115.63,115.63,0,0,0,27.94-22.57A15.91,15.91,0,0,0,224,166.29V117.87l27.76-14.81a8,8,0,0,0,0-14.12ZM128,200c-43.27,0-68.72-21.14-80-33.71V126.4l76.24,40.66a8,8,0,0,0,7.52,0L176,143.47v46.34C163.4,195.69,147.52,200,128,200Zm80-33.75a97.83,97.83,0,0,1-16,14.25V134.93l16-8.53ZM188,118.94l-.22-.13-56-29.87a8,8,0,0,0-7.52,14.12L171,128l-43,22.93L25,96,128,41.07,231,96Z"/></svg></div><div class="tileA c-fatura"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M232,102c0,66-104,122-104,122S24,168,24,102A54,54,0,0,1,78,48c22.59,0,41.94,12.31,50,32,8.06-19.69,27.41-32,50-32A54,54,0,0,1,232,102Z" opacity="0.2"/><path d="M72,144H32a8,8,0,0,1,0-16H67.72l13.62-20.44a8,8,0,0,1,13.32,0l25.34,38,9.34-14A8,8,0,0,1,136,128h24a8,8,0,0,1,0,16H140.28l-13.62,20.44a8,8,0,0,1-13.32,0L88,126.42l-9.34,14A8,8,0,0,1,72,144ZM178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,.75,0,1.5,0,2.25a8,8,0,1,0,16-.5c0-.58,0-1.17,0-1.75A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46c0,53.61-77.76,102.15-96,112.8-10.83-6.31-42.63-26-66.68-52.21a8,8,0,1,0-11.8,10.82c31.17,34,72.93,56.68,74.69,57.63a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40Z"/></svg></div><div class="tileA c-warn"><svg class="pi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208,128v72a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V128Z" opacity="0.2"/><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08a13.69,13.69,0,0,1-4.5,10c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51Zm-64.09.36A16.63,16.63,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92-9.72-1-25.44-4-34.92-12.39a13.69,13.69,0,0,1-4.5-10A16.6,16.6,0,0,1,84.87,36.87ZM40,88h80v32H40Zm16,48h64v64H56Zm144,64H136V136h64Zm16-80H136V88h80v32Z"/></svg></div>
+  </div>
+  <h4>Tanınan abonelikler: marka logosu</h4>
+  <p>Harcama adı Spotify, Netflix gibi tanınan bir hizmetse kategori simgesi yerine markanın kendi logosu çıkar.</p>
+  <div class="set" style="margin-bottom:0">
+    <div class="tile b-spotify"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></div><div class="tile b-netflix"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z"/></svg></div><div class="tile b-youtube"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></div><div class="tile b-apple"><svg class="bi" fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></div>
+  </div>
+</div>
+</div>
+
+<script>
+  document.querySelectorAll('.phone').forEach(p => {
+    p.appendChild(document.getElementById(p.dataset.t).content.cloneNode(true));
+    const bar = document.getElementById('tabbar').content.cloneNode(true);
+    bar.querySelector('[data-i="' + p.dataset.tab + '"]').classList.add('on');
+    p.querySelector('.screen').appendChild(bar);
+    const sc = p.querySelector('.scroll'), nav = p.querySelector('.nav');
+    sc.addEventListener('scroll', () => nav.classList.toggle('show', sc.scrollTop > 70));
+  });
+</script>
+</body>
+</html>

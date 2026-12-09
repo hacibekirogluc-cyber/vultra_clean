@@ -1,0 +1,4 @@
+/* Info.plist izin metinlerinin Türkçesi */
+"NSFaceIDUsageDescription" = "Vultra, uygulama kilidini Face ID ile açmak için kullanır.";
+"NSPhotoLibraryUsageDescription" = "Vultra, yalnızca profil fotoğrafı seçebilmen için galerine erişir.";
+"NSUserTrackingUsageDescription" = "Verilerin sana daha ilgili reklamlar göstermek için kullanılır. Premium reklamları tamamen kaldırır.";

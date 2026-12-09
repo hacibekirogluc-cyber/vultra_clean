@@ -154,7 +154,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: IconButton(
-                    icon: Icon(Icons.close_rounded, color: onHero ? Colors.white : c.textMuted),
+                    icon: Icon(VIcons.x, color: onHero ? Colors.white : c.textMuted),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
@@ -186,7 +186,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             borderRadius: BorderRadius.circular(VRadius.card),
             border: Border.all(color: onHero ? Colors.white.withValues(alpha: 0.35) : c.accent.withValues(alpha: 0.4)),
           ),
-          child: Icon(CupertinoIcons.star_fill, color: onHero ? Colors.white : c.accent, size: 22),
+          child: Icon(VIcons.crown, color: onHero ? Colors.white : c.accent, size: 22),
         ),
         const SizedBox(height: 18),
         Text("Vultra Premium", style: VText.display(c, size: 36).copyWith(color: onHero ? Colors.white : c.text)),
@@ -199,10 +199,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Widget _benefits(AppLocalizations l) {
     final c = context.vc;
     final items = [
-      (CupertinoIcons.nosign, l.benefitNoAds),
-      (CupertinoIcons.creditcard_fill, l.benefitUnlimitedCards),
-      (CupertinoIcons.chart_bar_alt_fill, l.benefitFullAnalysis),
-      (CupertinoIcons.bell_fill, l.benefitReminders),
+      (VIcons.prohibit, l.benefitNoAds),
+      (VIcons.creditCard, l.benefitUnlimitedCards),
+      (VIcons.chartBar, l.benefitFullAnalysis),
+      (VIcons.bellRinging, l.benefitReminders),
     ];
     return VCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -215,7 +215,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 VIconBox(icon, color: c.accent, size: 32),
                 const SizedBox(width: 12),
                 Expanded(child: Text(text, style: VText.body(c, weight: FontWeight.w500))),
-                Icon(Icons.check_rounded, size: 18, color: c.success),
+                Icon(VIcons.check, size: 18, color: c.success),
               ]),
             ),
         ],
@@ -289,7 +289,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         ),
         child: Row(
           children: [
-            Icon(isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+            Icon(isSel ? VIcons.checkCircle : VIconsLine.checkCircle,
                 color: isSel ? c.accent : c.textSubtle, size: 22),
             const SizedBox(width: 12),
             Expanded(

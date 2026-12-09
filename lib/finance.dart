@@ -1,0 +1,225 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'currency_service.dart';
+import 'l10n/labels.dart' show DebtType;
+import 'market.dart';
+import 'notification_service.dart';
+
+/// Ekranlar arası ortak hesaplar. Plan, Ana sayfa ve Analiz aynı sonucu
+/// görsün diye gelir/varlık/borç hesapları burada tek yerde durur.
+abstract final class Finance {
+  /// Borçlar her kaydedildiğinde artar; açık ekranlar dinleyip yeniden okur
+  /// (sekmeler artık bellekte kaldığı için tek başına yeniden kurulmazlar).
+  static final ValueNotifier<int> debtsRevision = ValueNotifier(0);
+
+  static const String debtsKey = 'saved_debts';
+
+  /// Kayıtlı borçların ham JSON listesi.
+  static Future<List<Map<String, dynamic>>> loadDebtMaps() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? raw = prefs.getString(debtsKey);
+    if (raw == null || raw.isEmpty) return [];
+    return (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// Borçları kaydeder, hatırlatmaları günceller, ekranlara haber verir.
+  static Future<void> saveDebtMaps(List<Map<String, dynamic>> debts) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(debtsKey, jsonEncode(debts));
+    NotificationService.syncPaymentReminders();
+    debtsRevision.value++;
+  }
+
+  /// Yeni aya girildiyse "bu ay ödendi" işaretlerini sıfırlar.
+  static Future<void> resetMonthlyIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final int lastMonth = prefs.getInt('last_update_month') ?? now.month;
+    final int lastYear = prefs.getInt('last_update_year') ?? now.year;
+    if (lastMonth == now.month && lastYear == now.year) {
+      await prefs.setInt('last_update_month', now.month);
+      await prefs.setInt('last_update_year', now.year);
+      return;
+    }
+    final debts = await loadDebtMaps();
+    for (final d in debts) {
+      d['isPaidThisMonth'] = false;
+    }
+    await prefs.setInt('last_update_month', now.month);
+    await prefs.setInt('last_update_year', now.year);
+    if (debts.isNotEmpty) await saveDebtMaps(debts);
+  }
+
+  // --- GELİR ---------------------------------------------------------------
+
+  /// Seçili ayın net geliri: tekrarlayan + o aya ait gelirler; brüt maaş
+  /// girilmişse (yalnızca TR) Türk vergi kurallarıyla nete çevrilir.
+  static double monthlyNetIncome(Box incomeBox, int year, int month) {
+    double total = 0.0;
+    final DateTime viewDate = DateTime(year, month, 28);
+    for (final item in incomeBox.values) {
+      if (item == null || item['isGross'] == true) continue;
+      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
+      if (itemDate == null) continue;
+      final bool isActive = item['isRecurring'] == true
+          ? itemDate.isBefore(viewDate.add(const Duration(days: 1)))
+          : (itemDate.month == month && itemDate.year == year);
+      if (isActive) total += double.tryParse(item['amount']?.toString() ?? '0') ?? 0.0;
+    }
+    final double gross = grossForMonth(incomeBox, month, year);
+    if (gross > 0) total += netSalaryTR(incomeBox, gross, month, year);
+    return total;
+  }
+
+  static double grossForMonth(Box incomeBox, int month, int year) {
+    final DateTime targetDate = DateTime(year, month, 28);
+    final entries = incomeBox.values.where((item) {
+      if (item == null || item['isGross'] != true) return false;
+      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
+      if (itemDate == null) return false;
+      return item['isRecurring'] == true
+          ? itemDate.isBefore(targetDate.add(const Duration(days: 1)))
+          : (itemDate.month == month && itemDate.year == year);
+    }).toList();
+    if (entries.isEmpty) return 0.0;
+    entries.sort((a, b) => DateTime.parse(a['date']).compareTo(DateTime.parse(b['date'])));
+    return double.tryParse(entries.last['grossAmount'].toString()) ?? 0.0;
+  }
+
+  // --- TR MAAŞ VERGİSİ (yalnızca Türkiye pazarında kullanılır) --------------
+
+  static const List<double> _brackets = [190000, 430000, 1280000, 4000000];
+  static const List<double> _rates = [0.15, 0.20, 0.27, 0.35, 0.40];
+  static const double _minGross = 33030.04;
+  static const double _sgkCeiling = 247725.30;
+
+  static double _cumulativeBase(Box incomeBox, int month, int year) {
+    double total = 0.0;
+    for (int m = 1; m < month; m++) {
+      final double g = grossForMonth(incomeBox, m, year);
+      if (g > 0) {
+        final double base = g > _sgkCeiling ? _sgkCeiling : g;
+        total += g - base * 0.14 - base * 0.01;
+      }
+    }
+    return total;
+  }
+
+  static double netSalaryTR(Box incomeBox, double gross, int month, int year) {
+    if (gross <= 0) return 0.0;
+    final double base = gross > _sgkCeiling ? _sgkCeiling : gross;
+    final double sgk = base * 0.14;
+    final double unemployment = base * 0.01;
+    final double monthlyTaxable = gross - sgk - unemployment;
+
+    final double tax = _layeredTax(monthlyTaxable, _cumulativeBase(incomeBox, month, year));
+    final double stamp = gross * 0.00759;
+    final double net = gross - sgk - unemployment - tax - stamp;
+
+    // Asgari ücret istisnası.
+    final double minTaxable = _minGross * 0.85;
+    final double exemption = _layeredTax(minTaxable, minTaxable * (month - 1));
+    final double stampExemption = _minGross * 0.00759;
+    return double.parse((net + exemption + stampExemption).toStringAsFixed(2));
+  }
+
+  static double _layeredTax(double taxable, double startCum) {
+    double tax = 0;
+    double remaining = taxable;
+    double cum = startCum;
+    for (int i = 0; i < _brackets.length; i++) {
+      if (cum < _brackets[i]) {
+        final double gap = _brackets[i] - cum;
+        final double part = remaining > gap ? gap : remaining;
+        tax += part * _rates[i];
+        remaining -= part;
+        cum += part;
+      }
+      if (remaining <= 0) break;
+    }
+    if (remaining > 0) tax += remaining * _rates.last;
+    return tax;
+  }
+
+  // --- VARLIK --------------------------------------------------------------
+
+  /// Seçili ay sonundaki varlıkların ana para birimindeki değeri. Aynı adlı
+  /// varlığın en son kaydı geçerlidir.
+  static double assetsValue(Box investmentBox, int year, int month, MarketQuotes quotes) {
+    final DateTime viewDate = DateTime(year, month, 28);
+    final Map<String, dynamic> current = {};
+    for (final item in investmentBox.values) {
+      if (item == null) continue;
+      final DateTime? d = DateTime.tryParse(item['date'].toString());
+      if (d == null || !d.isBefore(viewDate.add(const Duration(days: 1)))) continue;
+      final String title = item['title'].toString().toLowerCase().trim();
+      if (!current.containsKey(title) || d.isAfter(DateTime.parse(current[title]['date']))) {
+        current[title] = item;
+      }
+    }
+    final String home = MarketSettings.instance.currencyCode;
+    double total = 0.0;
+    current.forEach((_, v) {
+      final double qty = double.tryParse(v['amount'].toString()) ?? 0.0;
+      total += qty * quotes.rate((v['unit'] ?? 'TRY').toString(), home);
+    });
+    return total;
+  }
+
+  // --- HARCAMA -------------------------------------------------------------
+
+  static DateTime? dateOf(dynamic item) {
+    final raw = item['date'];
+    if (raw is DateTime) return raw;
+    return DateTime.tryParse(raw.toString());
+  }
+
+  static double monthSpending(Box spendingBox, int year, int month) {
+    double total = 0;
+    for (final item in spendingBox.values) {
+      final d = dateOf(item);
+      if (d != null && d.year == year && d.month == month) {
+        total += ((item['amount'] ?? 0) as num).toDouble();
+      }
+    }
+    return total;
+  }
+
+  // --- BORÇ ----------------------------------------------------------------
+
+  /// Bu ay ödenecek tutar: kredide taksit, kartta asgari/dönem borcu,
+  /// ek hesapta bu ay işleyecek faiz.
+  static double monthlyDue(Map<String, dynamic> d) {
+    final String type = (d['type'] ?? '').toString();
+    final double amount = ((d['amount'] ?? 0) as num).toDouble();
+    if (type == DebtType.loan) return ((d['monthlyInstallment'] ?? 0) as num).toDouble();
+    if (type == DebtType.overdraft) return overdraftMonthlyCost(d);
+    return amount;
+  }
+
+  /// Ek hesap (KMH / line of credit) aylık faiz maliyeti.
+  /// TR: girilen oran aylık faiz; üstüne %15 KKDF + %15 BSMV.
+  /// ABD: girilen oran yıllık APR; aylık = APR / 12, vergi yok.
+  static double overdraftMonthlyCost(Map<String, dynamic> d) {
+    final double used = max(0.0, ((d['amount'] ?? 0) as num).toDouble());
+    final double rate = ((d['interestRate'] ?? 0) as num).toDouble() / 100;
+    if (used <= 0 || rate <= 0) return 0;
+    final bool us = MarketSettings.instance.isUS;
+    final double monthlyRate = us ? rate / 12 : rate;
+    final double interest = used * monthlyRate;
+    return us ? interest : interest * 1.30;
+  }
+
+  /// Ek hesap faizinin vergisiz kısmı (TR'de ayrı gösterilir).
+  static double overdraftInterestOnly(Map<String, dynamic> d) {
+    final double used = max(0.0, ((d['amount'] ?? 0) as num).toDouble());
+    final double rate = ((d['interestRate'] ?? 0) as num).toDouble() / 100;
+    if (used <= 0 || rate <= 0) return 0;
+    return MarketSettings.instance.isUS ? used * rate / 12 : used * rate;
+  }
+}

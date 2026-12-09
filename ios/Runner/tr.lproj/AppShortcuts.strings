@@ -1,0 +1,4 @@
+/* Siri ifadeleri; uygulama adı her ifadede geçmek zorunda. */
+"Add an expense in ${applicationName}" = "${applicationName} harcama ekle";
+"Log spending in ${applicationName}" = "${applicationName} uygulamasına harcama ekle";
+"${applicationName} expense" = "${applicationName} harcama";

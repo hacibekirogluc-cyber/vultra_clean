@@ -69,7 +69,7 @@ Widget _option(BuildContext context, Market market, String flag, String title, S
               ],
             ),
           ),
-          if (selected) Icon(Icons.check_circle_rounded, color: c.accent),
+          if (selected) Icon(VIcons.checkCircle, color: c.accent),
         ],
       ),
     ),

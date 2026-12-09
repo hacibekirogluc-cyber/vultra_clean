@@ -5,12 +5,15 @@ import 'package:intl/intl.dart';
 import 'dart:async';
 
 import '../currency_service.dart';
+import '../finance.dart';
 import '../l10n/labels.dart';
+import '../main.dart' show RootShell;
 import '../market.dart';
 import '../theme/app_theme.dart';
 
 enum _EntryKind { income, investment }
 
+/// Plan: gelirler, varlıklar ve canlı piyasa.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -18,7 +21,7 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> with TickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen> {
   late Box incomeBox;
   late Box investmentBox;
   Timer? _timer;
@@ -39,9 +42,9 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     incomeBox = Hive.box('incomes');
     investmentBox = Hive.box('investments');
     _fetchLiveRates();
-
-    _timer = Timer.periodic(const Duration(seconds: 60), (Timer t) {
-      if (mounted) _fetchLiveRates();
+    // Kurlar dakikada bir; yalnızca Plan sekmesi açıkken.
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && RootShell.tab.value == 1) _fetchLiveRates();
     });
   }
 
@@ -64,227 +67,120 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   /// 1 birimin ana para birimi karşılığı (TRY ya da USD).
   double _rate(String unit) => _quotes.rate(unit, _m.currencyCode);
 
-  // --- TR MAAŞ VERGİSİ MOTORU (yalnızca Türkiye pazarında kullanılır) ---
-
-  double _calculateRealCumulativeMatrah(int currentMonth) {
-    double totalPastMatrah = 0.0;
-    for (int m = 1; m < currentMonth; m++) {
-      double monthGross = _getGrossForMonth(m, _selectedYear);
-      if (monthGross > 0) {
-         const double tavan = 247725.30;
-         double esasK = monthGross > tavan ? tavan : monthGross;
-         double sgk = esasK * 0.14;
-         double issizlik = esasK * 0.01;
-         totalPastMatrah += (monthGross - sgk - issizlik);
-      }
-    }
-    return totalPastMatrah;
-  }
-
-  double _calculateNetSalary(double grossAmount, int targetMonth) {
-    if (grossAmount <= 0) return 0.0;
-
-    final List<double> vergiDilimleri = [190000, 430000, 1280000, 4000000];
-    final List<double> vergiOranlari = [0.15, 0.20, 0.27, 0.35, 0.40];
-    const double asgariBrut = 33030.04;
-    const double sgkTavani = 247725.30;
-
-    double esasKazanc = grossAmount > sgkTavani ? sgkTavani : grossAmount;
-    double sgkIsci = esasKazanc * 0.14;
-    double issizlikIsci = esasKazanc * 0.01;
-    double aylikMatrah = grossAmount - sgkIsci - issizlikIsci;
-
-    double gercekKumulatifMatrah = _calculateRealCumulativeMatrah(targetMonth);
-    double hamVergi = _calculateLayeredTax(aylikMatrah, gercekKumulatifMatrah, vergiDilimleri, vergiOranlari);
-
-    double damgaVergisi = grossAmount * 0.00759;
-    double araNet = grossAmount - sgkIsci - issizlikIsci - hamVergi - damgaVergisi;
-
-    double asgariMatrah = asgariBrut * 0.85;
-    double asgariKumulatif = asgariMatrah * (targetMonth - 1);
-    double gvIstisnasi = _calculateLayeredTax(asgariMatrah, asgariKumulatif, vergiDilimleri, vergiOranlari);
-    double dvIstisnasi = asgariBrut * 0.00759;
-
-    return double.parse((araNet + gvIstisnasi + dvIstisnasi).toStringAsFixed(2));
-  }
-
-  double _calculateLayeredTax(double monthlyTaxable, double startCum, List<double> limits, List<double> rates) {
-    double tax = 0;
-    double remaining = monthlyTaxable;
-    double currentCum = startCum;
-
-    for (int i = 0; i < limits.length; i++) {
-      if (currentCum < limits[i]) {
-        double gap = limits[i] - currentCum;
-        double taxableInThisBracket = remaining > gap ? gap : remaining;
-        tax += taxableInThisBracket * rates[i];
-        remaining -= taxableInThisBracket;
-        currentCum += taxableInThisBracket;
-      }
-      if (remaining <= 0) break;
-    }
-    if (remaining > 0) tax += remaining * rates.last;
-    return tax;
-  }
-
-  double _getGrossForMonth(int month, int year) {
-    double lastFoundGross = 0.0;
-    DateTime targetDate = DateTime(year, month, 28);
-
-    var entries = incomeBox.values.where((item) {
-      if (item == null) return false;
-      bool isGross = item['isGross'] == true;
-
-      DateTime itemDate = DateTime.parse(item['date']);
-      bool dateValid = item['isRecurring'] == true
-          ? itemDate.isBefore(targetDate.add(const Duration(days: 1)))
-          : (itemDate.month == month && itemDate.year == year);
-
-      return isGross && dateValid;
-    }).toList();
-
-    if (entries.isNotEmpty) {
-      entries.sort((a, b) => DateTime.parse(a['date']).compareTo(DateTime.parse(b['date'])));
-      lastFoundGross = double.tryParse(entries.last['grossAmount'].toString()) ?? 0.0;
-    }
-    return lastFoundGross;
-  }
-
-  double _calculateMonthlyIncome() {
-    double total = 0.0;
-    DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
-
-    for (var item in incomeBox.values) {
-      if (item == null || item['isGross'] == true) continue;
-
-      DateTime itemDate = DateTime.parse(item['date']);
-      bool isActive = item['isRecurring'] == true
-          ? (itemDate.isBefore(viewDate.add(const Duration(days: 1))))
-          : (itemDate.month == _selectedMonth && itemDate.year == _selectedYear);
-
-      if (isActive) total += (double.tryParse(item['amount']?.toString() ?? "0") ?? 0.0);
-    }
-
-    double currentGross = _getGrossForMonth(_selectedMonth, _selectedYear);
-    if (currentGross > 0) {
-      total += _calculateNetSalary(currentGross, _selectedMonth);
-    }
-
-    return total;
-  }
-
-  double _calculateCumulativeInvestment() {
-    double total = 0.0;
-    DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
-    Map<String, dynamic> currentAssets = {};
-
-    for (var item in investmentBox.values) {
-      if (item == null) continue;
-      DateTime itemDate = DateTime.parse(item['date']);
-
-      if (itemDate.isBefore(viewDate.add(const Duration(days: 1)))) {
-        String title = item['title'].toString().toLowerCase().trim();
-        if (!currentAssets.containsKey(title) || itemDate.isAfter(DateTime.parse(currentAssets[title]['date']))) {
-          currentAssets[title] = item;
-        }
-      }
-    }
-
-    currentAssets.forEach((k, v) {
-      double quantity = double.tryParse(v['amount'].toString()) ?? 0.0;
-      String unit = v['unit'] ?? "TRY";
-      total += quantity * _rate(unit);
-    });
-    return total;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ValueListenableBuilder(
-          valueListenable: incomeBox.listenable(),
-          builder: (context, Box b1, _) => ValueListenableBuilder(
-            valueListenable: investmentBox.listenable(),
-            builder: (context, Box b2, _) {
-              final double inc = _calculateMonthlyIncome();
-              final double inv = _calculateCumulativeInvestment();
+    return ListenableBuilder(
+      listenable: Listenable.merge([incomeBox.listenable(), investmentBox.listenable()]),
+      builder: (context, _) {
+        final l = context.l10n;
+        final double inc = Finance.monthlyNetIncome(incomeBox, _selectedYear, _selectedMonth);
+        final double inv = Finance.assetsValue(investmentBox, _selectedYear, _selectedMonth, _quotes);
 
-              return CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  _buildHeader(),
-                  _buildLiveCurrencyStrip(),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: _buildMainCard(inc, inv),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      child: Column(
-                        children: [
-                          _buildExpandableSection(l.planIncomes, incomeBox, _EntryKind.income),
-                          const SizedBox(height: 12),
-                          _buildExpandableSection(l.planInvestments, investmentBox, _EntryKind.investment),
-                          const SizedBox(height: 120),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
+        return VPage(
+          title: l.planMyAssets,
+          overline: l.planMarketLive,
+          onRefresh: _fetchLiveRates,
+          trailing: _buildYearPicker(),
+          header: _buildHeroFigures(inc, inv),
+          slivers: [
+            SliverToBoxAdapter(child: _buildMonthStrip()),
+            VSliverBox(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: _buildLiveCurrencyStrip()),
+            SliverToBoxAdapter(
+              child: VSectionHeader(l.planIncomes, action: l.addAction, onAction: () => _showEditorModal(kind: _EntryKind.income)),
+            ),
+            VSliverBox(child: _buildDataList(incomeBox, _EntryKind.income)),
+            SliverToBoxAdapter(
+              child: VSectionHeader(l.planInvestments, action: l.addAction, onAction: () => _showEditorModal(kind: _EntryKind.investment)),
+            ),
+            VSliverBox(child: _buildDataList(investmentBox, _EntryKind.investment)),
+          ],
+        );
+      },
     );
   }
 
-  // --- UI BİLEŞENLERİ ---
+  // --- BAŞLIK --------------------------------------------------------------
 
-  Widget _buildHeader() {
+  Widget _buildHeroFigures(double inc, double inv) {
     final l = context.l10n;
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: c.success, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Text(l.planMarketLive.toUpperCase(), style: VText.overline(c)),
-                  ],
+    final double ratio = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
+    const white70 = Color(0xB3FFFFFF);
+    Widget fig(String label, double value) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: white70)),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(_m.moneyWhole(value), style: VText.display(c, size: 30).copyWith(color: Colors.white)),
+              ),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [fig(l.planMonthlyNetIncome, inc), const SizedBox(width: 16), fig(l.planTotalAssets, inv)]),
+        const SizedBox(height: 16),
+        Row(children: [
+          Text(l.planInvestmentRatio, style: const TextStyle(fontSize: 12, color: white70)),
+          const Spacer(),
+          Text(NumberFormat.percentPattern(context.dateLocale).format(ratio),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+        ]),
+        const SizedBox(height: 8),
+        VProgress(value: ratio, color: const Color(0xFF8FA5FF), height: 6),
+      ],
+    );
+  }
+
+  Widget _buildYearPicker() {
+    // Önceki iki yıl, bu yıl ve gelecek yıl.
+    final int thisYear = DateTime.now().year;
+    final List<int> years = [for (int y = thisYear - 2; y <= thisYear + 1; y++) y];
+    return PopupMenuButton<int>(
+      onSelected: (y) => setState(() => _selectedYear = y),
+      itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),
+      child: VChip(children: [
+        Text("$_selectedYear", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
+        const SizedBox(width: 4),
+        const Icon(VIcons.caretDown, size: 13, color: Colors.white),
+      ]),
+    );
+  }
+
+  Widget _buildMonthStrip() {
+    return SizedBox(
+      height: 36,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: 12,
+        itemBuilder: (context, index) {
+          final int m = index + 1;
+          final bool isSel = _selectedMonth == m;
+          return GestureDetector(
+            onTap: () => setState(() => _selectedMonth = m),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: isSel ? Colors.white : c.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: isSel ? Colors.white : c.border, width: 0.5),
+              ),
+              child: Center(
+                child: Text(
+                  capFirst(DateFormat('MMM', context.dateLocale).format(DateTime(2024, m)), context.dateLocale),
+                  style: TextStyle(color: isSel ? const Color(0xFF0B1638) : c.textMuted, fontSize: 13, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500),
                 ),
-                _isLoadingRates
-                  ? const CupertinoActivityIndicator(radius: 8)
-                  : GestureDetector(
-                      onTap: _fetchLiveRates,
-                      child: Icon(Icons.refresh_rounded, size: 20, color: c.textSubtle),
-                    ),
-              ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(l.planMyAssets, style: VText.display(c, size: 30)),
-                _buildYearPickerPopUp(),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildMonthStrip(),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -295,211 +191,144 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     final l = context.l10n;
     final List<Widget> cards = _m.isTR
         ? [
-            _currencySmallCard(l.quoteUsd, _quotes.usdTry, r"$"),
-            _currencySmallCard(l.quoteEur, _quotes.eurTry, "€"),
-            _currencySmallCard(l.quoteGoldGram, _quotes.goldGramTry, "gr"),
+            _quoteCard(l.quoteUsd, _quotes.usdTry, r"$", VIcons.currencyCircleDollar, const [Color(0xFF6EE7B7), Color(0xFF047857)]),
+            _quoteCard(l.quoteEur, _quotes.eurTry, "€", VIcons.coins, const [Color(0xFF93C5FD), Color(0xFF2563EB)]),
+            _quoteCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", VIcons.sparkle, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
           ]
         : [
-            _currencySmallCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz"),
-            _currencySmallCard("EUR/USD", _quotes.eurUsd, "€", decimals: 4),
-            _currencySmallCard(l.quoteBrent, _quotes.brentUsd, r"$"),
+            _quoteCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", VIcons.sparkle, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+            _quoteCard("EUR/USD", _quotes.eurUsd, "€", VIcons.coins, const [Color(0xFF93C5FD), Color(0xFF2563EB)], decimals: 4),
+            _quoteCard(l.quoteBrent, _quotes.brentUsd, r"$", VIcons.gasPump, const [Color(0xFF94A3B8), Color(0xFF475569)]),
           ];
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          children: [
-            for (int i = 0; i < cards.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              cards[i],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _currencySmallCard(String title, double val, String sign, {int decimals = 2}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: c.card(radius: VRadius.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c).copyWith(fontSize: 11)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                val == 0 ? "…" : "$sign ${NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: decimals).format(val)}",
-                style: VText.amount(c, size: 14),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMainCard(double inc, double inv) {
-    final l = context.l10n;
-    double balanceProgress = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
-    return VCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                _summaryItem(l.planMonthlyNetIncome, inc, c.textSubtle),
-                VerticalDivider(width: 24, color: c.border),
-                _summaryItem(l.planTotalAssets, inv, c.success),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          _buildModernProgressBar(l.planInvestmentRatio, balanceProgress),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryItem(String label, double value, Color labelColor) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: VText.caption(c, color: labelColor)),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(_m.money(value), style: VText.display(c, size: 22)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModernProgressBar(String title, double percent) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(title, style: VText.caption(c)),
-            Text(NumberFormat.percentPattern(context.dateLocale).format(percent),
-                style: VText.amount(c, size: 12, color: c.accent)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(value: percent, minHeight: 6),
-        ),
+        for (int i = 0; i < cards.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(child: cards[i]),
+        ],
       ],
     );
   }
 
-  Widget _buildExpandableSection(String title, Box box, _EntryKind kind) {
-    final bool isIncome = kind == _EntryKind.income;
+  Widget _quoteCard(String title, double val, String sign, IconData icon, List<Color> colors, {int decimals = 2}) {
     return VCard(
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        initiallyExpanded: true,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        leading: VIconBox(isIncome ? CupertinoIcons.money_dollar_circle : CupertinoIcons.chart_bar_square,
-            color: isIncome ? c.success : c.accent, size: 32),
-        title: Text(title, style: VText.heading(c)),
-        trailing: IconButton(
-          icon: const Icon(Icons.add_rounded, size: 22),
-          color: c.accent,
-          onPressed: () => _showEditorModal(kind: kind),
-        ),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildDataList(box, kind),
+          Row(children: [
+            VTile(icon: icon, colors: colors, size: 24),
+            const Spacer(),
+            if (_isLoadingRates) const CupertinoActivityIndicator(radius: 6),
+          ]),
           const SizedBox(height: 10),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c).copyWith(fontSize: 11)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              val == 0 ? "…" : "$sign ${NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: decimals).format(val)}",
+              style: VText.amount(c, size: 15),
+            ),
+          ),
         ],
       ),
     );
   }
 
+  // --- LİSTELER ------------------------------------------------------------
+
   Widget _buildDataList(Box box, _EntryKind kind) {
     final l = context.l10n;
     final List<MapEntry> entries = [];
-    DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
+    final DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
 
     for (var i = 0; i < box.length; i++) {
       final item = box.getAt(i);
       final key = box.keyAt(i);
       if (item == null) continue;
-
-      DateTime itemDate = DateTime.parse(item['date']);
-      bool isRecurring = item['isRecurring'] == true;
-      bool isCurrent = itemDate.month == _selectedMonth && itemDate.year == _selectedYear;
-
-      bool isActive = isRecurring
-          ? (itemDate.isBefore(viewDate.add(const Duration(days: 1))))
-          : isCurrent;
-
-      if (isActive) {
-        entries.add(MapEntry(key, item));
-      }
+      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
+      if (itemDate == null) continue;
+      final bool isActive = item['isRecurring'] == true
+          ? itemDate.isBefore(viewDate.add(const Duration(days: 1)))
+          : (itemDate.month == _selectedMonth && itemDate.year == _selectedYear);
+      if (isActive) entries.add(MapEntry(key, item));
     }
 
     if (entries.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(20),
-        child: Text(l.noRecords, style: VText.caption(c)),
+      final bool isIncome = kind == _EntryKind.income;
+      return VCard(
+        onTap: () => _showEditorModal(kind: kind),
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          VTile(icon: VIcons.plus, colors: isIncome ? const [Color(0xFF6EE7B7), Color(0xFF047857)] : const [Color(0xFF93C5FD), Color(0xFF2563EB)], size: 36),
+          const SizedBox(width: 12),
+          Expanded(child: Text(isIncome ? l.planAddIncomeHint : l.planAddAssetHint, style: VText.body(c, color: c.textMuted))),
+        ]),
       );
     }
 
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        final item = entry.value;
-        final String unit = item['unit'] ?? _m.currencyCode;
-        double amount = (double.tryParse(item['amount']?.toString() ?? "0") ?? 0.0);
-
-        double displayValue;
-        if (kind == _EntryKind.income && item['isGross'] == true) {
-           double gross = double.tryParse(item['grossAmount'].toString()) ?? 0.0;
-           displayValue = _calculateNetSalary(gross, _selectedMonth);
-        } else {
-           displayValue = amount * (kind == _EntryKind.investment ? _rate(unit) : 1.0);
-        }
-
-        final String recurrence = item['isRecurring'] == true ? l.recurring : l.oneTime;
-        final String unitInfo = unit != _m.currencyCode ? ' (${_m.plain(amount)} ${assetUnitLabel(l, unit)})' : '';
-
-        return Dismissible(
-          key: ValueKey(entry.key),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            padding: const EdgeInsets.only(right: 20),
-            color: c.danger,
-            alignment: Alignment.centerRight,
-            child: const Icon(Icons.delete_outline, color: Colors.white),
-          ),
-          onDismissed: (_) => box.delete(entry.key),
-          child: ListTile(
-            dense: true,
-            leading: _getLeadingIcon(kind, unit),
-            title: Text(item['title']),
-            subtitle: Text("$recurrence$unitInfo"),
-            trailing: Text(_m.money(displayValue), style: VText.amount(c, size: 14)),
-            onTap: () => _showEditorModal(kind: kind, existingKey: entry.key, existingItem: item),
-          ),
-        );
-      },
+    return VGroup(
+      children: [
+        for (final entry in entries) _entryRow(box, kind, entry),
+      ],
     );
   }
+
+  Widget _entryRow(Box box, _EntryKind kind, MapEntry entry) {
+    final l = context.l10n;
+    final item = entry.value;
+    final String unit = item['unit'] ?? _m.currencyCode;
+    final double amount = double.tryParse(item['amount']?.toString() ?? "0") ?? 0.0;
+
+    double displayValue;
+    if (kind == _EntryKind.income && item['isGross'] == true) {
+      final double gross = double.tryParse(item['grossAmount'].toString()) ?? 0.0;
+      displayValue = Finance.netSalaryTR(incomeBox, gross, _selectedMonth, _selectedYear);
+    } else {
+      displayValue = amount * (kind == _EntryKind.investment ? _rate(unit) : 1.0);
+    }
+
+    final String recurrence = item['isRecurring'] == true ? l.recurring : l.oneTime;
+    final String unitInfo = unit != _m.currencyCode ? ' · ${_m.plain(amount)} ${assetUnitLabel(l, unit)}' : '';
+
+    return Dismissible(
+      key: ValueKey(entry.key),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        padding: const EdgeInsets.only(right: 20),
+        color: c.danger,
+        alignment: Alignment.centerRight,
+        child: const Icon(VIcons.trash, color: Colors.white),
+      ),
+      onDismissed: (_) => box.delete(entry.key),
+      child: VLedgerRow(
+        leading: _leadingTile(kind, unit),
+        title: (item['title'] ?? '').toString(),
+        subtitle: "$recurrence$unitInfo",
+        amount: _m.money(displayValue),
+        amountColor: kind == _EntryKind.income ? c.success : null,
+        onTap: () => _showEditorModal(kind: kind, existingKey: entry.key, existingItem: item),
+      ),
+    );
+  }
+
+  Widget _leadingTile(_EntryKind kind, String unit) {
+    if (kind == _EntryKind.income) {
+      return const VTile(icon: VIcons.briefcase, colors: [Color(0xFF6EE7B7), Color(0xFF047857)]);
+    }
+    if (unit == "XAU" || unit == "XAU_OZ") {
+      return const VTile(icon: VIcons.sparkle, colors: [Color(0xFFFCD34D), Color(0xFFD97706)]);
+    }
+    if (unit == "USD" || unit == "EUR") {
+      return const VTile(icon: VIcons.currencyCircleDollar, colors: [Color(0xFF5EEAD4), Color(0xFF0F766E)]);
+    }
+    return const VTile(icon: VIcons.piggyBank, colors: [Color(0xFF93C5FD), Color(0xFF2563EB)]);
+  }
+
+  // --- DÜZENLEYİCİ ---------------------------------------------------------
 
   void _showEditorModal({required _EntryKind kind, dynamic existingKey, dynamic existingItem}) {
     final l = context.l10n;
@@ -518,7 +347,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     // Gelirler her zaman ana para biriminde; birim seçimi yalnızca yatırımda.
     if (isIncome) unit = existingItem?['unit'] ?? _m.currencyCode;
 
-    ValueNotifier<double> liveValue = ValueNotifier(0.0);
+    final ValueNotifier<double> liveValue = ValueNotifier(0.0);
     void updateLive() {
       liveValue.value = MarketSettings.parseDecimal(aCon.text) * _rate(unit);
     }
@@ -529,85 +358,84 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setMState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const VSheetHandle(),
-              Text(isIncome ? l.editIncome : l.editInvestment, style: VText.title(c, size: 18)),
-              const SizedBox(height: 20),
-              TextField(controller: tCon, decoration: InputDecoration(hintText: l.titleHint)) ,
-              const SizedBox(height: 15),
-
-              // Brüt maaş hesaplayıcısı Türk vergi kurallarına göre; ABD'de gösterilmez.
-              if (isIncome && (_m.isTR || isGross)) ...[
-                Row(
-                  children: [
-                    Text(l.isGrossSalary),
-                    const Spacer(),
-                    Switch(value: isGross, onChanged: (v) => setMState(() => isGross = v)),
-                  ],
-                ),
-                if (isGross)
-                  TextField(controller: gCon, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: l.grossAmountHint)) ,
-              ],
-
-              if (!isGross)
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: aCon,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
-                          hintText: l.quantityHint,
-                          suffixText: isIncome ? _m.symbol : null,
-                        ),
-                      ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + 24, left: 20, right: 20, top: 12),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const VSheetHandle(),
+                Row(children: [
+                  Expanded(child: Text(isIncome ? l.editIncome : l.editInvestment, style: VText.title(c))),
+                  if (existingKey != null)
+                    IconButton(
+                      icon: Icon(VIcons.trash, color: c.danger, size: 22),
+                      onPressed: () {
+                        (isIncome ? incomeBox : investmentBox).delete(existingKey);
+                        Navigator.pop(sheetContext);
+                      },
                     ),
-                    if (!isIncome) ...[
-                      const SizedBox(width: 10),
+                ]),
+                const SizedBox(height: 18),
+                TextField(controller: tCon, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: l.titleHint)),
+                const SizedBox(height: 12),
+
+                // Brüt maaş hesaplayıcısı Türk vergi kurallarına göre; ABD'de gösterilmez.
+                if (isIncome && (_m.isTR || isGross)) ...[
+                  _switchRow(l.isGrossSalary, isGross, (v) => setMState(() => isGross = v)),
+                  if (isGross) ...[
+                    const SizedBox(height: 8),
+                    TextField(controller: gCon, keyboardType: TextInputType.number, decoration: InputDecoration(hintText: l.grossAmountHint)),
+                  ],
+                  const SizedBox(height: 12),
+                ],
+
+                if (!isGross)
+                  Row(
+                    children: [
                       Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: unit,
-                          items: units.map((e) => DropdownMenuItem(value: e, child: Text(assetUnitLabel(l, e)))).toList(),
-                          onChanged: (v) { unit = v!; updateLive(); setMState(() {}); },
+                        flex: 2,
+                        child: TextField(
+                          controller: aCon,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(hintText: l.quantityHint, suffixText: isIncome ? _m.symbol : null),
                         ),
                       ),
+                      if (!isIncome) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: unit,
+                            items: units.map((e) => DropdownMenuItem(value: e, child: Text(assetUnitLabel(l, e)))).toList(),
+                            onChanged: (v) {
+                              unit = v!;
+                              updateLive();
+                              setMState(() {});
+                            },
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
+
+                ValueListenableBuilder(
+                  valueListenable: liveValue,
+                  builder: (context, double val, _) {
+                    if (unit == _m.currencyCode || val == 0) return const SizedBox();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text("= ${_m.money(val)}", style: VText.amount(c, color: c.success)),
+                    );
+                  },
                 ),
-
-              ValueListenableBuilder(
-                valueListenable: liveValue,
-                builder: (context, double val, _) {
-                  if (unit == _m.currencyCode || val == 0) return const SizedBox();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text("= ${_m.money(val)}", style: VText.amount(c, color: c.success)),
-                  );
-                }
-              ),
-              const SizedBox(height: 15),
-              Row(
-                children: [
-                  Text(l.repeatMonthly),
-                  const Spacer(),
-                  Switch(value: isRec, onChanged: (v) => setMState(() => isRec = v)),
-                ],
-              ),
-              const SizedBox(height: 25),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
+                const SizedBox(height: 12),
+                _switchRow(l.repeatMonthly, isRec, (v) => setMState(() => isRec = v)),
+                const SizedBox(height: 20),
+                ElevatedButton(
                   onPressed: () {
                     final String recordDate = existingItem != null
                         ? existingItem['date']
                         : DateTime(_selectedYear, _selectedMonth, 1).toIso8601String();
-
                     final data = {
                       'title': tCon.text,
                       'amount': MarketSettings.parseDecimal(aCon.text),
@@ -617,84 +445,32 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                       'unit': unit,
                       'date': recordDate,
                     };
-
                     final Box target = isIncome ? incomeBox : investmentBox;
                     if (existingKey != null) {
                       target.put(existingKey, data);
                     } else {
                       target.add(data);
                     }
-
-                    setState(() {});
                     Navigator.pop(sheetContext);
                   },
                   child: Text(l.save),
                 ),
-              ),
-              const SizedBox(height: 30),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _getLeadingIcon(_EntryKind kind, String unit) {
-    final bool isIncome = kind == _EntryKind.income;
-    IconData icon = isIncome ? CupertinoIcons.money_dollar : CupertinoIcons.chart_pie_fill;
-    Color color = isIncome ? c.success : c.accent;
-    if (unit == "XAU" || unit == "XAU_OZ") color = c.warning;
-    if (unit == "USD") color = c.success;
-    return VIconBox(icon, color: color, size: 32);
-  }
-
-  Widget _buildMonthStrip() {
-    return SizedBox(
-      height: 34,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: 12,
-        itemBuilder: (context, index) {
-          int m = index + 1;
-          bool isSel = _selectedMonth == m;
-          return GestureDetector(
-            onTap: () => setState(() => _selectedMonth = m),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: isSel ? (c.isDark ? c.raised : c.text) : c.surface,
-                borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
-                border: Border.all(color: isSel && c.isDark ? c.borderStrong : c.border),
-              ),
-              child: Center(child: Text(DateFormat('MMM', context.dateLocale).format(DateTime(2024, m)),
-                  style: TextStyle(color: isSel ? (c.isDark ? c.text : Colors.white) : c.textMuted, fontSize: 13, fontWeight: isSel ? FontWeight.w600 : FontWeight.w500))),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildYearPickerPopUp() {
-    // Önceki iki yıl, bu yıl ve gelecek yıl (eskiden 2024-2026 sabitti).
-    final int thisYear = DateTime.now().year;
-    final List<int> years = [for (int y = thisYear - 2; y <= thisYear + 1; y++) y];
-    return PopupMenuButton<int>(
-      onSelected: (y) => setState(() => _selectedYear = y),
-      itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: c.inset(radius: c.isDark ? VRadius.sm : 999),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text("$_selectedYear", style: VText.amount(c, size: 13, weight: FontWeight.w500)),
-            Icon(Icons.expand_more_rounded, size: 16, color: c.textSubtle),
-          ],
-        ),
-      ),
+  Widget _switchRow(String label, bool value, ValueChanged<bool> onChanged) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      decoration: c.inset(),
+      child: Row(children: [
+        Expanded(child: Text(label, style: VText.body(c))),
+        Switch(value: value, onChanged: onChanged),
+      ]),
     );
   }
 }

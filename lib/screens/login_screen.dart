@@ -302,7 +302,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(VIconsLine.caretLeft, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -325,7 +325,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(hintText: l.emailHint, prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20)),
+                decoration: InputDecoration(hintText: l.emailHint, prefixIcon: const Icon(VIconsLine.envelope, size: 20)),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -333,7 +333,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 obscureText: true,
                 keyboardType: TextInputType.visiblePassword,
                 autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(hintText: l.passwordHint, prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20)),
+                decoration: InputDecoration(hintText: l.passwordHint, prefixIcon: const Icon(VIconsLine.lock, size: 20)),
               ),
 
               if (_isLogin)

@@ -1,16 +1,16 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../main.dart' show AppData;
+import '../categories.dart';
+import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
-import '../widgets/premium_gate.dart';
 import '../theme/app_theme.dart';
+import '../widgets/premium_gate.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -21,38 +21,34 @@ class AnalysisScreen extends StatefulWidget {
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
   // 0: Özet, 1: Raporlar
-  int _mainTab = 0; 
-  
-  // 0: Harcamalar, 1: Kredi Kartı, 2: Kredi
-  int _reportSubTab = 0; 
-  
-  DateTime _selectedDate = DateTime.now(); // Özet için
-  DateTime _startDate = DateTime(DateTime.now().year, DateTime.now().month, 1); // Rapor için
-  DateTime _endDate = DateTime(DateTime.now().year, DateTime.now().month + 1, 0); // Rapor için
+  int _mainTab = 0;
 
-  late Box incomeBox;
-  late Box spendingBox;
-  List<dynamic> _allDebts = [];
+  // 0: Harcamalar, 1: Kredi kartı, 2: Kredi
+  int _reportSubTab = 0;
 
-  // --- STİL VE RENKLER: temadan ---
+  DateTime _selectedDate = DateTime.now();
+  DateTime _startDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _endDate = DateTime(DateTime.now().year, DateTime.now().month + 1, 0);
+
+  final Box incomeBox = Hive.box('incomes');
+  final Box spendingBox = Hive.box('spending');
+  List<Map<String, dynamic>> _allDebts = [];
+
   VColors get c => context.vc;
-  Color get incomeGreen => c.success;
-  Color get expenseRed => c.danger;
-  
   MarketSettings get _m => MarketSettings.instance;
 
   @override
   void initState() {
     super.initState();
-    incomeBox = Hive.box('incomes');
-    spendingBox = Hive.box('spending');
     PremiumService.instance.addListener(_onPremiumChanged);
+    Finance.debtsRevision.addListener(_loadData);
     _loadData();
   }
 
   @override
   void dispose() {
     PremiumService.instance.removeListener(_onPremiumChanged);
+    Finance.debtsRevision.removeListener(_loadData);
     super.dispose();
   }
 
@@ -88,54 +84,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Future<void> _loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    String? savedData = prefs.getString('saved_debts');
-    if (savedData != null && mounted) {
-      setState(() {
-        _allDebts = jsonDecode(savedData);
-      });
-    }
+    final debts = await Finance.loadDebtMaps();
+    if (mounted) setState(() => _allDebts = debts);
   }
 
-  // --- HESAPLAMALAR ---
-  double get totalIncome {
-    double total = 0;
-    for (var item in incomeBox.values) {
-      DateTime d = DateTime.parse(item['date']);
-      if (d.month == _selectedDate.month && d.year == _selectedDate.year) {
-        total += (double.tryParse(item['amount'].toString()) ?? 0.0);
-      }
-    }
-    return total;
-  }
+  // --- HESAPLAR ------------------------------------------------------------
 
-  double get totalGider {
-    // 1. Harcamalar
-    double spending = 0;
-    for (var item in spendingBox.values) {
-      var rd = item['date'];
-      DateTime d = (rd is DateTime) ? rd : DateTime.tryParse(rd.toString()) ?? DateTime.now();
-      if (d.month == _selectedDate.month && d.year == _selectedDate.year) {
-        spending += ((item['amount'] ?? 0) as num).toDouble();
-      }
-    }
-    // 2. Kredi Taksitleri (Kartları burada gidere katmıyoruz, harcamalar zaten spending'de var)
-    double debtPayments = 0;
-    for (var debt in _allDebts) {
-      if (debt['type'] == DebtType.loan) {
-        debtPayments += ((debt['monthlyInstallment'] ?? 0) as num).toDouble();
-      }
-    }
-    return spending + debtPayments;
-  }
+  double get totalIncome => Finance.monthlyNetIncome(incomeBox, _selectedDate.year, _selectedDate.month);
 
-  // Ödenen Kredileri Harcamalar Kutusundan Bul
+  double get totalSpending => Finance.monthSpending(spendingBox, _selectedDate.year, _selectedDate.month);
+
+  /// Kredi taksitleri ve ek hesap faizi (kart harcamaları zaten harcamalarda).
+  double get debtCosts => _allDebts
+      .where((d) => d['type'] == DebtType.loan || d['type'] == DebtType.overdraft)
+      .fold(0.0, (s, d) => s + Finance.monthlyDue(d));
+
   double get totalPaidLoans {
     double paid = 0;
-    for (var item in spendingBox.values) {
-      String cat = (item['category'] ?? "").toString().toLowerCase();
+    for (final item in spendingBox.values) {
+      final String cat = (item['category'] ?? "").toString().toLowerCase();
       if (cat.contains("kredi") || cat.contains("banka") || cat.contains("borç") || cat.contains("loan") || cat.contains("debt")) {
-         paid += ((item['amount'] ?? 0) as num).toDouble();
+        paid += ((item['amount'] ?? 0) as num).toDouble();
       }
     }
     return paid;
@@ -144,172 +113,217 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.navAnalysis),
-        titleSpacing: 20,
-        automaticallyImplyLeading: false,
-      ),
-      body: Column(
-        children: [
-          _buildMainNavigation(),
-          Expanded(child: _mainTab == 0 ? _buildSummaryView() : _buildReportsView()),
-        ],
-      ),
-    );
-  }
-
-  // --- 1. ÖZET GÖRÜNÜMÜ ---
-  Widget _buildSummaryView() {
-    final l = context.l10n;
-    double inc = totalIncome;
-    double exp = totalGider;
-    int days = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
-    double net = inc - exp;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildDateNavigator(_changeMonth, _selectedDate, true),
-          const SizedBox(height: 8),
-          VCard(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.netFlow, style: VText.caption(c)),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_m.money(net), style: VText.display(c, size: 38).copyWith(color: net >= 0 ? c.text : c.danger)),
-                ),
-                const SizedBox(height: 16),
-                Row(children: [
-                  Expanded(child: _miniStatCard(l.income, inc, incomeGreen)),
-                  const SizedBox(width: 10),
-                  Expanded(child: _miniStatCard(l.expense, exp, expenseRed)),
-                ]),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          VCard(
-            child: Column(children: [
-              _dailyRow(l.dailyAvgIncome, inc/days, incomeGreen),
-              Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: c.border)),
-              _dailyRow(l.dailyAvgExpense, exp/days, expenseRed),
-            ]),
-          ),
-          const SizedBox(height: 110),
-        ],
+    return ListenableBuilder(
+      listenable: Listenable.merge([incomeBox.listenable(), spendingBox.listenable()]),
+      builder: (context, _) => VPage(
+        title: l.navAnalysis,
+        overline: l.analysisOverline,
+        header: VSegmented<int>(
+          values: const [0, 1],
+          labels: [l.tabSummary, l.tabReports],
+          selected: _mainTab,
+          onChanged: (v) => setState(() => _mainTab = v),
+        ),
+        heroHeight: 300,
+        slivers: _mainTab == 0 ? _summarySlivers() : _reportSlivers(),
       ),
     );
   }
 
-  // --- 2. RAPORLAR GÖRÜNÜMÜ ---
-  Widget _buildReportsView() {
+  // --- 1. ÖZET -------------------------------------------------------------
+
+  List<Widget> _summarySlivers() {
     final l = context.l10n;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final double inc = totalIncome;
+    final double spend = totalSpending;
+    final double debt = debtCosts;
+    final double exp = spend + debt;
+    final int days = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
+    final double net = inc - exp;
+    final double savingRate = inc > 0 ? (net / inc).clamp(-1.0, 1.0) : 0;
+
+    // Kategori dağılımı
+    final Map<String, double> byCat = {};
+    for (final item in spendingBox.values) {
+      final d = Finance.dateOf(item);
+      if (d == null || d.month != _selectedDate.month || d.year != _selectedDate.year) continue;
+      final id = (item['category'] ?? 'Diğer').toString();
+      byCat[id] = (byCat[id] ?? 0) + ((item['amount'] ?? 0) as num).toDouble();
+    }
+    final cats = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final pct = NumberFormat.percentPattern(context.dateLocale);
+
+    return [
+      VSliverBox(child: _monthNavigator()),
+      VSliverBox(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: VCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-               _datePill(_startDate, (d) => _pickRangeDate(d, (v) => _startDate = v)),
-               Icon(Icons.arrow_forward_rounded, color: c.textSubtle, size: 18),
-               _datePill(_endDate, (d) => _pickRangeDate(d, (v) => _endDate = v)),
+              Text(l.netFlow, style: VText.caption(c)),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(_m.money(net), style: VText.display(c, size: 38).copyWith(color: net >= 0 ? c.text : c.danger)),
+              ),
+              if (inc > 0) ...[
+                const SizedBox(height: 4),
+                Text(l.savingRate(pct.format(savingRate)), style: VText.caption(c, color: savingRate >= 0 ? c.success : c.danger)),
+              ],
+              const SizedBox(height: 16),
+              if (inc > 0) ...[
+                VMeter(parts: [(spend / inc, c.accent), (debt / inc, c.warning)]),
+                const SizedBox(height: 16),
+              ],
+              Row(children: [
+                Expanded(child: _miniStat(l.income, inc, c.success, VIcons.arrowCircleDown)),
+                const SizedBox(width: 10),
+                Expanded(child: _miniStat(l.expense, exp, c.danger, VIcons.receipt)),
+              ]),
             ],
           ),
         ),
-
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Row(children: [
-            _subTabBtn(l.reportSpending, 0),
-            _subTabBtn(l.reportCreditCards, 1, premiumOnly: true),
-            _subTabBtn(l.reportLoans, 2),
+      ),
+      VSliverBox(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: VGroup(children: [
+          VLedgerRow(
+            leading: VTile(icon: VIcons.trendUp, colors: [c.success, const Color(0xFF0E8A5A)], size: 36),
+            title: l.dailyAvgIncome,
+            amount: _m.money(inc / days),
+          ),
+          VLedgerRow(
+            leading: VTile(icon: VIcons.trendDown, colors: [const Color(0xFFFCA5A5), c.danger], size: 36),
+            title: l.dailyAvgExpense,
+            amount: _m.money(exp / days),
+          ),
+        ]),
+      ),
+      if (cats.isNotEmpty) ...[
+        SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
+        VSliverBox(
+          child: VGroup(children: [
+            for (final e in cats)
+              VLedgerRow(
+                leading: VTile(icon: SpendCategories.of(e.key).icon, colors: SpendCategories.of(e.key).colors),
+                title: categoryLabel(l, e.key),
+                subtitle: pct.format(spend > 0 ? e.value / spend : 0),
+                amount: _m.money(e.value),
+              ),
           ]),
         ),
-
-        Expanded(child: _buildReportContent()),
       ],
-    );
+    ];
   }
 
-  Widget _buildReportContent() {
-    if (_reportSubTab == 0) return _buildDetailedSpendingList();
-    if (_reportSubTab == 1) return _buildProCreditCardReport();
-    return _buildLoanReport();
-  }
+  // --- 2. RAPORLAR ---------------------------------------------------------
 
-  // --- 2.1 HARCAMALAR LİSTESİ ---
-  Widget _buildDetailedSpendingList() {
+  List<Widget> _reportSlivers() {
     final l = context.l10n;
-    final filteredList = spendingBox.values.where((item) {
-      DateTime d = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
-      return d.isAfter(_startDate.subtract(const Duration(days: 1))) &&
-             d.isBefore(_endDate.add(const Duration(days: 1)));
+    final bool cardLocked = !FreeLimits.isPremium;
+    return [
+      VSliverBox(
+        child: Row(
+          children: [
+            Expanded(child: _datePill(_startDate, (d) => _pickRangeDate(d, (v) => _startDate = v))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(VIcons.arrowRight, color: c.textSubtle, size: 16),
+            ),
+            Expanded(child: _datePill(_endDate, (d) => _pickRangeDate(d, (v) => _endDate = v))),
+          ],
+        ),
+      ),
+      VSliverBox(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: VSegmented<int>(
+          values: const [0, 1, 2],
+          labels: [l.reportSpending, l.reportCreditCards, l.reportLoans],
+          selected: _reportSubTab,
+          locked: cardLocked ? {1} : const {},
+          onChanged: (v) {
+            if (v == 1 && cardLocked) {
+              showPremiumGate(context, l.limitCardReport);
+              return;
+            }
+            setState(() => _reportSubTab = v);
+          },
+        ),
+      ),
+      if (_reportSubTab == 0) ..._spendingReport(),
+      if (_reportSubTab == 1) VSliverBox(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _cardReport()),
+      if (_reportSubTab == 2) VSliverBox(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _loanReport()),
+    ];
+  }
+
+  List<Widget> _spendingReport() {
+    final l = context.l10n;
+    final filtered = spendingBox.values.where((item) {
+      final d = Finance.dateOf(item);
+      if (d == null) return false;
+      return d.isAfter(_startDate.subtract(const Duration(days: 1))) && d.isBefore(_endDate.add(const Duration(days: 1)));
     }).toList();
 
-    if (filteredList.isEmpty) return _emptyState(l.noSpendingInRange);
-
-    Map<String, List<dynamic>> groupedMap = {};
-    for (var item in filteredList) {
-      String cat = item['category'] ?? "Diğer";
-      if (!groupedMap.containsKey(cat)) groupedMap[cat] = [];
-      groupedMap[cat]!.add(item);
+    if (filtered.isEmpty) {
+      return [
+        VSliverBox(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VEmptyState(icon: VIcons.chartPieSlice, title: l.noSpendingInRange),
+        ),
+      ];
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-      itemCount: groupedMap.keys.length,
-      itemBuilder: (context, index) {
-        String category = groupedMap.keys.elementAt(index);
-        List<dynamic> items = groupedMap[category]!;
-        double totalAmount = items.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
+    final Map<String, List<dynamic>> grouped = {};
+    for (final item in filtered) {
+      grouped.putIfAbsent((item['category'] ?? 'Diğer').toString(), () => []).add(item);
+    }
+    final keys = grouped.keys.toList()
+      ..sort((a, b) => _sum(grouped[b]!).compareTo(_sum(grouped[a]!)));
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: c.card(),
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              shape: const Border(),
-              collapsedShape: const Border(),
-              leading: VIconBox(_getCatIcon(category), color: _getCatColor(category)),
-              title: Text(categoryLabel(l, category), style: VText.body(c, weight: FontWeight.w500)),
-              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_m.money(totalAmount), style: VText.amount(c, size: 14)),
-                  Text(l.transactionCount(items.length), style: VText.caption(c).copyWith(fontSize: 11)),
-              ]),
-              children: items.map((item) {
-                DateTime date = DateTime.tryParse(item['date'].toString()) ?? DateTime.now();
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(DateFormat('d MMMM, HH:mm', context.dateLocale).format(date), style: VText.caption(c)),
-                            if (item['note'] != null && item['note'].toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(item['note'], style: VText.body(c))),
-                        ]),
-                      ),
-                      Text("−${_m.money(item['amount'] as num)}", style: VText.amount(c, size: 14, weight: FontWeight.w500)),
-                  ]),
-                );
-              }).toList(),
+    return [
+      for (final cat in keys)
+        VSliverBox(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VCard(
+            padding: EdgeInsets.zero,
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: VTile(icon: SpendCategories.of(cat).icon, colors: SpendCategories.of(cat).colors),
+                title: Text(categoryLabel(l, cat), style: VText.body(c, weight: FontWeight.w600)),
+                subtitle: Text(l.transactionCount(grouped[cat]!.length), style: VText.caption(c)),
+                trailing: Text(_m.money(_sum(grouped[cat]!)), style: VText.amount(c)),
+                children: [
+                  for (final item in grouped[cat]!)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border, width: 0.5))),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(DateFormat('d MMMM, HH:mm', context.dateLocale).format(Finance.dateOf(item)!), style: VText.caption(c)),
+                            if ((item['note'] ?? '').toString().isNotEmpty)
+                              Padding(padding: const EdgeInsets.only(top: 2), child: Text(item['note'].toString(), style: VText.body(c))),
+                          ]),
+                        ),
+                        Text("−${_m.money(item['amount'] as num)}", style: VText.amount(c, size: 14, weight: FontWeight.w500)),
+                      ]),
+                    ),
+                ],
+              ),
             ),
           ),
-        );
-      },
-    );
+        ),
+    ];
   }
 
-  /// Rapor başlığı: küçük etiket + büyük tutar + ilerleme çubuğu.
+  double _sum(List<dynamic> items) => items.fold(0.0, (s, i) => s + ((i['amount'] ?? 0) as num).toDouble());
+
   Widget _reportHeader(String label, double amount, double ratio, String ratioText, Color barColor) {
     return VCard(
       padding: const EdgeInsets.all(20),
@@ -320,10 +334,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           const SizedBox(height: 6),
           FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(amount), style: VText.display(c, size: 32))),
           const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: ratio, minHeight: 6, color: barColor),
-          ),
+          VProgress(value: ratio, color: barColor, height: 6),
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerRight, child: Text(ratioText, style: VText.amount(c, size: 12, color: barColor))),
         ],
@@ -331,161 +342,116 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  /// Bilgi şeridi (ekstre günleri, tahmini bitiş tarihi).
-  Widget _noteStrip(IconData icon, String title, String value, Color col) {
-    return Container(
+  Widget _noteStrip(IconData icon, String title, String value, List<Color> colors) {
+    return VCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: col.withValues(alpha: c.isDark ? 0.10 : 0.07),
-        borderRadius: BorderRadius.circular(VRadius.md),
-        border: Border.all(color: col.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: col, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: VText.caption(c)),
-                const SizedBox(height: 2),
-                Text(value, style: VText.amount(c, size: 14)),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: Row(children: [
+        VTile(icon: icon, colors: colors, size: 36),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: VText.caption(c)),
+            const SizedBox(height: 2),
+            Text(value, style: VText.amount(c, size: 14)),
+          ]),
+        ),
+      ]),
     );
   }
 
-  // --- 2.2 PRO KREDİ KARTI RAPORU ---
-  Widget _buildProCreditCardReport() {
+  Widget _cardReport() {
     final l = context.l10n;
-    final cards = _allDebts.where((d) => d['type'] == DebtType.creditCard || d['type'] == DebtType.overdraft).toList();
+    final cards = _allDebts.where((d) => d['type'] == DebtType.creditCard).toList();
 
-    double totalDebt = cards.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
-    double totalLimit = cards.fold(0.0, (sum, item) => sum + ((item['limit'] ?? 0) as num).toDouble());
+    final double totalDebt = cards.fold(0.0, (s, d) => s + ((d['amount'] ?? 0) as num).toDouble());
+    final double totalLimit = cards.fold(0.0, (s, d) => s + ((d['limit'] ?? 0) as num).toDouble());
     final double usage = totalLimit > 0 ? (totalDebt / totalLimit).clamp(0.0, 1.0) : 0.0;
-    int cardCount = cards.length;
     double maxDebt = 0;
     String maxDebtBank = "-";
-
-    for (var card in cards) {
-      double amt = (card['amount'] ?? 0).toDouble();
+    for (final card in cards) {
+      final double amt = ((card['amount'] ?? 0) as num).toDouble();
       if (amt > maxDebt) {
         maxDebt = amt;
-        maxDebtBank = card['bankName'];
+        maxDebtBank = card['bankName'].toString();
       }
     }
 
     // Asgari ödeme banka ekranındaki kuralla aynı: TR %20/%40, ABD %2 (en az 25$).
     double minPayment = 0;
-    for (var card in cards) {
+    for (final card in cards) {
       final double amt = ((card['amount'] ?? 0) as num).toDouble();
-      if (card['type'] != DebtType.creditCard) {
-        minPayment += amt;
-      } else if (_m.isUS) {
+      if (_m.isUS) {
         minPayment += max(amt * 0.02, min(amt, 25.0));
       } else {
         minPayment += amt * ((((card['limit'] ?? 0) as num) > 100000) ? 0.40 : 0.20);
       }
     }
     final List<int> statementDays = cards
-        .where((card) => card['type'] == DebtType.creditCard && card['statementDay'] != null)
+        .where((card) => card['statementDay'] != null)
         .map((card) => card['statementDay'] as int)
         .toSet()
         .toList()
       ..sort();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _reportHeader(l.totalCardDebt, totalDebt, usage,
-              l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), c.warning),
-          const SizedBox(height: 12),
-          GridView.count(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6,
-            children: [
-              _infoBox(Icons.credit_card_rounded, "$cardCount", l.activeCards, c.accent),
-              _infoBox(Icons.trending_up_rounded, _m.money(maxDebt), l.highestDebt(maxDebtBank), c.danger),
-              _infoBox(Icons.savings_outlined, _m.money(minPayment), l.estimatedMinimum, c.warning),
-              _infoBox(Icons.account_balance_wallet_outlined, _m.money(totalDebt), l.homeTotalDebt, c.textMuted),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _noteStrip(Icons.date_range_rounded, l.statementDays,
-              statementDays.isEmpty ? "-" : statementDays.join(", "), c.warning),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _reportHeader(l.totalCardDebt, totalDebt, usage,
+            l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), c.warning),
+        const SizedBox(height: 12),
+        _infoGrid([
+          _infoBox(VIcons.creditCard, "${cards.length}", l.activeCards, const [Color(0xFF93C5FD), Color(0xFF2563EB)]),
+          _infoBox(VIcons.trendUp, _m.money(maxDebt), l.highestDebt(maxDebtBank), const [Color(0xFFFCA5A5), Color(0xFFDC2626)]),
+          _infoBox(VIcons.coins, _m.money(minPayment), l.estimatedMinimum, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+          _infoBox(VIcons.wallet, _m.money(totalDebt), l.homeTotalDebt, const [Color(0xFF94A3B8), Color(0xFF475569)]),
+        ]),
+        const SizedBox(height: 12),
+        _noteStrip(VIcons.calendarCheck, l.statementDays, statementDays.isEmpty ? "-" : statementDays.join(", "),
+            const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+      ],
     );
   }
 
-  // --- 2.3 KREDİ RAPORU ---
-  Widget _buildLoanReport() {
+  Widget _loanReport() {
     final l = context.l10n;
     final loans = _allDebts.where((d) => d['type'] == DebtType.loan).toList();
-    double total = loans.fold(0.0, (sum, item) => sum + ((item['amount'] ?? 0) as num).toDouble());
-    double monthly = loans.fold(0.0, (sum, item) => sum + ((item['monthlyInstallment'] ?? 0) as num).toDouble());
-    double paidTotal = totalPaidLoans;
+    final double total = loans.fold(0.0, (s, d) => s + ((d['amount'] ?? 0) as num).toDouble());
+    final double monthly = loans.fold(0.0, (s, d) => s + ((d['monthlyInstallment'] ?? 0) as num).toDouble());
+    final double paidTotal = totalPaidLoans;
     final double paidRatio = (total + paidTotal) > 0 ? paidTotal / (total + paidTotal) : 0.0;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _reportHeader(l.totalLoanStatus, total, paidRatio,
-              l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), c.success),
-          const SizedBox(height: 12),
-          GridView.count(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6,
-            children: [
-              _infoBox(Icons.account_balance_rounded, "${loans.length}", l.activeLoans, c.accent),
-              _infoBox(Icons.calendar_today_rounded, _m.money(monthly), l.monthlyInstallment, c.warning),
-              _infoBox(Icons.check_circle_outline_rounded, _m.money(paidTotal), l.totalPaid, c.success),
-              _infoBox(Icons.hourglass_bottom_rounded, _m.money(total), l.remainingDebt, c.danger),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _noteStrip(Icons.event_available_rounded, l.estimatedEndDate, _calcEndDate(total, monthly), c.success),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _reportHeader(l.totalLoanStatus, total, paidRatio,
+            l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), c.success),
+        const SizedBox(height: 12),
+        _infoGrid([
+          _infoBox(VIcons.bank, "${loans.length}", l.activeLoans, const [Color(0xFFA5B4FC), Color(0xFF4F46E5)]),
+          _infoBox(VIcons.calendarBlank, _m.money(monthly), l.monthlyInstallment, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+          _infoBox(VIcons.checkCircle, _m.money(paidTotal), l.totalPaid, const [Color(0xFF6EE7B7), Color(0xFF047857)]),
+          _infoBox(VIcons.hourglass, _m.money(total), l.remainingDebt, const [Color(0xFFFCA5A5), Color(0xFFDC2626)]),
+        ]),
+        const SizedBox(height: 12),
+        _noteStrip(VIcons.calendarCheck, l.estimatedEndDate, _calcEndDate(total, monthly), const [Color(0xFF6EE7B7), Color(0xFF047857)]),
+      ],
     );
   }
 
-  // --- UI YARDIMCILARI ---
+  // --- YARDIMCILAR ---------------------------------------------------------
 
-  Widget _buildMainNavigation() {
-    final l = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(value: 0, label: Text(l.tabSummary)),
-            ButtonSegment(value: 1, label: Text(l.tabReports)),
-          ],
-          selected: {_mainTab},
-          onSelectionChanged: (s) => setState(() => _mainTab = s.first),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDateNavigator(Function(DateTime) onChange, DateTime date, bool isMonth) {
+  Widget _monthNavigator() {
+    final String label = capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(_selectedDate), context.dateLocale);
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onChange(DateTime(date.year, date.month - 1))),
-      Text(DateFormat(isMonth ? 'MMMM yyyy' : 'd MMM yyyy', context.dateLocale).format(date), style: VText.heading(c)),
-      IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onChange(DateTime(date.year, date.month + 1))),
+      IconButton(
+        icon: Icon(VIcons.caretLeft, color: c.textMuted, size: 18),
+        onPressed: () => _changeMonth(DateTime(_selectedDate.year, _selectedDate.month - 1)),
+      ),
+      Text(label, style: VText.heading(c)),
+      IconButton(
+        icon: Icon(VIcons.caretRight, color: c.textMuted, size: 18),
+        onPressed: () => _changeMonth(DateTime(_selectedDate.year, _selectedDate.month + 1)),
+      ),
     ]);
   }
 
@@ -493,18 +459,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return GestureDetector(
       onTap: () async {
         final int y = DateTime.now().year;
-        DateTime? picked = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(y - 5), lastDate: DateTime(y + 5));
+        final DateTime? picked = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(y - 5), lastDate: DateTime(y + 5));
         if (picked != null) onPick(picked);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(children: [
-          Icon(Icons.calendar_today_rounded, size: 14, color: c.textSubtle),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: c.card(radius: VRadius.md),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(VIcons.calendarBlank, size: 14, color: c.textSubtle),
           const SizedBox(width: 6),
           Text(DateFormat('d MMM yyyy', context.dateLocale).format(date), style: VText.label(c, color: c.text)),
         ]),
@@ -512,13 +474,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Widget _miniStatCard(String label, double val, Color col) {
+  Widget _miniStat(String label, double val, Color col, IconData icon) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: c.inset(radius: VRadius.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+          Icon(icon, size: 14, color: col),
           const SizedBox(width: 6),
           Text(label, style: VText.caption(c)),
         ]),
@@ -528,52 +490,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Widget _dailyRow(String title, double val, Color col) {
-    return Row(children: [
-      VIconBox(Icons.show_chart_rounded, color: col),
-      const SizedBox(width: 12),
-      Expanded(child: Text(title, style: VText.label(c))),
-      Text(_m.money(val), style: VText.amount(c)),
-    ]);
-  }
+  Widget _infoGrid(List<Widget> children) => GridView.count(
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 1.45,
+        children: children,
+      );
 
-  Widget _subTabBtn(String label, int idx, {bool premiumOnly = false}) {
-    bool isSel = _reportSubTab == idx;
-    final bool locked = premiumOnly && !FreeLimits.isPremium;
-    return GestureDetector(
-      onTap: () {
-        if (locked) {
-          showPremiumGate(context, context.l10n.limitCardReport);
-          return;
-        }
-        setState(() => _reportSubTab = idx);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSel ? c.accentSoft : c.surface,
-          borderRadius: BorderRadius.circular(c.isDark ? VRadius.sm : 999),
-          border: Border.all(color: isSel ? c.accent : c.border),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (locked) ...[
-            Icon(Icons.lock_rounded, size: 13, color: c.textSubtle),
-            const SizedBox(width: 5),
-          ],
-          Text(label, style: VText.label(c, color: isSel ? c.accent : c.text)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _infoBox(IconData icon, String val, String label, Color col) {
-    return Container(
+  Widget _infoBox(IconData icon, String val, String label, List<Color> colors) {
+    return VCard(
       padding: const EdgeInsets.all(14),
-      decoration: c.card(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Icon(icon, color: col, size: 18),
+        VTile(icon: icon, colors: colors, size: 30),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           FittedBox(fit: BoxFit.scaleDown, child: Text(val, style: VText.amount(c, size: 17))),
           const SizedBox(height: 2),
@@ -583,27 +515,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Widget _emptyState(String msg) => Center(child: Padding(padding: const EdgeInsets.all(20.0), child: Text(msg, textAlign: TextAlign.center, style: VText.body(c, color: c.textSubtle))));
-
   String _calcEndDate(double total, double monthly) {
     if (monthly <= 0) return context.l10n.unknown;
     final int months = (total / monthly).ceil();
     final DateTime now = DateTime.now();
-    return DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(now.year, now.month + months));
-  }
-  
-  IconData _getCatIcon(String cat) {
-    if (cat.contains("Market")) return Icons.shopping_cart;
-    if (cat.contains("Yemek")) return Icons.restaurant;
-    if (cat.contains("Fatura")) return Icons.bolt;
-    if (cat.contains("Yakıt")) return Icons.local_gas_station;
-    return Icons.category;
-  }
-
-  Color _getCatColor(String cat) {
-    for (final cat0 in AppData.categories) {
-      if (cat0['name'] == cat) return cat0['color'] as Color;
-    }
-    return c.accent;
+    return capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(now.year, now.month + months)), context.dateLocale);
   }
 }

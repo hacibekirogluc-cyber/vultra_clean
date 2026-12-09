@@ -4,7 +4,7 @@
   "navHome": "Ana Sayfa",
   "navPlan": "Plan",
   "navSpending": "Harcama",
-  "navAccounts": "Hesaplar",
+  "navAccounts": "Borçlar",
   "navAnalysis": "Analiz",
   "defaultUserName": "Kullanıcı",
   "save": "Kaydet",
@@ -495,5 +495,206 @@
         "type": "String"
       }
     }
-  }
+  },
+  "actionCalendar": "Takvim",
+  "actionExpense": "Harcama",
+  "actionIncome": "Gelir",
+  "actionPay": "Borç öde",
+  "addAction": "Ekle",
+  "analysisOverline": "Gelir ve gider",
+  "aprValue": "Yıllık faiz %{rate}",
+  "@aprValue": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "byCategory": "Kategoriye göre",
+  "cardDueLine": "Hesap kesim {statement} · son ödeme {due}",
+  "@cardDueLine": {
+    "placeholders": {
+      "statement": {
+        "type": "int"
+      },
+      "due": {
+        "type": "int"
+      }
+    }
+  },
+  "catClothing": "Giyim",
+  "catEducation": "Eğitim",
+  "catFun": "Eğlence",
+  "catGift": "Hediye",
+  "catHealth": "Sağlık",
+  "catSubscription": "Abonelik",
+  "catTransport": "Ulaşım",
+  "catTravel": "Seyahat",
+  "creditLineLimit": "Kredi limiti",
+  "dailyInterestCost": "Günlük faiz maliyeti",
+  "debtsEmptyCardsTitle": "Henüz kart yok",
+  "debtsEmptyCardsBody": "Kredi kartını ekle; dönem borcunu, limitini ve son ödeme gününü takip et.",
+  "debtsEmptyLoansTitle": "Henüz kredi yok",
+  "debtsEmptyLoansBody": "İhtiyaç, taşıt ya da konut kredini ekle; taksitlerin otomatik hesaplansın.",
+  "debtsEmptyOverdraftTitleTR": "Ek hesap eklenmedi",
+  "debtsEmptyOverdraftBodyTR": "KMH'ni ekle; kullandığın tutarın bu ay ne kadar faiz ve vergi işleteceğini gör.",
+  "debtsEmptyLineTitle": "Kredi limiti eklenmedi",
+  "debtsEmptyLineBody": "Kredi limitini (overdraft / line of credit) ekle; bu ay ne kadar faiz işleyeceğini gör.",
+  "debtsOverline": "Kart, kredi ve ek hesap",
+  "debtsSegCards": "Kartlar",
+  "debtsSegLoans": "Krediler",
+  "debtsSegOverdraftTR": "Ek hesap",
+  "debtsSegLineOfCredit": "Kredi limiti",
+  "faceIdLock": "Face ID ile kilitle",
+  "faceIdLockBody": "Uygulama açılırken kimliğini doğrula",
+  "faceIdFailed": "Doğrulama yapılamadı. Kilit değişmedi.",
+  "free": "Ücretsiz",
+  "homeActivity": "Hareketler",
+  "homeAddIncomeHint": "Gelirini ekle",
+  "homeBudgetIncome": "Gelir {amount}",
+  "@homeBudgetIncome": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeBudgetTitle": "{month} bütçesi",
+  "@homeBudgetTitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDueThisMonth": "Bu ay ödenecek",
+  "homeMonthSpending": "Bu ay harcanan",
+  "homeNetWorth": "Net varlık",
+  "homeNoActivityTitle": "Henüz harcama yok",
+  "homeNoActivityBody": "İlk harcamanı ekle ya da iPhone'daki Eylem Düğmesi'ne bağla.",
+  "homeNoDebtsHint": "Kartlarını ve kredilerini ekle, ödeme günlerini kaçırma.",
+  "homePaidPercent": "{percent} ödendi",
+  "@homePaidPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRemaining": "Ay sonunda kalan",
+  "homeTitle": "Defterim",
+  "inDays": "{days} gün sonra",
+  "@inDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "installmentProgress": "{paid} / {total} taksit ödendi",
+  "@installmentProgress": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "installmentsLeft": "{count} taksit kaldı",
+  "@installmentsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "interestChargeDay": "Faiz günü",
+  "legendDebts": "Borç ödemeleri",
+  "legendLeft": "Kalan",
+  "lineOfCreditNote": "Aylık faiz, yıllık faizin (APR) 12'de biri olarak hesaplanır.",
+  "lockBody": "Devam etmek için kimliğini doğrula.",
+  "lockReason": "Vultra'yı açmak için kimliğini doğrula",
+  "lockTitle": "Vultra kilitli",
+  "lockUnlock": "Kilidi aç",
+  "markInterestPaid": "Bu ayın faizini ödedim",
+  "monthlyRateValue": "Aylık faiz %{rate}",
+  "@monthlyRateValue": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "overdraftLimit": "Ek hesap limiti",
+  "overdraftPayHint": "Faiz her ay hesaptan tahsil edilir",
+  "overdraftTaxNote": "Faize ek olarak %15 KKDF ve %15 BSMV hesaplanır.",
+  "overdraftUsed": "Kullanılan",
+  "overdraftUsedCaps": "KULLANILAN TUTAR",
+  "overdraftWarningTR": "Bu ay ≈ {total} faiz işleyecek ({interest} faiz + {taxes} KKDF ve BSMV).",
+  "@overdraftWarningTR": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "interest": {
+        "type": "String"
+      },
+      "taxes": {
+        "type": "String"
+      }
+    }
+  },
+  "overdraftWarningUS": "Bu ay ≈ {total} faiz işleyecek.",
+  "@overdraftWarningUS": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "overdue": "Gecikti",
+  "payOffOverdraft": "Tamamını kapat",
+  "payThisMonthTitle": "Bu ayın ödemeleri",
+  "payThisMonthBody": "Ödediklerini işaretle; ödeme günü hatırlatmaları buna göre güncellenir.",
+  "planAddAssetHint": "Altın, döviz ya da birikimini ekle",
+  "planAddIncomeHint": "Maaşını ya da diğer gelirlerini ekle",
+  "profileSecurity": "Güvenlik ve kısayollar",
+  "profileTitle": "Profil",
+  "quickAddedSnack": "Kestirmeden {count} harcama eklendi",
+  "@quickAddedSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickExpenseBody": "Uygulamayı açmadan harcama ekle: tutarı yaz, kategoriyi seç, kaydedilsin.",
+  "quickExpenseActionButton": "Eylem Düğmesi'ne atamak için",
+  "quickExpenseStep1": "Ayarlar › Eylem Düğmesi'ni aç.",
+  "quickExpenseStep2": "Kestirme'yi seç, ardından Vultra › Harcama ekle'ye dokun.",
+  "quickExpenseStep3": "Düğmeye basılı tut; tutarı yaz ve kategoriyi seç.",
+  "quickExpenseOther": "Eylem Düğmesi yoksa: \"Hey Siri, Vultra'da harcama ekle\" de ya da Ayarlar › Erişilebilirlik › Dokunma › Arkaya Dokun'a ata.",
+  "rateNotSet": "Faiz oranı girilmedi",
+  "savingRate": "Tasarruf oranı {percent}",
+  "@savingRate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "seeAll": "Tümü",
+  "today": "Bugün",
+  "tomorrow": "Yarın",
+  "vsLastMonth": "geçen aya göre {percent}",
+  "@vsLastMonth": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterday": "Dün"
 }

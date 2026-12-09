@@ -16,7 +16,7 @@ dependencies:
 
   # --- UI & TASARIM ---
   cupertino_icons: ^1.0.8
-  google_fonts: ^8.2.1 # 9.x yeni material_ui paketine geçti; uygulama flutter/material kullanıyor
+  simple_icons: ^16.23.0 # Spotify, Netflix gibi hizmetlerin logoları
   font_awesome_flutter: ^11.0.0
 
   # --- VERİ VE DEPOLAMA ---
@@ -43,6 +43,7 @@ dependencies:
   purchases_flutter: ^12.1.0
   google_mobile_ads: ^9.2.0 # Ücretsiz sürüm reklamları (AdMob + Google izin formu)
   sign_in_with_apple: ^8.2.0 # App Store için ZORUNLU (Guideline 4.8)
+  local_auth: ^3.0.2 # Face ID / Touch ID uygulama kilidi
 
 dev_dependencies:
   flutter_test:
@@ -67,3 +68,12 @@ flutter:
   generate: true # lib/l10n çevirilerinden AppLocalizations üretir
   assets:
     - assets/logos/
+  # Phosphor simgeleri (MIT, assets/fonts/phosphor/LICENSE). Paket Flutter 3.50
+  # ile derlenmediği için fontlar doğrudan gömülü; simgeler lib/theme/vicons.dart.
+  fonts:
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Fill.ttf
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Regular.ttf

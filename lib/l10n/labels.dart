@@ -12,6 +12,13 @@ extension L10nContext on BuildContext {
   String get dateLocale => Localizations.localeOf(this).languageCode;
 }
 
+/// İlk harfi büyütür; Türkçede i → İ.
+String capFirst(String s, String lang) {
+  if (s.isEmpty) return s;
+  final String first = (lang == 'tr' && s[0] == 'i') ? 'İ' : s[0].toUpperCase();
+  return first + s.substring(1);
+}
+
 /// Kategoriler ve borç türleri kayıtlarda Türkçe kimliklerle saklanıyor
 /// ("Market", "Kredi Kartı"...). Mevcut veriyi bozmamak için kimlikler
 /// değişmez; ekranda bu fonksiyonlarla çevrilir.
@@ -31,6 +38,22 @@ String categoryLabel(AppLocalizations l, String id) {
       return l.catBills;
     case 'Maaş':
       return l.catSalary;
+    case 'Ulaşım':
+      return l.catTransport;
+    case 'Abonelik':
+      return l.catSubscription;
+    case 'Sağlık':
+      return l.catHealth;
+    case 'Eğlence':
+      return l.catFun;
+    case 'Giyim':
+      return l.catClothing;
+    case 'Eğitim':
+      return l.catEducation;
+    case 'Seyahat':
+      return l.catTravel;
+    case 'Hediye':
+      return l.catGift;
     case 'Diğer':
       return l.catOther;
     default:

@@ -93,8 +93,10 @@
         </dict>
     </array>
 
+    <key>NSFaceIDUsageDescription</key>
+    <string>Vultra uses Face ID to unlock the app.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Vultra, profil fotoğrafınızı kişiselleştirmeniz için galerinize güvenli bir şekilde erişim sağlar.</string>
+    <string>Vultra accesses your photo library only to let you choose a profile picture.</string>
 
     <key>UISupportedInterfaceOrientations</key>
     <array>
