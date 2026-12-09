@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
+import '../notification_service.dart';
 import '../widgets/premium_gate.dart';
 import '../theme/app_theme.dart';
 
@@ -272,6 +273,7 @@ class _BankaScreenState extends State<BankaScreen> {
     final prefs = await SharedPreferences.getInstance();
     String encodedData = jsonEncode(myDebts.map((d) => d.toJson()).toList());
     await prefs.setString('saved_debts', encodedData);
+    NotificationService.syncPaymentReminders();
   }
 
   String _formatDisplay(double val) => _m.moneyWhole(val < 0 ? 0 : val);

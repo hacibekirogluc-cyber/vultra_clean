@@ -115,6 +115,7 @@ void main() async {
       incomes.isNotEmpty || investments.isNotEmpty || spending.isNotEmpty;
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
   await PremiumService.instance.init();
+  NotificationService.syncPaymentReminders(); // Premium ise ödeme günü hatırlatmaları
   await ThemeController.instance.load();
   AdsService.instance.init(); // beklemeden: izin formu ilk ekranın üstünde açılır
 
@@ -707,6 +708,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             d.isPaidThisMonth = true;
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.setString('saved_debts', jsonEncode(myDebts.map((e) => e.toJson()).toList()));
+                            NotificationService.syncPaymentReminders();
                             if (!sheetContext.mounted) return;
                             Navigator.pop(sheetContext);
                             _loadAndRefresh();

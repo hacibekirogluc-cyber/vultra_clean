@@ -486,5 +486,14 @@
   "themeDark": "Gece",
   "profileLanguage": "Dil",
   "languageCurrent": "Türkçe",
-  "privacyChoices": "Reklam gizlilik seçenekleri"
+  "privacyChoices": "Reklam gizlilik seçenekleri",
+  "reminderTitle": "Ödeme günü",
+  "reminderBody": "{bank} için bugün ödeme günün. Unutma!",
+  "@reminderBody": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  }
 }

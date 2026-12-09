@@ -31,6 +31,7 @@ dependencies:
   # --- BİLDİRİM VE CİHAZ ---
   flutter_local_notifications: ^23.0.0
   timezone: ^0.11.0
+  flutter_timezone: ^5.1.1 # Hatırlatmalar telefonun saat diliminde çalsın
   url_launcher: ^6.3.0
   image_picker: ^1.2.0
 

@@ -267,5 +267,7 @@
   "themeDark": "Dark",
   "profileLanguage": "Language",
   "languageCurrent": "English",
-  "privacyChoices": "Ad privacy choices"
+  "privacyChoices": "Ad privacy choices",
+  "reminderTitle": "Payment due today",
+  "reminderBody": "Your {bank} payment is due today."
 }
