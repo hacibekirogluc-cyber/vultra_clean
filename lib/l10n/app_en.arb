@@ -266,5 +266,6 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "profileLanguage": "Language",
-  "languageCurrent": "English"
+  "languageCurrent": "English",
+  "privacyChoices": "Ad privacy choices"
 }

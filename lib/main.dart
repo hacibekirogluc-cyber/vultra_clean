@@ -12,6 +12,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'l10n/labels.dart';
 import 'market.dart';
 import 'premium.dart';
+import 'ads.dart';
 import 'widgets/market_picker.dart';
 import 'theme/app_theme.dart';
 
@@ -115,6 +116,7 @@ void main() async {
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
   await PremiumService.instance.init();
   await ThemeController.instance.load();
+  AdsService.instance.init(); // beklemeden: izin formu ilk ekranın üstünde açılır
 
   runApp(const VultraApp());
 }
@@ -215,16 +217,32 @@ class _RootShellState extends State<RootShell> {
     }
   }
 
+  /// Banner Plan, Harcamalar ve Analiz'de; ana sayfa ve Hesaplar reklamsız.
+  bool get _bannerTab => _index == 1 || _index == 2 || _index == 4;
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      // Pazar değişince ekranlar yeni para birimiyle baştan kurulsun.
-      body: KeyedSubtree(
-        key: ValueKey(MarketSettings.instance.market),
-        child: _screenForIndex(_index),
-      ),
-      bottomNavigationBar: _buildBottomNavBar(),
+    return ListenableBuilder(
+      listenable: AdsService.instance,
+      builder: (context, _) {
+        final bool showBanner = _bannerTab && AdsService.instance.canShowAds;
+        return Scaffold(
+          // Banner varken içerik banner'ın arkasına kaymasın.
+          extendBody: !showBanner,
+          // Pazar değişince ekranlar yeni para birimiyle baştan kurulsun.
+          body: KeyedSubtree(
+            key: ValueKey(MarketSettings.instance.market),
+            child: _screenForIndex(_index),
+          ),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showBanner) const VBannerAd(),
+              _buildBottomNavBar(),
+            ],
+          ),
+        );
+      },
     );
   }
 

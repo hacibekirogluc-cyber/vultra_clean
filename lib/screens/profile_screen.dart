@@ -12,6 +12,7 @@ import '../l10n/labels.dart';
 import '../legal.dart';
 import '../market.dart';
 import '../premium.dart';
+import '../ads.dart';
 import 'premium_screen.dart';
 import '../notification_service.dart';
 import '../widgets/market_picker.dart';
@@ -224,6 +225,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _group([
             _buildModernItem(l.privacyPolicy, CupertinoIcons.doc_text, c.textMuted, () => _launchURL(LegalLinks.privacy)),
             _buildModernItem(l.termsOfUse, CupertinoIcons.shield, c.textMuted, () => _launchURL(LegalLinks.terms)),
+            // Google izin formunun gerektirdiği yerlerde reklam tercihini değiştirme yolu.
+            if (AdsService.instance.privacyOptionsRequired)
+              _buildModernItem(l.privacyChoices, CupertinoIcons.hand_raised, c.textMuted, AdsService.instance.showPrivacyOptions),
           ]),
 
           const SizedBox(height: 28),

@@ -6,6 +6,19 @@
     <true/>
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <!-- AdMob uygulama kimliği: burada Google'ın test kimliği durur; Codemagic
+         yayın derlemesinde ADMOB_IOS_APP_ID ile gerçek kimliği yazar. -->
+    <key>GADApplicationIdentifier</key>
+    <string>ca-app-pub-3940256099942544~1458002511</string>
+    <key>NSUserTrackingUsageDescription</key>
+    <string>Your data is used to show you more relevant ads. Premium removes ads entirely.</string>
+    <key>SKAdNetworkItems</key>
+    <array>
+        <dict>
+            <key>SKAdNetworkIdentifier</key>
+            <string>cstr6suwn9.skadnetwork</string>
+        </dict>
+    </array>
     <key>CFBundleLocalizations</key>
     <array>
         <string>tr</string>

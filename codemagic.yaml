@@ -32,6 +32,16 @@ workflows:
             echo "RC_IOS_KEY tanımlı değil: 'revenuecat' grubuna ekleyin." >&2
             exit 1
           fi
+      - name: AdMob kimlikleri
+        script: |
+          # İsteğe bağlı: 'revenuecat' grubuna ADMOB_IOS_APP_ID ve ADMOB_BANNER_IOS
+          # eklenince gerçek reklamlar açılır. Yoksa yayın derlemesinde reklam kapalı kalır.
+          if [ -n "$ADMOB_IOS_APP_ID" ] && [ -n "$ADMOB_BANNER_IOS" ]; then
+            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/Runner/Info.plist
+            echo "AdMob: gerçek kimlikler kullanılıyor."
+          else
+            echo "AdMob kimlikleri tanımlı değil: bu derlemede reklam gösterilmeyecek."
+          fi
       - name: Flutter paketleri
         script: flutter pub get
       - name: Analiz ve testler
@@ -48,7 +58,8 @@ workflows:
           flutter build ipa --release \
             --build-number=$((LATEST + 1)) \
             --export-options-plist=/Users/builder/export_options.plist \
-            --dart-define=RC_IOS_KEY=$RC_IOS_KEY
+            --dart-define=RC_IOS_KEY=$RC_IOS_KEY \
+            --dart-define=ADMOB_BANNER_IOS=${ADMOB_BANNER_IOS:-}
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
