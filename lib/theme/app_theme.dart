@@ -589,7 +589,7 @@ class _VPageState extends State<VPage> {
                 child: ValueListenableBuilder<double>(
                   valueListenable: _offset,
                   builder: (context, off, child) => Transform.translate(
-                    offset: Offset(0, -math.max(off, 0)),
+                    offset: Offset(0, -math.max(off, 0.0)),
                     child: child,
                   ),
                   child: const VHeroBackground(),
