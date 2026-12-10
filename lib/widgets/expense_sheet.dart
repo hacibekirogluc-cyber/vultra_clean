@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../ads.dart';
 import '../categories.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
@@ -68,6 +69,7 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
     }
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
+    if (!_editing) InterstitialAds.instance.naturalBreak();
   }
 
   Future<void> _delete() async {

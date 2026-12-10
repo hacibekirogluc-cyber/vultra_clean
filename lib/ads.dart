@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'premium.dart';
 import 'theme/app_theme.dart';
@@ -71,6 +72,7 @@ class AdsService extends ChangeNotifier {
     if (await ConsentInformation.instance.canRequestAds()) {
       await MobileAds.instance.initialize();
       _ready = true;
+      unawaited(InterstitialAds.instance.start());
     }
     notifyListeners();
   }
@@ -79,6 +81,126 @@ class AdsService extends ChangeNotifier {
   Future<void> showPrivacyOptions() async {
     await ConsentForm.showPrivacyOptionsForm((FormError? e) {
       if (e != null) debugPrint('Gizlilik formu hatası: ${e.message}');
+    });
+  }
+}
+
+/// Tam ekran (geçiş) reklamlar: yalnızca doğal duraklama anlarında ve seyrek.
+///
+/// Kurallar:
+/// - Uygulama ilk açıldıktan sonraki 24 saat hiç gösterilmez.
+/// - İki reklam arasında en az 4 dakika ve en az 3 doğal duraklama olur.
+/// - Premium'da, izin yokken ya da birim tanımlı değilken hiç yüklenmez.
+/// - Eylem Düğmesi / Arkaya Dokun / Siri kısayolu hiçbir zaman tetiklemez.
+/// Birim kimliği `--dart-define=ADMOB_INTERSTITIAL_IOS=...` ile verilir.
+class InterstitialAds {
+  InterstitialAds._();
+  static final InterstitialAds instance = InterstitialAds._();
+
+  static const String _fromEnv = String.fromEnvironment('ADMOB_INTERSTITIAL_IOS');
+  // Google'ın herkese açık test geçiş reklamı kimliği (iOS).
+  static const String _testUnit = 'ca-app-pub-3940256099942544/4411468910';
+  static const String _kFirstSeen = 'ads_first_seen_ms';
+  static const Duration _grace = Duration(hours: 24);
+  static const Duration _cooldown = Duration(minutes: 4);
+  static const int _breaksBetween = 3;
+
+  static String? get unitId {
+    if (!Platform.isIOS) return null;
+    if (_fromEnv.isNotEmpty) return _fromEnv;
+    return kReleaseMode ? null : _testUnit;
+  }
+
+  InterstitialAd? _ad;
+  bool _loading = false;
+  bool _showing = false;
+  DateTime? _firstSeen;
+  DateTime? _lastShown;
+  int _breaks = 0;
+
+  bool get _allowed => unitId != null && AdsService.instance.canShowAds;
+
+  /// İzin akışı bittikten sonra çağrılır.
+  Future<void> start() async {
+    if (unitId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    int? ms = prefs.getInt(_kFirstSeen);
+    if (ms == null) {
+      ms = DateTime.now().millisecondsSinceEpoch;
+      await prefs.setInt(_kFirstSeen, ms);
+    }
+    _firstSeen = DateTime.fromMillisecondsSinceEpoch(ms);
+    _load();
+  }
+
+  void _load() {
+    if (_loading || _ad != null || !_allowed) return;
+    _loading = true;
+    InterstitialAd.load(
+      adUnitId: unitId!,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) {
+          _loading = false;
+          _ad = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _loading = false;
+          debugPrint('Geçiş reklamı yüklenemedi: ${error.message}');
+        },
+      ),
+    );
+  }
+
+  /// Doğal bir duraklama anı (kayıt bitti, ödeme yapıldı, Analiz açıldı).
+  /// Kurallar uygunsa, açılan sayfa kapandıktan sonra reklam gösterilir.
+  void naturalBreak() {
+    if (!_allowed) {
+      _ad?.dispose();
+      _ad = null;
+      return;
+    }
+    _breaks++;
+    final now = DateTime.now();
+    final first = _firstSeen;
+    final bool ok = !_showing &&
+        first != null &&
+        now.difference(first) >= _grace &&
+        _breaks >= _breaksBetween &&
+        (_lastShown == null || now.difference(_lastShown!) >= _cooldown);
+    if (!ok) {
+      _load();
+      return;
+    }
+    final ad = _ad;
+    if (ad == null) {
+      _load();
+      return;
+    }
+    _ad = null;
+    _showing = true;
+    _lastShown = now;
+    _breaks = 0;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (a) {
+        a.dispose();
+        _showing = false;
+        _load();
+      },
+      onAdFailedToShowFullScreenContent: (a, e) {
+        a.dispose();
+        _showing = false;
+        _load();
+      },
+    );
+    // Alt sayfanın kapanma animasyonu bitsin.
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (AdsService.instance.canShowAds) {
+        ad.show();
+      } else {
+        ad.dispose();
+        _showing = false;
+      }
     });
   }
 }
@@ -123,9 +245,8 @@ class _VBannerAdState extends State<VBannerAd> {
   Future<void> _maybeLoad() async {
     if (_loading || _ad != null || !_ads.canShowAds) return;
     _loading = true;
-    final int width = (MediaQuery.sizeOf(context).width - 32).truncate();
-    final AdSize size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width) ?? AdSize.banner;
-    if (!mounted) return;
+    // Standart ince banner (320×50): ekranı olabildiğince az kaplar.
+    final AdSize size = AdSize.banner;
     final ad = BannerAd(
       adUnitId: AdsService.bannerUnitId!,
       size: size,

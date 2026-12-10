@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../ads.dart';
 import '../banks.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
@@ -691,6 +692,7 @@ class _BankaScreenState extends State<BankaScreen> {
     });
     _saveToDisk();
     Navigator.pop(sheetContext);
+    InterstitialAds.instance.naturalBreak();
   }
 
   Widget _paymentOptionTile({required IconData icon, required String title, required String value, required VoidCallback onTap}) {

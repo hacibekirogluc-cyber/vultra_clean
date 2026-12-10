@@ -215,6 +215,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   void _onTab() {
     if (!mounted) return;
     setState(() => _built.add(_index));
+    if (_index == 4) InterstitialAds.instance.naturalBreak(); // Analiz açıldı
   }
 
   void _onMarketChanged() {

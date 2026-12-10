@@ -34,7 +34,8 @@ workflows:
           fi
       - name: AdMob kimlikleri
         script: |
-          # İsteğe bağlı: 'revenuecat' grubuna ADMOB_IOS_APP_ID ve ADMOB_BANNER_IOS
+          # İsteğe bağlı: 'revenuecat' grubuna ADMOB_IOS_APP_ID, ADMOB_BANNER_IOS ve
+          # ADMOB_INTERSTITIAL_IOS (tam ekran reklam birimi)
           # eklenince gerçek reklamlar açılır. Yoksa yayın derlemesinde reklam kapalı kalır.
           if [ -n "$ADMOB_IOS_APP_ID" ] && [ -n "$ADMOB_BANNER_IOS" ]; then
             /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/Runner/Info.plist
@@ -59,7 +60,8 @@ workflows:
             --build-number=$((LATEST + 1)) \
             --export-options-plist=/Users/builder/export_options.plist \
             --dart-define=RC_IOS_KEY=$RC_IOS_KEY \
-            --dart-define=ADMOB_BANNER_IOS=${ADMOB_BANNER_IOS:-}
+            --dart-define=ADMOB_BANNER_IOS=${ADMOB_BANNER_IOS:-} \
+            --dart-define=ADMOB_INTERSTITIAL_IOS=${ADMOB_INTERSTITIAL_IOS:-}
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
