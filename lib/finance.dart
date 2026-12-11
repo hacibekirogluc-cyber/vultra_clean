@@ -148,27 +148,53 @@ abstract final class Finance {
 
   // --- VARLIK --------------------------------------------------------------
 
-  /// Seçili ay sonundaki varlıkların ana para birimindeki değeri. Aynı adlı
-  /// varlığın en son kaydı geçerlidir.
-  static double assetsValue(Box investmentBox, int year, int month, MarketQuotes quotes) {
-    final DateTime viewDate = DateTime(year, month, 28);
-    final Map<String, dynamic> current = {};
-    for (final item in investmentBox.values) {
+  /// Seçili ay sonunda elde olan varlıklar: her varlık (ada göre) o tarihe
+  /// kadarki en son kaydıyla. Varlık bir kez eklenince sonraki aylarda da
+  /// durur; "Varlıklarım" listesi ve toplam aynı kümeyi kullanır.
+  static List<MapEntry<dynamic, dynamic>> currentAssets(Box investmentBox, int year, int month) {
+    final DateTime end = DateTime(year, month, 28).add(const Duration(days: 1));
+    final Map<String, MapEntry<dynamic, dynamic>> current = {};
+    final Map<String, DateTime> dates = {};
+    for (final key in investmentBox.keys) {
+      final item = investmentBox.get(key);
       if (item == null) continue;
       final DateTime? d = DateTime.tryParse(item['date'].toString());
-      if (d == null || !d.isBefore(viewDate.add(const Duration(days: 1)))) continue;
-      final String title = item['title'].toString().toLowerCase().trim();
-      if (!current.containsKey(title) || d.isAfter(DateTime.parse(current[title]['date']))) {
-        current[title] = item;
+      if (d == null || !d.isBefore(end)) continue;
+      final String title = assetKey(item);
+      final DateTime? seen = dates[title];
+      if (seen == null || !d.isBefore(seen)) {
+        current[title] = MapEntry(key, item);
+        dates[title] = d;
       }
     }
+    return current.values.toList();
+  }
+
+  /// Aynı varlığın kayıtlarını eşleştiren anahtar (ad, büyük/küçük harf duyarsız).
+  static String assetKey(dynamic item) => (item['title'] ?? '').toString().toLowerCase().trim();
+
+  /// Seçili ay sonundaki varlıkların ana para birimindeki değeri.
+  static double assetsValue(Box investmentBox, int year, int month, MarketQuotes quotes) {
     final String home = MarketSettings.instance.currencyCode;
     double total = 0.0;
-    current.forEach((_, v) {
-      final double qty = double.tryParse(v['amount'].toString()) ?? 0.0;
-      total += qty * quotes.rate((v['unit'] ?? 'TRY').toString(), home);
-    });
+    for (final e in currentAssets(investmentBox, year, month)) {
+      final double qty = double.tryParse(e.value['amount'].toString()) ?? 0.0;
+      total += qty * quotes.rate((e.value['unit'] ?? 'TRY').toString(), home);
+    }
     return total;
+  }
+
+  /// Varlığı tamamen kaldırır: aynı adlı eski kayıtlar da silinir, yoksa
+  /// silinen kaydın yerine eskisi listede ve toplamda yeniden belirirdi.
+  static Future<void> deleteAsset(Box investmentBox, dynamic key) async {
+    final item = investmentBox.get(key);
+    if (item == null) return;
+    final String title = assetKey(item);
+    final keys = investmentBox.keys.where((k) {
+      final v = investmentBox.get(k);
+      return v != null && assetKey(v) == title;
+    }).toList();
+    await investmentBox.deleteAll(keys);
   }
 
   // --- HARCAMA -------------------------------------------------------------

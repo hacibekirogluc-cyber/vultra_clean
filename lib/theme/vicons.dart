@@ -33,6 +33,7 @@ abstract final class VIcons {
   static const IconData userCircle = IconData(0xe4c4, fontFamily: 'PhosphorFill');
   static const IconData gear = IconData(0xe270, fontFamily: 'PhosphorFill');
   static const IconData arrowClockwise = IconData(0xe036, fontFamily: 'PhosphorFill');
+  static const IconData arrowCounterClockwise = IconData(0xe038, fontFamily: 'PhosphorFill');
   static const IconData caretRight = IconData(0xe13a, fontFamily: 'PhosphorFill');
   static const IconData caretDown = IconData(0xe136, fontFamily: 'PhosphorFill');
   static const IconData caretLeft = IconData(0xe138, fontFamily: 'PhosphorFill');
@@ -119,6 +120,7 @@ abstract final class VIconsLine {
   static const IconData userCircle = IconData(0xe4c4, fontFamily: 'PhosphorRegular');
   static const IconData gear = IconData(0xe270, fontFamily: 'PhosphorRegular');
   static const IconData arrowClockwise = IconData(0xe036, fontFamily: 'PhosphorRegular');
+  static const IconData arrowCounterClockwise = IconData(0xe038, fontFamily: 'PhosphorRegular');
   static const IconData caretRight = IconData(0xe13a, fontFamily: 'PhosphorRegular');
   static const IconData caretDown = IconData(0xe136, fontFamily: 'PhosphorRegular');
   static const IconData caretLeft = IconData(0xe138, fontFamily: 'PhosphorRegular');

@@ -245,7 +245,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final List<MapEntry> entries = [];
     final DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
 
-    for (var i = 0; i < box.length; i++) {
+    // Varlıklar toplamla aynı kurala göre listelenir (eklendiği aydan sonra da durur).
+    if (kind == _EntryKind.investment) entries.addAll(Finance.currentAssets(box, _selectedYear, _selectedMonth));
+    for (var i = 0; kind == _EntryKind.income && i < box.length; i++) {
       final item = box.getAt(i);
       final key = box.keyAt(i);
       if (item == null) continue;
@@ -303,7 +305,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         alignment: Alignment.centerRight,
         child: const Icon(VIcons.trash, color: Colors.white),
       ),
-      onDismissed: (_) => box.delete(entry.key),
+      onDismissed: (_) => kind == _EntryKind.investment ? Finance.deleteAsset(box, entry.key) : box.delete(entry.key),
       child: VLedgerRow(
         leading: _leadingTile(kind, unit),
         title: (item['title'] ?? '').toString(),
@@ -371,7 +373,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     IconButton(
                       icon: Icon(VIcons.trash, color: c.danger, size: 22),
                       onPressed: () {
-                        (isIncome ? incomeBox : investmentBox).delete(existingKey);
+                        isIncome ? incomeBox.delete(existingKey) : Finance.deleteAsset(investmentBox, existingKey);
                         Navigator.pop(sheetContext);
                       },
                     ),

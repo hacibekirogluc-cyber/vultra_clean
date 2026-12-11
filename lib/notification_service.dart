@@ -118,6 +118,7 @@ class NotificationService {
 
   /// Çıkış yapınca tüm hatırlatmaları kaldırır.
   static Future<void> cancelAll() async {
+    if (!_ready) return;
     await _plugin.cancelAll();
   }
 }

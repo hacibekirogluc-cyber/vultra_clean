@@ -12,6 +12,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'l10n/labels.dart';
 import 'market.dart';
 import 'premium.dart';
+import 'account_data.dart';
 import 'ads.dart';
 import 'app_lock.dart';
 import 'finance.dart';
@@ -155,9 +156,35 @@ class AuthWrapper extends StatelessWidget {
           return Scaffold(backgroundColor: context.vc.bg, body: const Center(child: CircularProgressIndicator()));
         }
         if (snapshot.hasData && snapshot.data != null) {
-          return const RootShell();
+          return _AccountGate(key: ValueKey(snapshot.data!.uid));
         }
         return const LoginScreen();
+      },
+    );
+  }
+}
+
+/// Ana ekrandan önce cihazdaki verinin oturum açık hesaba ait olmasını
+/// sağlar (aynı telefonda başka hesapla girilince eski veri görünmesin).
+class _AccountGate extends StatefulWidget {
+  const _AccountGate({super.key});
+
+  @override
+  State<_AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<_AccountGate> {
+  late final Future<void> _ready = AccountData.ensureForCurrentUser();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return Scaffold(backgroundColor: context.vc.bg, body: const Center(child: CircularProgressIndicator()));
+        }
+        return const RootShell();
       },
     );
   }

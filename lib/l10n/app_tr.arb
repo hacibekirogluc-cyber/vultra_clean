@@ -754,5 +754,11 @@
   "homeQsTitle": "Tek tuşla harcama kur",
   "homeQsBody": "Eylem Düğmesi ya da arkaya iki dokunuşla, uygulamayı açmadan harcama ekle.",
   "emptyQsLink": "Eylem Düğmesi'ne nasıl bağlanır?",
-  "profileTour": "Uygulama turu"
+  "profileTour": "Uygulama turu",
+  "deleteAccountPasswordPrompt": "Hesabını silmek için şifreni gir.",
+  "deleteAccountWrongPassword": "Şifre yanlış. Tekrar dene.",
+  "resetDataTitle": "Finansal verileri sıfırla",
+  "resetDataBody": "Gelirlerin, varlıkların, harcamaların ve borçların bu cihazdan silinir; hesabın ve profilin kalır. Bu işlem geri alınamaz.",
+  "resetDataConfirm": "Sıfırla",
+  "resetDataDone": "Finansal veriler sıfırlandı."
 }

@@ -5,7 +5,9 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../account_data.dart';
 import '../apple_auth.dart';
+import '../google_auth.dart';
 import '../main.dart';
 import '../l10n/labels.dart';
 import '../theme/app_theme.dart';
@@ -13,25 +15,13 @@ import '../theme/app_theme.dart';
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  // GoogleSignIn.initialize() tek seferlik; ekran tekrar açılsa da yeniden çağrılmaz.
-  static Future<void>? _googleInit;
-
   Future<void> _signInWithGoogle(BuildContext context) async {
     try {
-      // google_sign_in 7: initialize uygulama ömründe bir kez çağrılmalı
-      final GoogleSignIn signIn = GoogleSignIn.instance;
-      _googleInit ??= signIn.initialize();
-      await _googleInit;
-
-      // Google hesabı seçtir (iptal edilirse GoogleSignInException fırlatır)
-      final GoogleSignInAccount googleUser = await signIn.authenticate();
-
-      // Firebase için yalnızca idToken yeterli
-      final String? idToken = googleUser.authentication.idToken;
-      final AuthCredential credential = GoogleAuthProvider.credential(idToken: idToken);
+      final AuthCredential credential = await GoogleAuth.credential();
 
       // Firebase ile giriş
       await FirebaseAuth.instance.signInWithCredential(credential);
+      await AccountData.ensureForCurrentUser();
 
       if (!context.mounted) return;
 
@@ -58,7 +48,9 @@ class LoginScreen extends StatelessWidget {
   Future<void> _signInWithApple(BuildContext context) async {
     try {
       final result = await AppleAuth.signIn();
-      if (result == null || !context.mounted) return; // kullanıcı iptal etti
+      if (result == null) return; // kullanıcı iptal etti
+      await AccountData.ensureForCurrentUser();
+      if (!context.mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const RootShell()),
@@ -248,6 +240,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
       } else {
         await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: pass);
       }
+      await AccountData.ensureForCurrentUser();
 
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(

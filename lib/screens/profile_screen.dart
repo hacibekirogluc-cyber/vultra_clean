@@ -2,19 +2,20 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../account_data.dart';
 import '../apple_auth.dart';
+import '../google_auth.dart';
 import '../l10n/labels.dart';
 import '../legal.dart';
 import '../market.dart';
 import '../premium.dart';
 import '../ads.dart';
 import 'premium_screen.dart';
-import '../notification_service.dart';
 import '../widgets/market_picker.dart';
 import '../theme/app_theme.dart';
 import '../app_lock.dart';
@@ -114,15 +115,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  /// Hesap silinince cihazdaki tüm finans verisi de silinir; ekranda
-  /// "verilerim silinecek" denildiği için yalnızca Firebase hesabı yetmez.
-  Future<void> _wipeLocalData() async {
-    for (final name in const ['incomes', 'investments', 'spending', 'settings', 'transactions']) {
-      if (Hive.isBoxOpen(name)) await Hive.box(name).clear();
+  /// Firebase, hesap silmeden önce yakın zamanda giriş ister. Girişin
+  /// yapıldığı yönteme göre kullanıcıyı yeniden doğrular. Kullanıcı
+  /// vazgeçerse `false` döner.
+  Future<bool> _reauthenticate(User user) async {
+    if (AppleAuth.isAppleUser(user)) {
+      // App Store, silmeden önce Apple jetonlarının iptalini de ister.
+      return AppleAuth.reauthenticateAndRevoke(user);
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
-    await NotificationService.cancelAll();
+    if (GoogleAuth.isGoogleUser(user)) {
+      try {
+        await user.reauthenticateWithCredential(await GoogleAuth.credential());
+        return true;
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled) return false;
+        rethrow;
+      }
+    }
+    final String? email = user.email;
+    if (email == null) return false;
+    final String? password = await _askPassword();
+    if (password == null || password.isEmpty) return false;
+    await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: email, password: password));
+    return true;
+  }
+
+  Future<String?> _askPassword() {
+    final l = context.l10n;
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deleteAccountTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.deleteAccountPasswordPrompt),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(hintText: l.passwordHint),
+              onSubmitted: (v) => Navigator.pop(ctx, v),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: Text(l.deleteAccountConfirm, style: TextStyle(color: context.vc.danger)),
+          ),
+        ],
+      ),
+    ).whenComplete(ctrl.dispose);
+  }
+
+  void _showResetDataDialog() {
+    final l = context.l10n;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l.resetDataTitle),
+        content: Text(l.resetDataBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(l.cancel)),
+          TextButton(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(dialogContext);
+              await AccountData.resetFinancialData();
+              messenger.showSnackBar(SnackBar(content: Text(l.resetDataDone)));
+            },
+            child: Text(l.resetDataConfirm, style: TextStyle(color: context.vc.danger)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showDeleteAccountDialog() {
@@ -136,37 +207,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(l.cancel)),
           TextButton(
             onPressed: () async {
-              final navigator = Navigator.of(context);
-              final messenger = ScaffoldMessenger.of(context);
-              final current = FirebaseAuth.instance.currentUser;
-              try {
-                // Apple ile girenlerde App Store, silmeden önce Apple jetonlarının
-                // iptal edilmesini ister; bu adım oturumu da tazeler.
-                if (AppleAuth.isAppleUser(current)) {
-                  final bool ok = await AppleAuth.reauthenticateAndRevoke(current!);
-                  if (!ok) {
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    return; // kullanıcı Apple onayını iptal etti
-                  }
-                }
-                await current?.delete();
-                await _wipeLocalData();
-                navigator.pushNamedAndRemoveUntil('/login', (route) => false);
-              } on FirebaseAuthException catch (e) {
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                messenger.showSnackBar(SnackBar(
-                  content: Text(e.code == 'requires-recent-login' ? l.deleteAccountReauth : l.errorWithCode(e.code)),
-                ));
-              } catch (e) {
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                messenger.showSnackBar(SnackBar(content: Text(l.errorWithCode(e.toString()))));
-              }
+              Navigator.pop(dialogContext);
+              await _deleteAccount();
             },
             child: Text(l.deleteAccountConfirm, style: TextStyle(color: context.vc.danger)),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _deleteAccount() async {
+    final l = context.l10n;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final User? user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      // Apple girişlerinde jeton iptali her silmede zorunlu; diğerlerinde
+      // önce doğrudan denenir, Firebase isterse yeniden doğrulanır.
+      if (AppleAuth.isAppleUser(user) && !await _reauthenticate(user)) return;
+      try {
+        await user.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code != 'requires-recent-login') rethrow;
+        if (!await _reauthenticate(user)) return;
+        await user.delete();
+      }
+      await AccountData.wipeCurrent();
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in const ['user_name', 'user_email', 'profile_image_path']) {
+        await prefs.remove(key);
+      }
+      navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+    } on FirebaseAuthException catch (e) {
+      final String msg = switch (e.code) {
+        'requires-recent-login' => l.deleteAccountReauth,
+        'wrong-password' || 'invalid-credential' => l.deleteAccountWrongPassword,
+        _ => l.errorWithCode(e.code),
+      };
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l.errorWithCode(e.toString()))));
+    }
   }
 
   @override
@@ -265,6 +348,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               await FirebaseAuth.instance.signOut();
               navigator.pushNamedAndRemoveUntil('/login', (route) => false);
             }),
+            _buildModernItem(l.resetDataTitle, VIcons.arrowCounterClockwise, c.danger, _showResetDataDialog,
+                titleColor: c.danger),
             _buildModernItem(l.deleteMyAccount, VIcons.userMinus, c.danger, _showDeleteAccountDialog,
                 titleColor: c.danger),
           ]),

@@ -418,5 +418,11 @@
   "homeQsTitle": "Set up one-press expenses",
   "homeQsBody": "Log an expense with the Action button or a double-tap on the back, without opening the app.",
   "emptyQsLink": "How to use the Action button",
-  "profileTour": "App tour"
+  "profileTour": "App tour",
+  "deleteAccountPasswordPrompt": "Enter your password to delete your account.",
+  "deleteAccountWrongPassword": "Wrong password. Please try again.",
+  "resetDataTitle": "Reset financial data",
+  "resetDataBody": "Your income, assets, expenses and debts will be deleted from this device; your account and profile stay. This cannot be undone.",
+  "resetDataConfirm": "Reset",
+  "resetDataDone": "Financial data has been reset."
 }
