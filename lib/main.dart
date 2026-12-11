@@ -273,15 +273,13 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Banner Plan, Harcamalar ve Analiz'de; ana sayfa ve Borçlar reklamsız.
-  bool get _bannerTab => _index == 1 || _index == 2 || _index == 4;
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: AdsService.instance,
       builder: (context, _) {
-        final bool showBanner = _bannerTab && AdsService.instance.canShowAds;
+        // İnce banner tüm sekmelerde (Premium'da ve izin yoksa gizli).
+        final bool showBanner = AdsService.instance.canShowAds;
         return Scaffold(
           backgroundColor: context.vc.bg,
           // İçerik buzlu menünün arkasından akar; banner varken menü düz zeminde.
