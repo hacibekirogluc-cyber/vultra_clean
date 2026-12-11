@@ -18,6 +18,7 @@ import 'app_lock.dart';
 import 'finance.dart';
 import 'quick_expense.dart';
 import 'widgets/market_picker.dart';
+import 'widgets/keyboard_kit.dart';
 import 'theme/app_theme.dart';
 
 // EKRAN IMPORTLARI
@@ -134,7 +135,7 @@ class VultraApp extends StatelessWidget {
       theme: VTheme.dark(),
       darkTheme: VTheme.dark(),
       themeMode: ThemeMode.dark,
-      builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppLockGate(child: KeyboardKit(child: child ?? const SizedBox.shrink())),
       home: const AuthWrapper(),
       routes: {
         '/login': (context) => const LoginScreen(),
