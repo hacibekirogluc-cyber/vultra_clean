@@ -9,6 +9,7 @@ import '../l10n/labels.dart';
 import '../market.dart';
 import '../theme/app_theme.dart';
 import '../widgets/expense_sheet.dart';
+import '../widgets/spend_ring.dart';
 import 'quick_setup_screen.dart';
 
 /// Harcamalar: seçili ayın gün gün defteri ve kategori dağılımı.
@@ -126,6 +127,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget _hero(AppLocalizations l, double total, double prevTotal, int count) {
     final String month = capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), context.dateLocale);
     final double change = prevTotal > 0 ? (total - prevTotal) / prevTotal : 0;
+    const c = VColors.hero;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -162,37 +164,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  /// Kategori dağılımı: renkli şerit + ilk 4 kategori.
+  /// Kategori dağılımı: halka ve en büyük kategoriler.
   Widget _breakdown(AppLocalizations l, List<MapEntry<dynamic, Map>> entries, double total) {
-    final Map<String, double> byCat = {};
-    for (final e in entries) {
-      final id = (e.value['category'] ?? 'Diğer').toString();
-      byCat[id] = (byCat[id] ?? 0) + ((e.value['amount'] ?? 0) as num).toDouble();
-    }
-    final sorted = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return VCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.byCategory, style: VText.heading(c)),
-          const SizedBox(height: 12),
-          VMeter(parts: [for (final e in sorted) (e.value / total, SpendCategories.of(e.key).color)]),
-          const SizedBox(height: 14),
-          for (final e in sorted.take(4))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(children: [
-                VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color, size: 28),
-                const SizedBox(width: 10),
-                Expanded(child: Text(categoryLabel(l, e.key), style: VText.body(c))),
-                Text(NumberFormat.percentPattern(context.dateLocale).format(e.value / total), style: VText.caption(c)),
-                const SizedBox(width: 12),
-                Text(_m.moneyWhole(e.value), style: VText.amount(c)),
-              ]),
-            ),
-        ],
-      ),
+    return VBoldTile(
+      color: c.surface,
+      height: null,
+      padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
+      child: SpendRing(spendByCategory(entries.map((e) => e.value))),
     );
   }
 

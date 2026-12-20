@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -5,6 +7,7 @@ import '../banks.dart';
 import '../debt.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
+import '../theme/app_theme.dart';
 
 export '../banks.dart' show cardInk;
 
@@ -26,7 +29,8 @@ String dueLine(BuildContext context, Debt d) {
   return l.dateAndWhen(DateFormat('d MMMM', context.dateLocale).format(due), whenLabel(l, due, now));
 }
 
-/// Cüzdandaki kart: bankanın düz renginde, ton üstüne ton sakin bir desenle.
+/// Gerçek kart görünümü: bankanın renginde metal yüzey, ince dalga deseni, çip.
+/// Kredide ve ek hesapta çip yerine ilerleme çubuğu durur.
 class BankCardFace extends StatelessWidget {
   const BankCardFace(this.debt, {super.key, this.detail = 1});
 
@@ -79,14 +83,17 @@ class BankCardFace extends StatelessWidget {
         height: height,
         decoration: const BoxDecoration(
           borderRadius: _radius,
-          boxShadow: [BoxShadow(color: Color(0x38000000), blurRadius: 10, offset: Offset(0, -1))],
+          boxShadow: [
+            BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, -1)),
+            BoxShadow(color: Color(0x47000000), blurRadius: 26, spreadRadius: -6, offset: Offset(0, 16)),
+          ],
         ),
         child: ClipRRect(
           borderRadius: _radius,
           child: CustomPaint(
-            painter: _CardArt(cardInk(debt.bankName), debt.bankName.codeUnits.fold(0, (s, x) => s + x) % 3),
+            painter: CardArt.of(debt.bankName),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 11, 18, 16),
+              padding: const EdgeInsets.fromLTRB(20, 13, 20, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -100,6 +107,15 @@ class BankCardFace extends StatelessWidget {
                     const SizedBox(width: 12),
                     Text(kind, style: _line2),
                   ]),
+                  const Spacer(),
+                  if (debt.isCard)
+                    const Row(children: [
+                      CustomPaint(size: Size(44, 34), painter: _ChipPainter()),
+                      SizedBox(width: 12),
+                      CustomPaint(size: Size(18, 24), painter: _ContactlessPainter()),
+                    ])
+                  else
+                    _bar(),
                   const Spacer(),
                   Opacity(
                     opacity: shown,
@@ -126,58 +142,142 @@ class BankCardFace extends StatelessWidget {
       ),
     );
   }
+
+  /// Kredide ödenen taksit, ek hesapta kullanılan limit.
+  Widget _bar() {
+    final double value = debt.isLoan ? (debt.totalMonths > 0 ? debt.paidMonths / debt.totalMonths : 0) : (debt.limit > 0 ? debt.amount / debt.limit : 0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(value: value.clamp(0.0, 1.0), minHeight: 8, color: Colors.white, backgroundColor: const Color(0x3DFFFFFF)),
+    );
+  }
 }
 
-class _CardArt extends CustomPainter {
-  const _CardArt(this.color, this.variant);
+/// Kartın yüzeyi: ışık alan metal, dalga deseni ve eğik parıltı.
+class CardArt extends CustomPainter {
+  const CardArt(this.color, this.seed);
+
+  factory CardArt.of(String bankName) => CardArt(cardInk(bankName), bankName.codeUnits.fold(0, (s, x) => s + x) % 12 / 2);
 
   final Color color;
 
-  /// 0: eğik yüzeyler, 1: iç içe halkalar, 2: dalgalar.
-  final int variant;
+  /// Desenin kayması; her bankanınki farklı durur.
+  final double seed;
+
+  static Color light(Color color) => Color.lerp(color, Colors.white, 0.09)!;
+  static Color deep(Color color) => Color.lerp(color, Colors.black, 0.46)!;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
     final double w = size.width, h = size.height;
-    canvas.drawRect(Offset.zero & size, Paint()..color = color);
-    final light = Paint()..color = const Color(0x0EFFFFFF);
-    switch (variant) {
-      case 0:
-        for (final (top, bottom) in const [(0.53, 0.17), (0.78, 0.41)]) {
-          canvas.drawPath(
-            Path()
-              ..moveTo(w * top, 0)
-              ..lineTo(w, 0)
-              ..lineTo(w, h)
-              ..lineTo(w * bottom, h)
-              ..close(),
-            light,
-          );
-        }
-      case 1:
-        for (int i = 0; i < 15; i++) {
-          canvas.drawCircle(
-            Offset(w * 0.92, h * 0.97),
-            34 + i * 20,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..color = Colors.white.withValues(alpha: 0.15 - i * 0.006),
-          );
-        }
-      default:
-        for (final (from, right) in const [(0.0, 0.18), (0.17, 0.5), (0.47, 0.77)]) {
-          canvas.drawPath(
-            Path()
-              ..moveTo(w * from, h)
-              ..cubicTo(w * (from + 0.25), h * (right + 0.5), w * (from + 0.5), h * (right + 0.67), w, h * right)
-              ..lineTo(w, h)
-              ..close(),
-            light,
-          );
-        }
+    canvas.drawRect(
+      rect,
+      Paint()..shader = RadialGradient(center: const Alignment(-0.76, -1), radius: 1.75, colors: [light(color), deep(color)]).createShader(rect),
+    );
+    paintWaves(canvas, size, seed: seed);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.43, 0)
+        ..lineTo(w * 0.78, 0)
+        ..lineTo(w * 0.54, h)
+        ..lineTo(w * 0.19, h)
+        ..close(),
+      Paint()
+        ..shader = const LinearGradient(colors: [Color(0x1FFFFFFF), Color(0x05FFFFFF)]).createShader(Rect.fromLTWH(w * 0.3, 0, w * 0.4, h)),
+    );
+    // Kenar ışığı.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(math.min(16, h * 0.16))),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66FFFFFF), Color(0x14FFFFFF)]).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(CardArt old) => old.color != color || old.seed != seed;
+}
+
+class _ChipPainter extends CustomPainter {
+  const _ChipPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final double w = size.width, h = size.height;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(7)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF6E3AE), Color(0xFFC9A354), Color(0xFFEBCF8B)],
+        ).createShader(rect),
+    );
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = const Color(0xBF7A5B1E);
+    final core = Rect.fromCenter(center: rect.center, width: w * 0.36, height: h * 0.5);
+    canvas.drawRRect(RRect.fromRectAndRadius(core, const Radius.circular(5)), line);
+    for (final double y in [h * 0.34, h * 0.66]) {
+      canvas.drawLine(Offset(0, y), Offset(core.left, y), line);
+      canvas.drawLine(Offset(core.right, y), Offset(w, y), line);
+    }
+    canvas.drawLine(Offset(w / 2, 0), Offset(w / 2, core.top), line);
+    canvas.drawLine(Offset(w / 2, core.bottom), Offset(w / 2, h), line);
+  }
+
+  @override
+  bool shouldRepaint(_ChipPainter old) => false;
+}
+
+/// Temassız ödeme işareti: iç içe üç yay.
+class _ContactlessPainter extends CustomPainter {
+  const _ContactlessPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.8
+      ..color = const Color(0xE6FFFFFF);
+    for (final double r in [7, 12, 17]) {
+      canvas.drawArc(Rect.fromCircle(center: Offset(-2, size.height / 2), radius: r), -0.62, 1.24, false, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_CardArt old) => old.color != color || old.variant != variant;
+  bool shouldRepaint(_ContactlessPainter old) => false;
+}
+
+/// Açık kartın sahnesi: kartın renginde üst bölüm, ortasında kart, altında
+/// açık sayfanın kenarı. [card] verilmezse yeri boş kalır (uçuş sırasında).
+class CardStage extends StatelessWidget {
+  const CardStage(this.debt, {super.key, this.card});
+
+  final Debt debt;
+  final Widget? card;
+
+  /// Kartın, güvenli alanın altından başladığı yer.
+  static const double cardTop = 64;
+
+  static double heightFor(double safeTop) => safeTop + cardTop + BankCardFace.height + 22 + VSheetEdge.height;
+
+  @override
+  Widget build(BuildContext context) {
+    final double safeTop = MediaQuery.paddingOf(context).top;
+    final Color ink = cardInk(debt.bankName);
+    return Container(
+      height: heightFor(safeTop),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [ink, CardArt.deep(ink)]),
+      ),
+      child: Stack(children: [
+        if (card != null) Positioned(top: safeTop + cardTop, left: 16, right: 16, child: card!),
+        const Positioned(left: 0, right: 0, bottom: 0, child: VSheetEdge()),
+      ]),
+    );
+  }
 }

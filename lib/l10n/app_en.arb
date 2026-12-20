@@ -645,5 +645,13 @@
   "updateBody": "The latest Vultra is on the App Store. Your records stay as they are.",
   "updateAction": "Update on the App Store",
   "detailInfo": "Account details",
-  "interestRateLabel": "Interest rate"
+  "interestRateLabel": "Interest rate",
+  "homeSpendTodayPill": "You can spend {amount} today",
+  "@homeSpendTodayPill": {"placeholders": {"amount": {"type": "String"}}},
+  "homeMyCards": "My cards",
+  "daysLeftUnit": "days left",
+  "last7Days": "Last 7 days",
+  "spentLabel": "Spent",
+  "curveToday": "Today {amount}",
+  "@curveToday": {"placeholders": {"amount": {"type": "String"}}}
 }

@@ -390,7 +390,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildHeader() {
-    final c = context.vc;
+    const c = VColors.hero;
     final String name = _nameController.text.isNotEmpty ? _nameController.text : context.l10n.defaultUserName;
     return Column(
       children: [

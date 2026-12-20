@@ -12,6 +12,7 @@ import '../market.dart';
 import '../premium.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_gate.dart';
+import '../widgets/spend_ring.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -157,47 +158,53 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       VSliverBox(child: _monthNavigator()),
       VSliverBox(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        child: VCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l.netFlow, style: VText.caption(c)),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(_m.money(net), style: VText.display(c, size: 38).copyWith(color: net >= 0 ? c.text : c.danger)),
-              ),
-              if (inc > 0) ...[
-                const SizedBox(height: 4),
-                Text(l.savingRate(pct.format(savingRate)), style: VText.caption(c, color: savingRate >= 0 ? c.success : c.danger)),
+        child: Builder(builder: (context) {
+          final Color tone = net >= 0 ? VColors.leaf : VColors.brick;
+          const Color ink = Colors.white;
+          return VBoldTile(
+            color: tone,
+            height: null,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.netFlow, style: VBoldTile.title(ink)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(net), style: VBoldTile.figure(ink, size: 36))),
+                if (inc > 0) Text(l.savingRate(pct.format(savingRate)), style: VBoldTile.title(ink).copyWith(fontWeight: FontWeight.w500)),
+                const SizedBox(height: 14),
+                if (inc > 0) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: LinearProgressIndicator(value: (exp / inc).clamp(0.0, 1.0), minHeight: 10, color: Colors.white, backgroundColor: const Color(0x40FFFFFF)),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Row(children: [
+                  Expanded(child: _boldStat(l.income, inc, ink)),
+                  Expanded(child: _boldStat(l.expense, exp, ink)),
+                ]),
               ],
-              const SizedBox(height: 16),
-              if (inc > 0) ...[
-                VMeter(parts: [(spend / inc, c.accent), (debt / inc, c.warning)]),
-                const SizedBox(height: 16),
-              ],
-              Row(children: [
-                Expanded(child: _miniStat(l.income, inc, c.success, VIcons.arrowCircleDown)),
-                const SizedBox(width: 10),
-                Expanded(child: _miniStat(l.expense, exp, c.danger, VIcons.receipt)),
-              ]),
-            ],
-          ),
-        ),
+            ),
+          );
+        }),
       ),
       VSliverBox(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: VGroup(children: [
-          VLedgerRow(
-            leading: VTile(icon: VIcons.trendUp, color: c.success, size: 36),
-            title: l.dailyAvgIncome,
-            amount: _m.money(inc / days),
+        child: Row(children: [
+          Expanded(
+            child: VBoldTile(
+              color: VColors.sun,
+              height: 128,
+              child: _dailyTile(l.dailyAvgExpense, _m.money(exp / days), Colors.black, VIcons.trendDown),
+            ),
           ),
-          VLedgerRow(
-            leading: VTile(icon: VIcons.trendDown, color: c.danger, size: 36),
-            title: l.dailyAvgExpense,
-            amount: _m.money(exp / days),
+          const SizedBox(width: 12),
+          Expanded(
+            child: VBoldTile(
+              color: c.surface,
+              height: 128,
+              child: _dailyTile(l.dailyAvgIncome, _m.money(inc / days), c.text, VIcons.trendUp),
+            ),
           ),
         ]),
       ),
@@ -205,9 +212,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: VCard(
-            padding: const EdgeInsets.symmetric(vertical: 22),
-            child: Center(child: _donut(l, cats, spend)),
+          child: VBoldTile(
+            color: c.surface,
+            height: null,
+            padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
+            child: SpendRing(cats),
           ),
         ),
         VSliverBox(
@@ -225,29 +234,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     ];
   }
 
-  /// Kategori halkası; ortada ayın toplam harcaması. Değerler alttaki listede.
-  Widget _donut(AppLocalizations l, List<MapEntry<String, double>> cats, double total) {
-    return SizedBox.square(
-      dimension: 210,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 800),
-        curve: Curves.easeOutCubic,
-        builder: (context, t, child) => CustomPaint(
-          painter: DonutPainter([for (final e in cats) (total > 0 ? e.value / total : 0.0, SpendCategories.of(e.key).color)], t),
-          child: child,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(38),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(l.homeMonthSpending, textAlign: TextAlign.center, maxLines: 2, style: VText.label(c)),
-            const SizedBox(height: 2),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(total), style: VText.display(c, size: 26))),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget _boldStat(String label, double value, Color ink) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: VBoldTile.title(ink).copyWith(fontWeight: FontWeight.w500, fontSize: 13)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(value), style: VBoldTile.figure(ink, size: 19))),
+        ],
+      );
+
+  Widget _dailyTile(String label, String value, Color ink, IconData icon) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 22, color: ink),
+          const Spacer(),
+          Text(label, maxLines: 2, style: VBoldTile.title(ink).copyWith(fontSize: 13)),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: VBoldTile.figure(ink, size: 21))),
+        ],
+      );
 
   // --- 2. RAPORLAR ---------------------------------------------------------
 
@@ -493,22 +497,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           Text(DateFormat('d MMM yyyy', context.dateLocale).format(date), style: VText.label(c, color: c.text)),
         ]),
       ),
-    );
-  }
-
-  Widget _miniStat(String label, double val, Color col, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: c.inset(radius: VRadius.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(icon, size: 14, color: col),
-          const SizedBox(width: 6),
-          Text(label, style: VText.caption(c)),
-        ]),
-        const SizedBox(height: 6),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(val), style: VText.amount(c, size: 17))),
-      ]),
     );
   }
 

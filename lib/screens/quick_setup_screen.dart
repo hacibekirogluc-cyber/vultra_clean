@@ -71,7 +71,7 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
       title: l.quickExpenseTitle,
       showBack: true,
       bottomPadding: 40,
-      header: Text(l.qsIntro, style: TextStyle(fontSize: 15, height: 1.4, color: context.vc.textMuted)),
+      header: Text(l.qsIntro, style: TextStyle(fontSize: 15, height: 1.4, color: VColors.hero.textMuted)),
       slivers: [
         VSliverBox(
           child: VSegmented<QuickMethod>(

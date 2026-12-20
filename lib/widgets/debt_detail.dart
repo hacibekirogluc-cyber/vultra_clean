@@ -532,34 +532,38 @@ class _DebtDetailPageState extends State<DebtDetailPage> {
   Widget build(BuildContext context) {
     final c = context.vc;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: VTheme.overlay(c),
+      value: VTheme.overlay(VColors.hero),
       child: Scaffold(
         backgroundColor: c.bg,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  VGlassIconButton(icon: VIconsLine.caretLeft, label: context.l10n.back, onTap: () => Navigator.maybePop(context)),
-                  VGlassIconButton(
-                    icon: VIconsLine.pencilSimple,
-                    label: context.l10n.detailEdit,
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onEdit(_debt);
-                    },
-                  ),
-                ]),
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                CardStage(_debt, card: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: BankCardFace(_debt))),
+                Expanded(child: DebtDetailView(debt: _debt, bottomPadding: 32 + MediaQuery.paddingOf(context).bottom)),
+              ],
+            ),
+            SafeArea(
+              bottom: false,
+              child: Theme(
+                data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    VGlassIconButton(icon: VIconsLine.caretLeft, label: context.l10n.back, onTap: () => Navigator.maybePop(context)),
+                    VGlassIconButton(
+                      icon: VIconsLine.pencilSimple,
+                      label: context.l10n.detailEdit,
+                      onTap: () {
+                        Navigator.pop(context);
+                        widget.onEdit(_debt);
+                      },
+                    ),
+                  ]),
+                ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: BankCardFace(_debt)),
-              ),
-              Expanded(child: DebtDetailView(debt: _debt, bottomPadding: 32 + MediaQuery.paddingOf(context).bottom)),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

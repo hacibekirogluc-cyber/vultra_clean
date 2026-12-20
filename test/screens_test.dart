@@ -25,6 +25,7 @@ import 'package:vultra_clean/screens/quick_setup_screen.dart';
 import 'package:vultra_clean/screens/transactions_screen.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
+import 'package:vultra_clean/widgets/month_curve.dart';
 
 /// Ekranları telefon boyutunda açar; taşma ya da hata varsa test düşer.
 /// Görüntüler build/ekranlar klasörüne yazılır. Veriler uydurmadır.
@@ -190,18 +191,20 @@ void main() {
     testWidgets('cüzdan ve açık kart ($mode)', variant: ios, (tester) async {
       await _seed();
       await _open(tester, const HomeScreen(), dark: dark);
-      expect(find.byType(BankCardFace), findsNWidgets(4));
+      expect(find.byType(BankCardFace), findsWidgets);
+      expect(find.byType(MonthCurve), findsOneWidget);
       expect(find.text('Ekstre yükle'), findsOneWidget);
       await _capture(tester, '1_ana_sayfa_$mode');
 
-      // Cebin hemen üstündeki kart: son ödemesi en yakın olan.
-      // Alt kısmı cep örttüğü için görünen üst şeride dokunulur.
-      await tester.tapAt(tester.getTopLeft(find.byType(BankCardFace).last) + const Offset(80, 30));
+      // İlk kart: son ödemesi en yakın olan.
+      await tester.ensureVisible(find.byType(BankCardFace).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BankCardFace).first);
       await tester.pumpAndSettle();
       await _capture(tester, '2_kart_acik_$mode');
       await tester.tap(find.bySemanticsLabel('Geri'));
       await tester.pumpAndSettle();
-      expect(find.byType(BankCardFace), findsNWidgets(4));
+      expect(find.byType(BankCardFace), findsWidgets);
       _noErrors(tester);
     });
 
@@ -303,7 +306,10 @@ void main() {
       addTearDown(() => QuickSetupCard.visible.value = false);
       await _open(tester, const HomeScreen(), dark: dark);
       expect(find.text('Tek tuşla harcama kur'), findsOneWidget);
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await tester.pumpAndSettle();
+      await _capture(tester, '15a_ana_sayfa_orta_$mode');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -520));
       await tester.pumpAndSettle();
       await _capture(tester, '15_ana_sayfa_alt_$mode');
       await _open(tester, const DashboardScreen(), dark: dark);

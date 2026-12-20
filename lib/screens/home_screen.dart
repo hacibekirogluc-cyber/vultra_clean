@@ -20,15 +20,18 @@ import '../theme/app_theme.dart';
 import '../widgets/bank_card.dart';
 import '../widgets/debt_detail.dart';
 import '../widgets/expense_sheet.dart';
+import '../widgets/month_curve.dart';
+import '../widgets/spend_ring.dart';
 import '../widgets/statement_sheet.dart';
 import 'banka_screen.dart';
 import 'profile_screen.dart';
 import 'quick_setup_screen.dart';
 
-/// Ana sayfa: cüzdan.
+/// Ana sayfa.
 ///
-/// Üstte ay sonunda kalan para ve ayın çizgisi; altında cepte üst üste duran
-/// kartlar. Karta dokununca kart yukarı uçar, ayrıntısı açılır.
+/// Üstte ay sonunda kalan para ve ayın eğrisi; altında yana kayan gerçek
+/// kartlar ve renkli kutular. Karta dokununca kart yukarı uçar, sayfa kartın
+/// rengine döner, ayrıntısı açılır.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -37,10 +40,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  /// Cüzdanda görünen en fazla kart ve kartların üst üste binme payı.
-  static const int _maxCards = 5;
-  static const double _step = 58;
-  static const double _trayHeight = 88;
+  /// Ortadaki kartın genişlik payı; yanlarda öbür kartların kenarı görünür.
+  static const double _cardFraction = 0.87;
 
   final Box _incomes = Hive.box('incomes');
   final Box _investments = Hive.box('investments');
@@ -62,6 +63,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _walletKey = GlobalKey();
+  final PageController _cards = PageController(viewportFraction: _cardFraction);
+
+  /// Sayfanın kaydırılma miktarı (üst çubuk için).
+  final ValueNotifier<double> _offset = ValueNotifier(0);
 
   /// Açık kart ve uçuşun başladığı yükseklik.
   String? _openId;
@@ -80,6 +85,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     Finance.debtsRevision.removeListener(_loadDebts);
+    _cards.dispose();
+    _offset.dispose();
     _flight.dispose();
     _open.dispose();
     super.dispose();
@@ -103,15 +110,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- KART AÇMA -----------------------------------------------------------
 
-  void _openCard(Debt d, int index) {
+  Future<void> _openCard(Debt d, int index) async {
     if (_openId != null) return;
+    if (_cards.hasClients && (_cards.page ?? 0).round() != index) {
+      await _cards.animateToPage(index, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+      if (!mounted || _openId != null) return;
+    }
     final wallet = _walletKey.currentContext?.findRenderObject() as RenderBox?;
     final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     if (wallet == null || stack == null) return;
     HapticFeedback.lightImpact();
     setState(() {
       _openId = d.id;
-      _from = wallet.localToGlobal(Offset.zero, ancestor: stack).dy + index * _step;
+      _from = wallet.localToGlobal(Offset.zero, ancestor: stack).dy;
     });
     RootShell.barHidden.value = true;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -143,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (cardId == null || !mounted) return;
     await _loadDebts();
     if (!mounted) return;
-    final cards = _walletCards(DateTime.now());
+    final cards = _byDue(DateTime.now());
     final int i = cards.indexWhere((d) => d.id == cardId);
     if (i < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -160,9 +171,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final int wait = (a.due > 0 && !a.isPaidThisMonth ? 0 : 1) - (b.due > 0 && !b.isPaidThisMonth ? 0 : 1);
       return wait != 0 ? wait : a.nextDue(now).compareTo(b.nextDue(now));
     });
-
-  /// Arkadan öne: son eleman cebin hemen üstündeki kart.
-  List<Debt> _walletCards(DateTime now) => _byDue(now).take(_maxCards).toList().reversed.toList();
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final double assets = Finance.assetsValue(_investments, now.year, now.month, _quotes);
     final double dueNow = _debts.where((d) => d.isDueThisMonth(now)).fold(0.0, (s, d) => s + d.due);
 
-    final cards = _walletCards(now);
+    final cards = _byDue(now);
     final int openIndex = _debts.indexWhere((d) => d.id == _openId);
     final Debt? open = openIndex < 0 ? null : _debts[openIndex];
 
@@ -195,49 +203,60 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (!didPop) _closeCard();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: VTheme.overlay(c),
+        value: VTheme.overlay(VColors.hero),
         child: Material(
           color: c.bg,
           child: Stack(
             key: _stackKey,
             children: [
+              // Aşağı çekince üstte açık renk şerit kalmasın.
+              ValueListenableBuilder<double>(
+                valueListenable: _offset,
+                builder: (context, off, _) => off > 0 ? const SizedBox.shrink() : Container(height: 160 - off, color: VColors.hero.bg),
+              ),
               IgnorePointer(
                 ignoring: _openId != null,
                 child: ExcludeSemantics(
                   excluding: _openId != null,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                    slivers: [
-                      CupertinoSliverRefreshControl(onRefresh: _refresh),
-                      _moving(up: true, child: _hero(l, c, now, top: top, income: income, remaining: remaining, due: dueNow)),
-                      if (cards.isEmpty)
-                        VSliverBox(padding: const EdgeInsets.fromLTRB(16, 22, 16, 0), child: _emptyWallet(l, c))
-                      else
-                        SliverToBoxAdapter(child: _wallet(l, c, now, cards, dueNow)),
-                      _moving(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_debts.length > _maxCards)
-                              TextButton(onPressed: () => RootShell.goTo(3), child: Text(l.homeMoreAccounts(_debts.length - _maxCards))),
-                            ValueListenableBuilder<bool>(
-                              valueListenable: QuickSetupCard.visible,
-                              builder: (context, show, _) => show ? _quickSetupCard(l, c) : const SizedBox.shrink(),
-                            ),
-                            VSectionHeader(l.homeActivity, action: _spending.isEmpty ? null : l.seeAll, onAction: () => RootShell.goTo(2)),
-                            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ledger(l, c)),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                              child: _budget(l, c, now, income: income, cash: split.cash, card: split.card, payments: payments, remaining: remaining, assets: assets),
-                            ),
-                            SizedBox(height: 40 + MediaQuery.paddingOf(context).bottom),
-                          ],
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (n) {
+                      if (n.depth == 0 && n.metrics.axis == Axis.vertical) _offset.value = n.metrics.pixels;
+                      return false;
+                    },
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                      slivers: [
+                        CupertinoSliverRefreshControl(onRefresh: _refresh),
+                        _moving(up: true, child: _hero(l, now, top: top, income: income, remaining: remaining, due: dueNow)),
+                        if (cards.isEmpty)
+                          VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
+                        else
+                          _moving(child: _wallet(l, c, cards)),
+                        _moving(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _board(l, c, now),
+                              ValueListenableBuilder<bool>(
+                                valueListenable: QuickSetupCard.visible,
+                                builder: (context, show, _) => show ? _quickSetupCard(l, c) : const SizedBox.shrink(),
+                              ),
+                              VSectionHeader(l.homeActivity, action: _spending.isEmpty ? null : l.seeAll, onAction: () => RootShell.goTo(2)),
+                              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ledger(l, c)),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                                child: _budget(l, c, now, income: income, cash: split.cash, card: split.card, payments: payments, remaining: remaining, assets: assets),
+                              ),
+                              SizedBox(height: 110 + MediaQuery.paddingOf(context).bottom),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
+              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top),
               if (open != null) ..._openCardLayers(open, top),
               Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
             ],
@@ -265,14 +284,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   List<Widget> _openCardLayers(Debt open, double top) {
-    final double target = top + 64;
+    final double target = top + CardStage.cardTop;
+    final double stage = CardStage.heightFor(top);
+    final double inset = MediaQuery.sizeOf(context).width * (1 - _cardFraction) / 2 + 5;
     return [
+      // Sayfanın üstü kartın rengine döner.
+      AnimatedBuilder(
+        animation: _flight,
+        builder: (context, child) => Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Opacity(opacity: (_flight.value * 1.6).clamp(0.0, 1.0), child: child),
+        ),
+        child: CardStage(open),
+      ),
       AnimatedBuilder(
         animation: _flight,
         builder: (context, child) {
           final double t = _flight.value.clamp(0.0, 1.0);
           return Positioned(
-            top: target + BankCardFace.height + 46 * (1 - t),
+            top: stage + 46 * (1 - t),
             left: 0,
             right: 0,
             bottom: -46 * (1 - t),
@@ -287,33 +319,49 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       AnimatedBuilder(
         animation: _flight,
-        builder: (context, _) {
+        builder: (context, child) {
           final double t = _flight.value;
-          return Positioned(
-            top: _from + (target - _from) * t,
-            left: 16,
-            right: 16,
-            child: GestureDetector(
-              onTap: _closeCard,
-              // Kart cepten çıkar gibi büyür: önce üst şerit, sonra tamamı.
-              child: ClipRect(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  heightFactor: (BankCardFace.strip / BankCardFace.height + t * 2).clamp(0.0, 1.0),
-                  child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: BankCardFace(open, detail: t)),
-                ),
-              ),
-            ),
-          );
+          final double side = math.max(0.0, inset + (16 - inset) * t);
+          return Positioned(top: _from + (target - _from) * t, left: side, right: side, child: child!);
         },
+        child: GestureDetector(
+          onTap: _closeCard,
+          child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: BankCardFace(open)),
+        ),
       ),
     ];
   }
 
   // --- ÜST DÜĞMELER --------------------------------------------------------
 
+  /// Kaydırınca beliren lacivert çubuk: ay sonunda kalan hep görünür.
+  Widget _scrollBar(AppLocalizations l, String label, double value, double top) {
+    const h = VColors.hero;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_offset, _flight]),
+      builder: (context, child) {
+        final double t = ((_offset.value - 70) / 40).clamp(0.0, 1.0) * (1 - _flight.value).clamp(0.0, 1.0);
+        return t == 0 ? const SizedBox.shrink() : Positioned(top: 0, left: 0, right: 0, child: Opacity(opacity: t, child: child));
+      },
+      child: Container(
+        height: top + 60,
+        padding: EdgeInsets.fromLTRB(72, top, 72, 0),
+        color: h.bg.withValues(alpha: 0.97),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: VText.caption(h)),
+            Text(_m.moneyWhole(value.floorToDouble()), style: VText.amount(h, size: 18, weight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _topBar(AppLocalizations l, Debt? open) {
-    return Row(
+    return Theme(
+      data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+      child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         VGlassIconButton(
@@ -327,6 +375,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onTap: open != null ? () => _editOpenCard(open) : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
         ),
       ],
+      ),
     );
   }
 
@@ -339,7 +388,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return l.greetingEvening;
   }
 
-  Widget _hero(AppLocalizations l, VColors c, DateTime now, {required double top, required double income, required double remaining, required double due}) {
+  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double remaining, required double due}) {
+    const h = VColors.hero;
     final bool hasIncome = income > 0;
     final double figure = hasIncome ? remaining : due;
     // Yuvarlama kuruşu 100'e taşımasın diye tutar önce tam kuruşa çevrilir.
@@ -349,60 +399,65 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final int days = DateUtils.getDaysInMonth(now.year, now.month);
     final double perDay = math.max(0.0, remaining) / (days - now.day + 1);
     final String name = Firebase.apps.isEmpty ? '' : (FirebaseAuth.instance.currentUser?.displayName?.split(' ').first ?? '');
+    final Color ink = figure < 0 ? h.danger : h.text;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, top + 8, 20, 0),
+    return VHeroBand(
+      waves: false,
+      padding: EdgeInsets.only(top: top + 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Üst düğmelerin arasında; sayfayla birlikte kayar.
           Container(
             height: 44,
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 72),
             alignment: Alignment.center,
-            child: name.isEmpty ? null : Text('${_greeting(l)}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(c)),
+            child: name.isEmpty ? null : Text('${_greeting(l)}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(h)),
           ),
-          Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(c, color: c.textMuted)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(cents < 0 && cents > -100 ? '-$whole' : whole, style: VText.display(c, size: 52).copyWith(color: figure < 0 ? c.danger : c.text)),
-                Padding(
-                  padding: const EdgeInsets.only(left: 2, top: 7),
-                  child: Text('${_m.isTR ? ',' : '.'}$fraction', style: VText.display(c, size: 24).copyWith(color: figure < 0 ? c.danger : c.text)),
-                ),
-              ],
-            ),
-          ),
-          _monthLine(l, c, now, days),
-          if (hasIncome)
-            Row(children: [
-              Expanded(child: Text(l.homeSpendToday, style: VText.body(c, color: c.textMuted))),
-              Text(_m.moneyWhole(perDay.floorToDouble()), style: VText.amount(c, weight: FontWeight.w600)),
-            ])
-          else
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GestureDetector(
-                onTap: () => RootShell.goTo(1),
-                child: VChip(children: [
-                  Icon(VIcons.plus, size: 14, color: c.accent),
-                  const SizedBox(width: 6),
-                  Text(l.homeAddIncomeHint, style: VText.label(c, color: c.text)),
-                ]),
+          const SizedBox(height: 4),
+          Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(cents < 0 && cents > -100 ? '-$whole' : whole, style: VBoldTile.figure(ink, size: 54)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 2, top: 8),
+                    child: Text('${_m.isTR ? ',' : '.'}$fraction', style: VBoldTile.figure(ink, size: 24)),
+                  ),
+                ],
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          if (hasIncome)
+            VChip(children: [Text(l.homeSpendTodayPill(_m.moneyWhole(perDay.floorToDouble())), style: VText.body(h).copyWith(fontSize: 15))])
+          else
+            GestureDetector(
+              onTap: () => RootShell.goTo(1),
+              child: VChip(children: [
+                Icon(VIcons.plus, size: 14, color: h.accent),
+                const SizedBox(width: 6),
+                Text(l.homeAddIncomeHint, style: VText.body(h).copyWith(fontSize: 15)),
+              ]),
+            ),
+          if (hasIncome) ...[
+            const SizedBox(height: 14),
+            MonthCurve(
+              flow: MonthFlow.of(income: income, spending: _spending.values, debts: _debts, now: now),
+              onTap: _showCalendar,
+            ),
+          ] else
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
         ],
       ),
     );
   }
 
-  /// Ay tek çizgi: geçen günler dolu, ödeme günleri bankanın renginde nokta.
-  Widget _monthLine(AppLocalizations l, VColors c, DateTime now, int days) {
+  /// Gelir girilmemişken ay tek çizgi: geçen günler dolu, ödeme günleri nokta.
+  Widget _monthLine(AppLocalizations l, DateTime now, int days) {
     return Semantics(
       button: true,
       label: l.homePaymentCalendar,
@@ -411,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         onTap: _showCalendar,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          height: 44,
+          height: 60,
           width: double.infinity,
           child: CustomPaint(
             painter: _MonthLinePainter(
@@ -420,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 for (final d in _debts)
                   if (d.isDueThisMonth(now)) ((d.nextDue(now).day - 0.5) / days, cardInk(d.bankName)),
               ],
-              colors: c,
+              colors: VColors.hero,
             ),
           ),
         ),
@@ -428,109 +483,183 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  // --- CÜZDAN --------------------------------------------------------------
+  // --- KARTLAR -------------------------------------------------------------
 
-  Widget _wallet(AppLocalizations l, VColors c, DateTime now, List<Debt> cards, double dueNow) {
-    final double front = (cards.length - 1) * _step;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.15,
-        child: SizedBox(
+  /// Yana kayan kartlar; ilk kart, son ödemesi en yakın olan.
+  Widget _wallet(AppLocalizations l, VColors c, List<Debt> cards) {
+    final bool canUpload = StatementReader.isAvailable;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VSectionHeader(
+          l.homeMyCards,
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
+          action: canUpload ? l.statementUpload : l.addAction,
+          onAction: canUpload ? _upload : () => RootShell.goTo(3),
+        ),
+        SizedBox(
           key: _walletKey,
-          height: front + BankCardFace.strip + _trayHeight,
-          child: AnimatedBuilder(
-            animation: _flight,
-            builder: (context, _) {
-              final double t = _flight.value;
-              final double slide = t * MediaQuery.sizeOf(context).height;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (final (i, d) in cards.indexed)
-                    Positioned(
-                      top: i * _step,
-                      left: 0,
-                      right: 0,
-                      child: Visibility(
-                        visible: d.id != _openId,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: Transform.translate(
-                          offset: Offset(0, slide),
-                          child: GestureDetector(
-                            onTap: () => _openCard(d, i),
-                            child: ClipRect(
-                              clipper: const _StripClipper(),
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                heightFactor: (BankCardFace.strip + 30) / BankCardFace.height,
-                                child: BankCardFace(d, detail: 0),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: front + BankCardFace.strip,
-                    left: -16,
-                    right: -16,
-                    child: Transform.translate(
-                      offset: Offset(0, slide),
-                      child: _tray(l, c, dueNow),
-                    ),
+          height: BankCardFace.height,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: PageView.builder(
+              controller: _cards,
+              clipBehavior: Clip.none,
+              itemCount: cards.length,
+              itemBuilder: (context, i) => AnimatedBuilder(
+                animation: _cards,
+                builder: (context, child) {
+                  final double page = _cards.hasClients && _cards.position.haveDimensions ? (_cards.page ?? 0) : 0;
+                  return Transform.scale(scale: 1 - 0.07 * (page - i).abs().clamp(0.0, 1.0), child: child);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Opacity(
+                    opacity: cards[i].id == _openId ? 0 : 1,
+                    child: GestureDetector(onTap: () => _openCard(cards[i], i), child: BankCardFace(cards[i])),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Kartların girdiği cep: sayfanın zemini, yalnızca üst kenarı belli.
-  Widget _tray(AppLocalizations l, VColors c, double dueNow) {
-    const radius = BorderRadius.vertical(top: Radius.circular(22));
-    return Container(
-      height: _trayHeight,
-      padding: const EdgeInsets.only(top: 0.7),
-      decoration: BoxDecoration(
-        color: c.isDark ? c.borderStrong : c.bg,
-        borderRadius: radius,
-        boxShadow: const [BoxShadow(color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, -5))],
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
-        decoration: BoxDecoration(color: c.bg, borderRadius: radius),
-        child: Row(children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(dueNow > 0 ? l.homeDueThisMonth : l.homeNothingDue, style: VText.label(c))),
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_m.moneyWhole(dueNow), style: VText.display(c, size: 26))),
-              ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 10),
-          StatementReader.isAvailable ? _pill(l.statementUpload, _upload) : _pill(l.addAction, () => RootShell.goTo(3)),
-        ]),
+        ),
+        SizedBox(
+          height: 34,
+          child: cards.length < 2 || cards.length > 9
+              ? null
+              : AnimatedBuilder(
+                  animation: _cards,
+                  builder: (context, _) {
+                    final int page = _cards.hasClients && _cards.position.haveDimensions ? (_cards.page ?? 0).round() : 0;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (int i = 0; i < cards.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == page ? 20 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(color: i == page ? c.text : c.borderStrong, borderRadius: BorderRadius.circular(4)),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  // --- RENKLİ KUTULAR ------------------------------------------------------
+
+  Widget _board(AppLocalizations l, VColors c, DateTime now) {
+    final upcoming = _byDue(now).where((d) => d.due > 0 && !d.isPaidThisMonth).firstOrNull;
+    final month = _spending.values.where((i) {
+      final d = i is Map ? Finance.dateOf(i) : null;
+      return d != null && d.year == now.year && d.month == now.month;
+    });
+    final categories = spendByCategory(month);
+    final small = [
+      if (_spending.isNotEmpty) _weekTile(l, now),
+      if (upcoming != null) _dueTile(l, upcoming, now),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      child: Column(children: [
+        if (small.isNotEmpty)
+          Row(children: [
+            for (final (i, tile) in small.indexed) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: tile)],
+          ]),
+        if (categories.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          VBoldTile(
+            color: c.surface,
+            height: null,
+            padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
+            onTap: () => RootShell.goTo(4),
+            child: SpendRing(categories),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// Son yedi günün harcaması; sağdaki çubuk bugün.
+  Widget _weekTile(AppLocalizations l, DateTime now) {
+    const Color ink = Colors.black;
+    final days = [for (int i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
+    final sums = List<double>.filled(7, 0);
+    for (final item in _spending.values) {
+      final d = item is Map ? Finance.dateOf(item) : null;
+      final int i = d == null ? -1 : days.indexOf(DateTime(d.year, d.month, d.day));
+      if (i >= 0) sums[i] += ((item['amount'] ?? 0) as num).toDouble();
+    }
+    final double top = sums.fold(0.0, (a, b) => math.max(a, b));
+    return VBoldTile(
+      color: VColors.sun,
+      onTap: () => RootShell.goTo(2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.last7Days, maxLines: 1, overflow: TextOverflow.ellipsis, style: VBoldTile.title(ink)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(sums.fold(0.0, (s, v) => s + v)), style: VBoldTile.figure(ink))),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (i, sum) in sums.indexed)
+                Column(children: [
+                  Container(
+                    width: 12,
+                    height: 6 + (top > 0 ? 42 * math.max(0.0, sum) / top : 0),
+                    decoration: BoxDecoration(color: ink.withValues(alpha: i == 6 ? 1 : 0.28), borderRadius: BorderRadius.circular(5)),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(DateFormat('EEEEE', context.dateLocale).format(days[i]), style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: ink)),
+                ]),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _pill(String label, VoidCallback onTap) => ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-        ),
-        onPressed: onTap,
-        child: Text(label, style: const TextStyle(fontSize: 15, letterSpacing: -0.2)),
-      );
+  /// Sıradaki ödemeye kalan gün, bankanın renginde.
+  Widget _dueTile(AppLocalizations l, Debt d, DateTime now) {
+    const Color ink = Colors.white;
+    final due = d.nextDue(now);
+    final int left = DateTime(due.year, due.month, due.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    return VBoldTile(
+      color: cardInk(d.bankName),
+      onTap: () => openDebtDetail(context, d),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(d.bankName, maxLines: 1, overflow: TextOverflow.ellipsis, style: VBoldTile.title(ink)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: left > 1
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$left', style: VBoldTile.figure(ink, size: 60)),
+                        const SizedBox(width: 5),
+                        Text(l.daysLeftUnit, style: VBoldTile.title(ink)),
+                      ],
+                    )
+                  : Text(whenLabel(l, due, now), style: VBoldTile.figure(ink, size: 34)),
+            ),
+          ),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(d.due), style: VBoldTile.figure(ink, size: 20))),
+        ],
+      ),
+    );
+  }
 
   Widget _emptyWallet(AppLocalizations l, VColors c) {
     final bool canUpload = StatementReader.isAvailable;
@@ -539,20 +668,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Column(
         children: [
           SizedBox(
-            height: 104,
-            width: 190,
+            height: 164,
+            width: 216,
             child: Stack(children: [
               for (final (i, color) in const [Color(0xFFC01722), Color(0xFF1D4C9E), Color(0xFF006B45)].indexed)
                 Positioned(
-                  top: i * 22.0,
-                  left: (2 - i) * 7.0,
-                  right: (2 - i) * 7.0,
-                  height: 60,
+                  top: i * 24.0,
+                  left: (2 - i) * 8.0,
+                  right: (2 - i) * 8.0,
+                  height: 112,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(9),
-                      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, -1))],
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: const [BoxShadow(color: Color(0x3D000000), blurRadius: 10, offset: Offset(0, -1))],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: CustomPaint(painter: CardArt(color, i * 2.0), size: Size.infinite),
                     ),
                   ),
                 ),
@@ -812,17 +944,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       },
     );
   }
-}
-
-/// Kartın yalnızca altını keser; üst ve yan gölgesi görünür kalır.
-class _StripClipper extends CustomClipper<Rect> {
-  const _StripClipper();
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(-30, -30, size.width + 30, size.height);
-
-  @override
-  bool shouldReclip(_StripClipper old) => false;
 }
 
 class _MonthLinePainter extends CustomPainter {

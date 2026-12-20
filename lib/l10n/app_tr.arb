@@ -981,5 +981,13 @@
   "updateBody": "Vultra'nın yeni sürümü App Store'da. Kayıtların olduğu gibi kalır.",
   "updateAction": "App Store'da güncelle",
   "detailInfo": "Hesap bilgileri",
-  "interestRateLabel": "Faiz oranı"
+  "interestRateLabel": "Faiz oranı",
+  "homeSpendTodayPill": "Bugün {amount} harcayabilirsin",
+  "@homeSpendTodayPill": {"placeholders": {"amount": {"type": "String"}}},
+  "homeMyCards": "Kartlarım",
+  "daysLeftUnit": "gün kaldı",
+  "last7Days": "Son 7 gün",
+  "spentLabel": "Harcanan",
+  "curveToday": "Bugün {amount}",
+  "@curveToday": {"placeholders": {"amount": {"type": "String"}}}
 }

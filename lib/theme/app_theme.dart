@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
@@ -10,10 +11,9 @@ export 'vicons.dart';
 
 /// Vultra tasarım sistemi: "Cüzdan", açık ve koyu görünüm.
 ///
-/// Zemin, yazı ve düğmeler siyah, beyaz, gri; renk yalnızca banka kartlarından,
-/// kategori simgelerinden ve bağlantılardan (accent) gelir. Geçiş rengi, ışık ve
-/// kart gölgesi yok. Üst düğmeler ve alt menü buzlu cam.
-/// Kaydırınca başlık iOS'taki gibi buzlu cam çubuğa dönüşür.
+/// Her sayfa lacivert bir üst bölümle ([VHeroBand]) açılır; altında açık zemin,
+/// renkli kutular ([VBoldTile]) ve gerçek kart görünümünde hesaplar durur.
+/// Üst düğmeler ve alt menü buzlu cam; kaydırınca başlık lacivert çubuğa döner.
 /// Yazı tipi Apple'ın sistem yazı tipi (SF Pro): indirme yok, en akıcısı.
 ///
 /// Ekranlar renk yazmaz; her şey `context.vc` üzerinden okunur.
@@ -151,6 +151,41 @@ class VColors extends ThemeExtension<VColors> {
     glassEdge: Color(0x1FFFFFFF),
     track: Color(0xFF3A3A3C),
   );
+
+  /// Lacivert üst bölüm: iki görünümde de aynı, üstünde her şey beyaz.
+  static const hero = VColors(
+    isDark: true,
+    bg: Color(0xFF0D1B3E),
+    surface: Color(0x26FFFFFF),
+    surfaceAlt: Color(0x26FFFFFF),
+    raised: Color(0xFF16264F),
+    border: Color(0x33FFFFFF),
+    borderStrong: Color(0x59FFFFFF),
+    text: Color(0xFFFFFFFF),
+    textMuted: Color(0xFFBAC4DC),
+    textSubtle: Color(0xFF9AA7C6),
+    accent: Color(0xFF8CBBFF),
+    accentSoft: Color(0x338CBBFF),
+    onAccent: Color(0xFF0D1B3E),
+    action: Color(0xFFFFFFFF),
+    onAction: Color(0xFF0D1B3E),
+    success: Color(0xFF5FE08A),
+    successSoft: Color(0x335FE08A),
+    warning: Color(0xFFFFC531),
+    warningSoft: Color(0x33FFC531),
+    danger: Color(0xFFFF8F88),
+    dangerSoft: Color(0x33FF8F88),
+    shadow: [],
+    buttonRadius: 26,
+    glass: Color(0x2BFFFFFF),
+    glassEdge: Color(0x40FFFFFF),
+    track: Color(0x38FFFFFF),
+  );
+
+  /// Renkli kutuların zeminleri; sarıda yazı siyah, diğerlerinde beyaz.
+  static const Color sun = Color(0xFFFFC531);
+  static const Color leaf = Color(0xFF0B7A50);
+  static const Color brick = Color(0xFFC23A2B);
 
   /// Kart: düz yüzey.
   BoxDecoration card({double radius = VRadius.card, Color? color}) => BoxDecoration(
@@ -562,9 +597,10 @@ class _VPageState extends State<VPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.vc;
+    const h = VColors.hero;
     final double top = MediaQuery.paddingOf(context).top;
 
-    final Widget heading = Padding(
+    final Widget heading = VHeroBand(
       padding: EdgeInsets.fromLTRB(20, top + 10, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,14 +624,14 @@ class _VPageState extends State<VPage> {
                           widget.overline!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.1, color: c.textMuted),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.1, color: h.textMuted),
                         ),
                       ),
                     Text(
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: c.text),
+                      style: TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: h.text),
                     ),
                   ],
                 ),
@@ -608,17 +644,22 @@ class _VPageState extends State<VPage> {
             // Sağ kenarı başlıkla aynı hizada biter.
             Padding(padding: const EdgeInsets.only(right: 4), child: widget.header!),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
         ],
       ),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: VTheme.overlay(c),
+      value: VTheme.overlay(h),
       child: Material(
         color: c.bg,
         child: Stack(
           children: [
+            // Aşağı çekince üstte açık renk şerit kalmasın.
+            ValueListenableBuilder<double>(
+              valueListenable: _offset,
+              builder: (context, off, _) => off > 0 ? const SizedBox.shrink() : Container(height: 120 - off, color: h.bg),
+            ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: CustomScrollView(
@@ -664,7 +705,7 @@ class _FrostedBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.vc;
+    const c = VColors.hero;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -672,8 +713,7 @@ class _FrostedBar extends StatelessWidget {
           height: top + 46,
           padding: EdgeInsets.only(top: top),
           decoration: BoxDecoration(
-            color: c.bg.withValues(alpha: 0.74),
-            border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
+            color: c.bg.withValues(alpha: 0.86),
           ),
           child: Stack(
             alignment: Alignment.center,
@@ -689,6 +729,124 @@ class _FrostedBar extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lacivert üst bölüm ve altındaki yuvarlak köşeli açık sayfa. İçindeki
+/// parçalar `context.vc` ile [VColors.hero] renklerini alır.
+class VHeroBand extends StatelessWidget {
+  const VHeroBand({super.key, required this.child, this.padding = EdgeInsets.zero, this.waves = true});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool waves;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content = Padding(padding: padding, child: SizedBox(width: double.infinity, child: child));
+    return ColoredBox(
+      color: VColors.hero.bg,
+      child: Column(
+        children: [
+          Theme(
+            data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+            child: waves ? CustomPaint(painter: const VWavePainter(seed: 1.6, strength: 0.5), isComplex: true, child: content) : content,
+          ),
+          const VSheetEdge(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Renkli bölümün altına giren açık sayfanın yuvarlak üst kenarı.
+class VSheetEdge extends StatelessWidget {
+  const VSheetEdge({super.key});
+
+  static const double height = 26;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: context.vc.bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(height)),
+        ),
+      );
+}
+
+/// Banka kartlarındaki ince çizgili dalga deseni.
+void paintWaves(Canvas canvas, Size size, {double seed = 0, double strength = 1}) {
+  final double kx = size.width / 318, ky = size.height / 200;
+  final paint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.7;
+  for (int j = 0; j < 34; j++) {
+    final path = Path();
+    for (double x = -8; x <= 328; x += 8) {
+      final double y = 100 + math.sin(x / 58 + seed + j * 0.055) * (62 - j * 1.1) + math.cos(x / 31 + j * 0.09) * (9 + j * 0.35) + j * 1.6;
+      x < 0 ? path.moveTo(x * kx, y * ky) : path.lineTo(x * kx, y * ky);
+    }
+    canvas.drawPath(path, paint..color = Colors.white.withValues(alpha: (0.05 + 0.006 * j) * strength));
+  }
+}
+
+class VWavePainter extends CustomPainter {
+  const VWavePainter({this.seed = 0, this.strength = 1});
+
+  final double seed;
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    paintWaves(canvas, size, seed: seed, strength: strength);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(VWavePainter old) => old.seed != seed || old.strength != strength;
+}
+
+/// Canlı renkli kutu: tek bilgi, büyük rakam.
+class VBoldTile extends StatelessWidget {
+  const VBoldTile({super.key, required this.color, required this.child, this.onTap, this.height = 164, this.padding = const EdgeInsets.all(16)});
+
+  final Color color;
+  final Widget child;
+  final VoidCallback? onTap;
+  final double? height;
+  final EdgeInsetsGeometry padding;
+
+  /// Zeminin üstünde okunan yazı rengi.
+  static Color inkOn(Color color) => color.computeLuminance() > 0.4 ? Colors.black : Colors.white;
+
+  static TextStyle title(Color ink) => TextStyle(fontSize: 15, height: 1.25, letterSpacing: -0.2, fontWeight: FontWeight.w600, color: ink);
+
+  static TextStyle figure(Color ink, {double size = 30}) => TextStyle(
+        fontSize: size,
+        height: 1.12,
+        letterSpacing: -size * 0.032,
+        fontWeight: FontWeight.w700,
+        color: ink,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(height: height, width: double.infinity, child: Padding(padding: padding, child: child)),
         ),
       ),
     );
@@ -956,7 +1114,7 @@ class VSegmented<T> extends StatelessWidget {
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
-                    color: values[i] == selected ? (c.isDark ? const Color(0xFF636366) : c.surface) : c.surfaceAlt.withValues(alpha: 0),
+                    color: values[i] == selected ? (identical(c, VColors.hero) ? const Color(0x47FFFFFF) : (c.isDark ? const Color(0xFF636366) : c.surface)) : c.surfaceAlt.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: values[i] == selected ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 2))] : null,
                   ),

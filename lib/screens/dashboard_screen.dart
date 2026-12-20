@@ -103,6 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildHeroFigures(double inc, double inv) {
     final l = context.l10n;
+    const c = VColors.hero;
     final double ratio = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
     Widget fig(String label, double value) => Expanded(
           child: Column(
@@ -139,6 +140,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Önceki iki yıl, bu yıl ve gelecek yıl.
     final int thisYear = DateTime.now().year;
     final List<int> years = [for (int y = thisYear - 2; y <= thisYear + 1; y++) y];
+    const c = VColors.hero;
     return PopupMenuButton<int>(
       onSelected: (y) => setState(() => _selectedYear = y),
       itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),

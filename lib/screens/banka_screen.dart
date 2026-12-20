@@ -152,7 +152,9 @@ class _BankaScreenState extends State<BankaScreen> {
       overline: l.debtsOverline,
       onRefresh: _loadFromDisk,
       trailing: VGlassIconButton(icon: VIconsLine.plus, label: l.addAction, onTap: _startAddAccount),
-      header: Column(
+      header: Builder(builder: (context) {
+        final c = context.vc;
+        return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(l.homeTotalDebt, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
@@ -178,7 +180,8 @@ class _BankaScreenState extends State<BankaScreen> {
             onChanged: (v) => setState(() => _segment = v),
           ),
         ],
-      ),
+      );
+      }),
       slivers: [
         if (items.isEmpty)
           VSliverBox(
