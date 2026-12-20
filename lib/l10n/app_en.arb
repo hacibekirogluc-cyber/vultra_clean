@@ -652,6 +652,7 @@
   "daysLeftUnit": "days left",
   "last7Days": "Last 7 days",
   "spentLabel": "Spent",
-  "curveToday": "Today {amount}",
-  "@curveToday": {"placeholders": {"amount": {"type": "String"}}}
+  "summaryIncome": "{month} income",
+  "@summaryIncome": {"placeholders": {"month": {"type": "String"}}},
+  "summaryDue": "Due"
 }

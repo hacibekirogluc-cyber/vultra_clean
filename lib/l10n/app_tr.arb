@@ -988,6 +988,7 @@
   "daysLeftUnit": "gün kaldı",
   "last7Days": "Son 7 gün",
   "spentLabel": "Harcanan",
-  "curveToday": "Bugün {amount}",
-  "@curveToday": {"placeholders": {"amount": {"type": "String"}}}
+  "summaryIncome": "{month} geliri",
+  "@summaryIncome": {"placeholders": {"month": {"type": "String"}}},
+  "summaryDue": "Ödenecek"
 }

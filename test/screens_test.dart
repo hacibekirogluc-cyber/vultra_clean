@@ -25,7 +25,7 @@ import 'package:vultra_clean/screens/quick_setup_screen.dart';
 import 'package:vultra_clean/screens/transactions_screen.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
-import 'package:vultra_clean/widgets/month_curve.dart';
+import 'package:vultra_clean/widgets/month_summary.dart';
 
 /// Ekranları telefon boyutunda açar; taşma ya da hata varsa test düşer.
 /// Görüntüler build/ekranlar klasörüne yazılır. Veriler uydurmadır.
@@ -192,7 +192,7 @@ void main() {
       await _seed();
       await _open(tester, const HomeScreen(), dark: dark);
       expect(find.byType(BankCardFace), findsWidgets);
-      expect(find.byType(MonthCurve), findsOneWidget);
+      expect(find.byType(MonthSummary), findsOneWidget);
       expect(find.text('Ekstre yükle'), findsOneWidget);
       await _capture(tester, '1_ana_sayfa_$mode');
 

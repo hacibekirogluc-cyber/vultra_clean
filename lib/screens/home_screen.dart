@@ -21,7 +21,7 @@ import '../theme/app_theme.dart';
 import '../widgets/bank_card.dart';
 import '../widgets/debt_detail.dart';
 import '../widgets/expense_sheet.dart';
-import '../widgets/month_curve.dart';
+import '../widgets/month_summary.dart';
 import '../widgets/spend_ring.dart';
 import '../widgets/statement_sheet.dart';
 import 'banka_screen.dart';
@@ -239,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         CupertinoSliverRefreshControl(onRefresh: _refresh),
                         _moving(
                           up: true,
-                          child: VMeasure(onHeight: (v) => _heroH.value = v, child: _hero(l, now, cards, top: top, income: income, remaining: remaining, due: dueNow)),
+                          child: VMeasure(onHeight: (v) => _heroH.value = v, child: _hero(l, now, top: top, income: income, cash: split.cash, remaining: remaining, due: dueNow)),
                         ),
                         if (cards.isEmpty)
                           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
@@ -258,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ledger(l, c)),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                                child: _budget(l, c, now, income: income, cash: split.cash, card: split.card, payments: payments, remaining: remaining, assets: assets),
+                                child: _budget(l, c, now, income: income, cash: split.cash, card: split.card, payments: payments, assets: assets),
                               ),
                               SizedBox(height: 110 + MediaQuery.paddingOf(context).bottom),
                             ],
@@ -425,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return l.greetingEvening;
   }
 
-  Widget _hero(AppLocalizations l, DateTime now, List<Debt> cards, {required double top, required double income, required double remaining, required double due}) {
+  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double cash, required double remaining, required double due}) {
     const h = VColors.hero;
     final bool hasIncome = income > 0;
     final double figure = hasIncome ? remaining : due;
@@ -480,14 +480,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ]),
             ),
           if (hasIncome) ...[
-            const SizedBox(height: 14),
-            Builder(builder: (context) {
-              final flow = MonthFlow.of(income: income, spending: _spending.values, debts: _debts, now: now);
-              return AnimatedBuilder(
-                animation: _cards,
-                builder: (context, _) => MonthCurve(flow: flow, onTap: _showCalendar, tint: VGlow.baseOf(_glowColor(cards))),
-              );
-            }),
+            const SizedBox(height: 30),
+            MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _debts, now: now), month: now, onTap: _showCalendar),
+            const SizedBox(height: 26),
           ] else
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
         ],
@@ -786,41 +781,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- AY ÖZETİ ------------------------------------------------------------
 
+  /// Gelir varken ayın hesabı en üstte durur; burada yalnız kart notu ve toplamlar kalır.
   Widget _budget(AppLocalizations l, VColors c, DateTime now,
-      {required double income, required double cash, required double card, required double payments, required double remaining, required double assets}) {
+      {required double income, required double cash, required double card, required double payments, required double assets}) {
     final String month = capFirst(DateFormat('MMMM', context.dateLocale).format(now), context.dateLocale);
     final bool hasIncome = income > 0;
+    final bool totals = assets > 0 || _totalDebt > 0;
+    if (hasIncome && card <= 0 && !totals) return const SizedBox.shrink();
     return VCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Expanded(child: Text(l.homeBudgetTitle(month), style: VText.heading(c))),
-            if (hasIncome) Text(l.homeBudgetIncome(_m.moneyWhole(income)), style: VText.label(c)),
-          ]),
-          if (hasIncome) ...[
-            const SizedBox(height: 12),
-            VMeter(height: 10, parts: [(cash / income, c.accent), (payments / income, c.warning)]),
-          ],
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: _legend(c, c.accent, l.homeSpendingCash, cash)),
-            const SizedBox(width: 8),
-            Expanded(child: _legend(c, c.warning, l.legendDebts, payments)),
-            if (hasIncome) ...[
-              const SizedBox(width: 8),
-              Expanded(child: _legend(c, c.track, l.legendLeft, math.max(0.0, remaining))),
-            ],
-          ]),
-          if (card > 0) ...[
+          if (!hasIncome) ...[
+            Text(l.homeBudgetTitle(month), style: VText.heading(c)),
             const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: _legend(c, c.accent, l.homeSpendingCash, cash)),
+              const SizedBox(width: 8),
+              Expanded(child: _legend(c, c.warning, l.legendDebts, payments)),
+            ]),
+          ],
+          if (card > 0) ...[
+            if (!hasIncome) const SizedBox(height: 14),
             Text(l.homeCardSpendNote(_m.moneyWhole(card)), style: VText.label(c)),
           ],
-          if (assets > 0 || _totalDebt > 0) ...[
-            const SizedBox(height: 14),
-            Divider(color: c.border),
-            const SizedBox(height: 12),
+          if (totals) ...[
+            if (!hasIncome || card > 0) ...[
+              const SizedBox(height: 14),
+              Divider(color: c.border),
+              const SizedBox(height: 12),
+            ],
             _total(c, l.homeTotalDebt, _totalDebt, () => RootShell.goTo(3)),
             if (assets > 0) ...[const SizedBox(height: 10), _total(c, l.homeNetWorth, assets - _totalDebt, () => RootShell.goTo(1))],
           ],
