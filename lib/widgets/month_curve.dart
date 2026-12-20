@@ -218,7 +218,6 @@ class _CurvePainter extends CustomPainter {
     if (seen > tx) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(tx, 0, seen, size.height));
-      canvas.drawPath(area, Paint()..color = const Color(0x0DFFFFFF));
       final dots = Paint()..color = const Color(0xBFFFFFFF);
       for (final metric in curve.computeMetrics()) {
         for (double at = 0; at < metric.length; at += 7) {
@@ -274,7 +273,7 @@ class _CurvePainter extends CustomPainter {
     // yazıya ve noktaya değmeyen ilk yere yazılır, yer yoksa yazılmaz.
     for (final (i, c) in pucks.indexed) {
       final tp = _layout(amounts[i], size: 12, color: a(const Color(0xE6FFFFFF)));
-      final double gap = _puck + 5;
+      final double gap = _puck + 6;
       final List<Offset> spots = [
         Offset(c.dx + gap, c.dy + 4),
         Offset(c.dx - gap - tp.width, c.dy + 4),
@@ -285,7 +284,7 @@ class _CurvePainter extends CustomPainter {
       for (final spot in spots) {
         final Rect box = spot & tp.size;
         if (box.left < 6 || box.right > w - 6 || box.bottom > base + 6) continue;
-        if (taken.any((r) => r.overlaps(box.inflate(3)))) continue;
+        if (taken.any((r) => r.overlaps(box.inflate(1)))) continue;
         tp.paint(canvas, spot);
         taken.add(box);
         break;

@@ -309,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
         child: Column(children: [
           CardStage(open),
-          Expanded(child: ColoredBox(color: context.vc.bg)),
+          Expanded(child: ColoredBox(color: context.vc.bg, child: const SizedBox.expand())),
         ]),
       ),
       AnimatedBuilder(
