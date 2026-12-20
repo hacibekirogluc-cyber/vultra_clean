@@ -129,8 +129,14 @@ Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(3
   await tester.pumpAndSettle();
 }
 
+/// Hata varsa hangi satırdan geldiğini de yazar.
+void _noErrors(WidgetTester tester) {
+  final Object? e = tester.takeException();
+  expect(e, isNull, reason: e is FlutterError ? e.toStringDeep() : null);
+}
+
 Future<void> _capture(WidgetTester tester, String name) async {
-  expect(tester.takeException(), isNull);
+  _noErrors(tester);
   if (!_save) return;
   await tester.runAsync(() async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shot));
@@ -169,7 +175,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Geri'));
       await tester.pumpAndSettle();
       expect(find.byType(BankCardFace), findsNWidgets(4));
-      expect(tester.takeException(), isNull);
+      _noErrors(tester);
     });
 
     testWidgets('borçlar ve kart ayrıntısı ($mode)', variant: ios, (tester) async {
@@ -188,7 +194,7 @@ void main() {
       final paid = (await DebtStore.load()).firstWhere((d) => d.id == 'g');
       expect(paid.paidAmount, 2850);
       expect(paid.amount, 11400);
-      expect(tester.takeException(), isNull);
+      _noErrors(tester);
     });
 
     testWidgets('analiz ($mode)', variant: ios, (tester) async {
@@ -238,7 +244,7 @@ void main() {
       expect(Hive.box('spending').length, 2);
       expect((await DebtStore.load()).single.amount, 2500);
       expect(find.text('2 harcama eklendi'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      _noErrors(tester);
     });
   }
 

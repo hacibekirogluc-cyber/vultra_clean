@@ -1092,7 +1092,8 @@ class VMeter extends StatelessWidget {
             final children = <Widget>[];
             for (final (ratio, color) in parts) {
               final double r = ratio.clamp(0.0, 1.0 - used);
-              final double w = r * box.maxWidth;
+              // Aradaki 2 piksellik boşluklar çubuğu taşırmasın.
+              final double w = r * (box.maxWidth - 2 * (parts.length - 1));
               if (w <= 0.5) continue;
               used += r;
               if (children.isNotEmpty) children.add(const SizedBox(width: 2));
