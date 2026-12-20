@@ -43,7 +43,7 @@ jobs:
 
       - name: Test
         id: test
-        if: steps.pub.outcome == 'success'
+        if: always() && steps.pub.outcome == 'success'
         run: |
           set -o pipefail
           flutter test --reporter expanded 2>&1 | tee test.txt

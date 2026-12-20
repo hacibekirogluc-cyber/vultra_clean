@@ -5,7 +5,6 @@ import '../banks.dart';
 import '../debt.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
-import '../theme/app_theme.dart';
 
 export '../banks.dart' show cardInk;
 
