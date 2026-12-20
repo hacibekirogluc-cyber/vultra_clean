@@ -149,6 +149,7 @@ class _BankaScreenState extends State<BankaScreen> {
 
     return VPage(
       title: l.navAccounts,
+      glow: items.isEmpty ? VGlow.brand : cardInk(items.first.bankName),
       overline: l.debtsOverline,
       onRefresh: _loadFromDisk,
       trailing: VGlassIconButton(icon: VIconsLine.plus, label: l.addAction, onTap: _startAddAccount),

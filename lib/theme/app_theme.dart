@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 
 import 'vicons.dart';
@@ -11,9 +12,9 @@ export 'vicons.dart';
 
 /// Vultra tasarım sistemi: "Cüzdan", açık ve koyu görünüm.
 ///
-/// Her sayfa lacivert bir üst bölümle ([VHeroBand]) açılır; altında açık zemin,
+/// Her sayfa renkli bir üst bölümle ([VHeroBand], arkasında [VGlow]) açılır; renk açık zemine çizgisiz akar,
 /// renkli kutular ([VBoldTile]) ve gerçek kart görünümünde hesaplar durur.
-/// Üst düğmeler ve alt menü buzlu cam; kaydırınca başlık lacivert çubuğa döner.
+/// Üst düğmeler ve alt menü buzlu cam; kaydırınca başlık rengin koyu tonunda çubuğa döner.
 /// Yazı tipi Apple'ın sistem yazı tipi (SF Pro): indirme yok, en akıcısı.
 ///
 /// Ekranlar renk yazmaz; her şey `context.vc` üzerinden okunur.
@@ -152,7 +153,7 @@ class VColors extends ThemeExtension<VColors> {
     track: Color(0xFF3A3A3C),
   );
 
-  /// Lacivert üst bölüm: iki görünümde de aynı, üstünde her şey beyaz.
+  /// Renkli üst bölüm (kart ışığı): iki görünümde de aynı, üstünde her şey beyaz.
   static const hero = VColors(
     isDark: true,
     bg: Color(0xFF0D1B3E),
@@ -162,10 +163,10 @@ class VColors extends ThemeExtension<VColors> {
     border: Color(0x33FFFFFF),
     borderStrong: Color(0x59FFFFFF),
     text: Color(0xFFFFFFFF),
-    textMuted: Color(0xFFBAC4DC),
-    textSubtle: Color(0xFF9AA7C6),
-    accent: Color(0xFF8CBBFF),
-    accentSoft: Color(0x338CBBFF),
+    textMuted: Color(0xC7FFFFFF),
+    textSubtle: Color(0x99FFFFFF),
+    accent: Color(0xFFFFFFFF),
+    accentSoft: Color(0x33FFFFFF),
     onAccent: Color(0xFF0D1B3E),
     action: Color(0xFFFFFFFF),
     onAction: Color(0xFF0D1B3E),
@@ -554,6 +555,8 @@ class VPage extends StatefulWidget {
     this.onRefresh,
     this.showBack = false,
     this.bottomPadding = 120,
+    this.glow = VGlow.brand,
+    this.glowTail = 240,
   });
 
   final String title;
@@ -576,16 +579,25 @@ class VPage extends StatefulWidget {
   /// Alttaki yüzen menünün arkasında içerik kalmasın diye boşluk.
   final double bottomPadding;
 
+  /// Üst bölümün rengi; sayfa zeminine çizgisiz akar.
+  final Color glow;
+
+  /// Rengin, başlığın altında zemine aktığı yükseklik. İlk içerik yazıysa
+  /// kısa tutulur.
+  final double glowTail;
+
   @override
   State<VPage> createState() => _VPageState();
 }
 
 class _VPageState extends State<VPage> {
   final ValueNotifier<double> _offset = ValueNotifier(0);
+  final ValueNotifier<double> _heroH = ValueNotifier(0);
 
   @override
   void dispose() {
     _offset.dispose();
+    _heroH.dispose();
     super.dispose();
   }
 
@@ -655,10 +667,26 @@ class _VPageState extends State<VPage> {
         color: c.bg,
         child: Stack(
           children: [
-            // Aşağı çekince üstte açık renk şerit kalmasın.
-            ValueListenableBuilder<double>(
-              valueListenable: _offset,
-              builder: (context, off, _) => off > 0 ? const SizedBox.shrink() : Container(height: 120 - off, color: h.bg),
+            // Başlığın arkasındaki renk; içerikle birlikte kayar.
+            AnimatedBuilder(
+              animation: Listenable.merge([_offset, _heroH]),
+              builder: (context, _) {
+                final double solid = math.max(top + 120, _heroH.value - 24);
+                final double off = _offset.value;
+                if (off > solid + widget.glowTail) return const SizedBox.shrink();
+                return Positioned(
+                  top: -off - VGlow.lead,
+                  left: 0,
+                  right: 0,
+                  // Renk değişince (bölme seçimi) yumuşakça geçer.
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: widget.glow),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOut,
+                    builder: (context, color, _) => VGlow(color: color ?? widget.glow, solid: solid, tail: widget.glowTail),
+                  ),
+                );
+              },
             ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
@@ -666,7 +694,7 @@ class _VPageState extends State<VPage> {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 slivers: [
                   if (widget.onRefresh != null) CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
-                  SliverToBoxAdapter(child: heading),
+                  SliverToBoxAdapter(child: VMeasure(onHeight: (v) => _heroH.value = v, child: heading)),
                   ...widget.slivers,
                   SliverToBoxAdapter(child: SizedBox(height: widget.bottomPadding + MediaQuery.paddingOf(context).bottom)),
                 ],
@@ -684,7 +712,7 @@ class _VPageState extends State<VPage> {
                   right: 0,
                   child: Opacity(
                     opacity: t,
-                    child: _FrostedBar(title: widget.title, top: top, showBack: widget.showBack),
+                    child: _FrostedBar(title: widget.title, top: top, showBack: widget.showBack, color: widget.glow),
                   ),
                 );
               },
@@ -697,11 +725,12 @@ class _VPageState extends State<VPage> {
 }
 
 class _FrostedBar extends StatelessWidget {
-  const _FrostedBar({required this.title, required this.top, required this.showBack});
+  const _FrostedBar({required this.title, required this.top, required this.showBack, required this.color});
 
   final String title;
   final double top;
   final bool showBack;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -713,7 +742,7 @@ class _FrostedBar extends StatelessWidget {
           height: top + 46,
           padding: EdgeInsets.only(top: top),
           decoration: BoxDecoration(
-            color: c.bg.withValues(alpha: 0.86),
+            color: VGlow.deepOf(color).withValues(alpha: 0.88),
           ),
           child: Stack(
             alignment: Alignment.center,
@@ -735,47 +764,148 @@ class _FrostedBar extends StatelessWidget {
   }
 }
 
-/// Lacivert üst bölüm ve altındaki yuvarlak köşeli açık sayfa. İçindeki
-/// parçalar `context.vc` ile [VColors.hero] renklerini alır.
+/// Renkli üst bölümün içeriği: arkasında [VGlow] durur, içindeki parçalar
+/// `context.vc` ile [VColors.hero] renklerini (beyaz yazı) alır.
 class VHeroBand extends StatelessWidget {
-  const VHeroBand({super.key, required this.child, this.padding = EdgeInsets.zero, this.waves = true});
+  const VHeroBand({super.key, required this.child, this.padding = EdgeInsets.zero});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final bool waves;
 
   @override
   Widget build(BuildContext context) {
-    final Widget content = Padding(padding: padding, child: SizedBox(width: double.infinity, child: child));
-    return ColoredBox(
-      color: VColors.hero.bg,
-      child: Column(
-        children: [
-          Theme(
-            data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
-            child: waves ? CustomPaint(painter: const VWavePainter(seed: 1.6, strength: 0.5), isComplex: true, child: content) : content,
-          ),
-          const VSheetEdge(),
-        ],
+    return Theme(
+      data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+      child: Padding(padding: padding, child: SizedBox(width: double.infinity, child: child)),
+    );
+  }
+}
+
+/// Kart ışığı: üstte koyu, ortada rengin kendisi, altta sayfa zeminine
+/// çizgisiz akan zemin. Sağ üstte ve solda yumuşak ışık.
+class VGlow extends StatelessWidget {
+  const VGlow({super.key, required this.color, required this.solid, this.tail = 240});
+
+  /// Ana renk (kartın ya da sayfanın rengi).
+  final Color color;
+
+  /// Rengin tam olduğu yükseklik ([lead] hariç).
+  final double solid;
+
+  /// Rengin zemine aktığı yükseklik.
+  final double tail;
+
+  /// Aşağı çekince görünen, üstteki koyu pay.
+  static const double lead = 400;
+
+  /// Uygulamanın kendi mavisi: kartsız sayfalarda.
+  static const Color brand = Color(0xFF2456C2);
+
+  /// Beyaz yazının okunacağı kadar koyulaştırılmış ana renk.
+  static Color baseOf(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness(math.min(hsl.lightness, 0.44)).toColor();
+  }
+
+  /// En üstteki koyu ton.
+  static Color deepOf(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness(math.min(hsl.lightness, 0.44) * 0.42).toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vc;
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size(double.infinity, lead + solid + tail),
+          painter: _GlowPainter(color: color, bg: c.bg, dark: c.isDark, solid: solid, tail: tail),
+        ),
       ),
     );
   }
 }
 
-/// Renkli bölümün altına giren açık sayfanın yuvarlak üst kenarı.
-class VSheetEdge extends StatelessWidget {
-  const VSheetEdge({super.key});
+class _GlowPainter extends CustomPainter {
+  const _GlowPainter({required this.color, required this.bg, required this.dark, required this.solid, required this.tail});
 
-  static const double height = 26;
+  final Color color;
+  final Color bg;
+  final bool dark;
+  final double solid;
+  final double tail;
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: context.vc.bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(height)),
-        ),
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width, total = VGlow.lead + solid + tail;
+    final hsl = HSLColor.fromColor(color);
+    final Color base = VGlow.baseOf(color), deep = VGlow.deepOf(color);
+    final double top = VGlow.lead, end = top + solid;
+    // Zemine akış: açıkta rengin açık tonlarından, koyuda karanlığa.
+    final List<Color> flow = dark
+        ? [Color.lerp(base, bg, 0.3)!, Color.lerp(base, bg, 0.62)!, Color.lerp(base, bg, 0.86)!]
+        : [
+            hsl.withSaturation(math.min(hsl.saturation, 0.62)).withLightness(0.62).toColor(),
+            hsl.withSaturation(math.min(hsl.saturation, 0.55)).withLightness(0.84).toColor(),
+            Color.lerp(hsl.withSaturation(math.min(hsl.saturation, 0.5)).withLightness(0.92).toColor(), bg, 0.55)!,
+          ];
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [deep, deep, Color.lerp(deep, base, 0.55)!, base, flow[0], flow[1], flow[2], bg],
+          stops: [0, top / total, (top + solid * 0.55) / total, end / total, (end + tail * 0.16) / total, (end + tail * 0.48) / total, (end + tail * 0.78) / total, 1],
+        ).createShader(rect),
+    );
+    // Yumuşak ışık: sağ üstte açık, solda rengin kendisi.
+    final Color shine = hsl.withLightness(math.min(0.66, hsl.lightness + 0.22)).toColor();
+    void blob(Offset c, double r, Color tone, double alpha) {
+      final area = Rect.fromCircle(center: c, radius: r);
+      canvas.drawRect(
+        Rect.fromLTRB(0, top - 40, w, math.min(total, c.dy + r)),
+        Paint()..shader = RadialGradient(colors: [tone.withValues(alpha: alpha), tone.withValues(alpha: 0)]).createShader(area),
       );
+    }
+
+    blob(Offset(w * 0.86, top), w * 0.95, shine, 0.5);
+    blob(Offset(w * 0.04, top + solid * 0.5), w * 0.72, base, 0.45);
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter old) => old.color != color || old.bg != bg || old.solid != solid || old.tail != tail || old.dark != dark;
+}
+
+/// Çocuğunun yüksekliğini bildirir (yerleşimden sonra).
+class VMeasure extends SingleChildRenderObjectWidget {
+  const VMeasure({super.key, required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasure(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasure renderObject) => renderObject.onHeight = onHeight;
+}
+
+class _RenderMeasure extends RenderProxyBox {
+  _RenderMeasure(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final double h = size.height;
+    if (h == _last) return;
+    _last = h;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(h));
+  }
 }
 
 /// Banka kartlarındaki ince çizgili dalga deseni.
@@ -783,33 +913,15 @@ void paintWaves(Canvas canvas, Size size, {double seed = 0, double strength = 1}
   final double kx = size.width / 318, ky = size.height / 200;
   final paint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.7;
-  for (int j = 0; j < 34; j++) {
+    ..strokeWidth = 0.6;
+  for (int j = 0; j < 16; j++) {
     final path = Path();
     for (double x = -8; x <= 328; x += 8) {
-      final double y = 100 + math.sin(x / 58 + seed + j * 0.055) * (62 - j * 1.1) + math.cos(x / 31 + j * 0.09) * (9 + j * 0.35) + j * 1.6;
+      final double y = 124 + math.sin(x / 61 + seed + j * 0.07) * (52 - j * 1.2) + math.cos(x / 32 + j * 0.12) * (5 + j * 0.3) + j * 2.1;
       x < 0 ? path.moveTo(x * kx, y * ky) : path.lineTo(x * kx, y * ky);
     }
-    canvas.drawPath(path, paint..color = Colors.white.withValues(alpha: (0.05 + 0.006 * j) * strength));
+    canvas.drawPath(path, paint..color = Colors.white.withValues(alpha: (0.035 + 0.0045 * j) * strength));
   }
-}
-
-class VWavePainter extends CustomPainter {
-  const VWavePainter({this.seed = 0, this.strength = 1});
-
-  final double seed;
-  final double strength;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    paintWaves(canvas, size, seed: seed, strength: strength);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(VWavePainter old) => old.seed != seed || old.strength != strength;
 }
 
 /// Canlı renkli kutu: tek bilgi, büyük rakam.

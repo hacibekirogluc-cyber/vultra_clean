@@ -120,12 +120,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       builder: (context, _) => VPage(
         title: l.navAnalysis,
         overline: l.analysisOverline,
-        header: VSegmented<int>(
-          values: const [0, 1],
-          labels: [l.tabSummary, l.tabReports],
-          selected: _mainTab,
-          onChanged: (v) => setState(() => _mainTab = v),
-        ),
+        header: Column(children: [
+          VSegmented<int>(
+            values: const [0, 1],
+            labels: [l.tabSummary, l.tabReports],
+            selected: _mainTab,
+            onChanged: (v) => setState(() => _mainTab = v),
+          ),
+          // Ay seçici renkli bölümde, beyaz yazıyla.
+          if (_mainTab == 0) ...[const SizedBox(height: 8), _monthNavigator(on: VColors.hero)],
+        ]),
         slivers: _mainTab == 0 ? _summarySlivers() : _reportSlivers(),
       ),
     );
@@ -155,27 +159,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final pct = NumberFormat.percentPattern(context.dateLocale);
 
     return [
-      VSliverBox(child: _monthNavigator()),
       VSliverBox(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Builder(builder: (context) {
-          final Color tone = net >= 0 ? VColors.leaf : VColors.brick;
-          const Color ink = Colors.white;
+          final Color tone = net >= 0 ? c.success : c.danger;
+          final Color ink = c.text;
           return VBoldTile(
-            color: tone,
+            color: c.surface,
             height: null,
             padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l.netFlow, style: VBoldTile.title(ink)),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(net), style: VBoldTile.figure(ink, size: 36))),
-                if (inc > 0) Text(l.savingRate(pct.format(savingRate)), style: VBoldTile.title(ink).copyWith(fontWeight: FontWeight.w500)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(net), style: VBoldTile.figure(tone, size: 36))),
+                if (inc > 0) Text(l.savingRate(pct.format(savingRate)), style: VBoldTile.title(c.textMuted).copyWith(fontWeight: FontWeight.w500)),
                 const SizedBox(height: 14),
                 if (inc > 0) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(5),
-                    child: LinearProgressIndicator(value: (exp / inc).clamp(0.0, 1.0), minHeight: 10, color: Colors.white, backgroundColor: const Color(0x40FFFFFF)),
+                    child: LinearProgressIndicator(value: (exp / inc).clamp(0.0, 1.0), minHeight: 10, color: tone, backgroundColor: c.track),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -193,9 +196,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         child: Row(children: [
           Expanded(
             child: VBoldTile(
-              color: VColors.sun,
+              color: c.surface,
               height: 128,
-              child: _dailyTile(l.dailyAvgExpense, _m.money(exp / days), Colors.black, VIcons.trendDown),
+              child: _dailyTile(l.dailyAvgExpense, _m.money(exp / days), c.text, VIcons.trendDown, c.warning),
             ),
           ),
           const SizedBox(width: 12),
@@ -203,7 +206,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: VBoldTile(
               color: c.surface,
               height: 128,
-              child: _dailyTile(l.dailyAvgIncome, _m.money(inc / days), c.text, VIcons.trendUp),
+              child: _dailyTile(l.dailyAvgIncome, _m.money(inc / days), c.text, VIcons.trendUp, c.success),
             ),
           ),
         ]),
@@ -242,12 +245,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ],
       );
 
-  Widget _dailyTile(String label, String value, Color ink, IconData icon) => Column(
+  Widget _dailyTile(String label, String value, Color ink, IconData icon, Color tone) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: ink),
+          Icon(icon, size: 22, color: tone),
           const Spacer(),
-          Text(label, maxLines: 2, style: VBoldTile.title(ink).copyWith(fontSize: 13)),
+          Text(label, maxLines: 2, style: VBoldTile.title(c.textMuted).copyWith(fontSize: 13)),
           const SizedBox(height: 2),
           FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: VBoldTile.figure(ink, size: 21))),
         ],
@@ -466,16 +469,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // --- YARDIMCILAR ---------------------------------------------------------
 
-  Widget _monthNavigator() {
+  Widget _monthNavigator({VColors? on}) {
+    final VColors k = on ?? c;
     final String label = capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(_selectedDate), context.dateLocale);
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       IconButton(
-        icon: Icon(VIcons.caretLeft, color: c.textMuted, size: 18),
+        icon: Icon(VIcons.caretLeft, color: k.textMuted, size: 18),
         onPressed: () => _changeMonth(DateTime(_selectedDate.year, _selectedDate.month - 1)),
       ),
-      Text(label, style: VText.heading(c)),
+      Text(label, style: VText.heading(k)),
       IconButton(
-        icon: Icon(VIcons.caretRight, color: c.textMuted, size: 18),
+        icon: Icon(VIcons.caretRight, color: k.textMuted, size: 18),
         onPressed: () => _changeMonth(DateTime(_selectedDate.year, _selectedDate.month + 1)),
       ),
     ]);

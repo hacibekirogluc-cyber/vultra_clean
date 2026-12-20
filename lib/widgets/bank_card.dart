@@ -153,7 +153,7 @@ class BankCardFace extends StatelessWidget {
   }
 }
 
-/// Kartın yüzeyi: ışık alan metal, dalga deseni ve eğik parıltı.
+/// Kartın yüzeyi: ışık alan metal, silik dalga deseni ve üstten yumuşak parıltı.
 class CardArt extends CustomPainter {
   const CardArt(this.color, this.seed);
 
@@ -176,15 +176,15 @@ class CardArt extends CustomPainter {
       Paint()..shader = RadialGradient(center: const Alignment(-0.76, -1), radius: 1.75, colors: [light(color), deep(color)]).createShader(rect),
     );
     paintWaves(canvas, size, seed: seed);
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.43, 0)
-        ..lineTo(w * 0.78, 0)
-        ..lineTo(w * 0.54, h)
-        ..lineTo(w * 0.19, h)
-        ..close(),
+    canvas.drawRect(
+      rect,
       Paint()
-        ..shader = const LinearGradient(colors: [Color(0x1FFFFFFF), Color(0x05FFFFFF)]).createShader(Rect.fromLTWH(w * 0.3, 0, w * 0.4, h)),
+        ..shader = LinearGradient(
+          begin: const Alignment(-0.35, -1),
+          end: const Alignment(0.35, 1),
+          colors: const [Color(0x29FFFFFF), Color(0x00FFFFFF)],
+          stops: const [0, 0.42],
+        ).createShader(Rect.fromLTWH(0, 0, w, h)),
     );
     // Kenar ışığı.
     canvas.drawRRect(
@@ -252,8 +252,8 @@ class _ContactlessPainter extends CustomPainter {
   bool shouldRepaint(_ContactlessPainter old) => false;
 }
 
-/// Açık kartın sahnesi: kartın renginde üst bölüm, ortasında kart, altında
-/// açık sayfanın kenarı. [card] verilmezse yeri boş kalır (uçuş sırasında).
+/// Açık kartın sahnesi: kartın renginde ışık, ortasında kart; renk kartın
+/// altında sayfa zeminine akar. [card] verilmezse yeri boş kalır (uçuş sırasında).
 class CardStage extends StatelessWidget {
   const CardStage(this.debt, {super.key, this.card});
 
@@ -263,20 +263,18 @@ class CardStage extends StatelessWidget {
   /// Kartın, güvenli alanın altından başladığı yer.
   static const double cardTop = 64;
 
-  static double heightFor(double safeTop) => safeTop + cardTop + BankCardFace.height + 22 + VSheetEdge.height;
+  static double heightFor(double safeTop) => safeTop + cardTop + BankCardFace.height + 40;
 
   @override
   Widget build(BuildContext context) {
     final double safeTop = MediaQuery.paddingOf(context).top;
     final Color ink = cardInk(debt.bankName);
-    return Container(
+    final double solid = safeTop + cardTop + BankCardFace.height * 0.42;
+    return SizedBox(
       height: heightFor(safeTop),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [ink, CardArt.deep(ink)]),
-      ),
-      child: Stack(children: [
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(top: -VGlow.lead, left: 0, right: 0, child: VGlow(color: ink, solid: solid, tail: heightFor(safeTop) - solid)),
         if (card != null) Positioned(top: safeTop + cardTop, left: 16, right: 16, child: card!),
-        const Positioned(left: 0, right: 0, bottom: 0, child: VSheetEdge()),
       ]),
     );
   }

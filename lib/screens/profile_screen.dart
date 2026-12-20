@@ -260,6 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final MarketSettings market = MarketSettings.instance;
 
     return VPage(
+      glowTail: 150,
       title: l.profileTitle,
       showBack: true,
       bottomPadding: 48,

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -67,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Sayfanın kaydırılma miktarı (üst çubuk için).
   final ValueNotifier<double> _offset = ValueNotifier(0);
+  final ValueNotifier<double> _heroH = ValueNotifier(0);
 
   /// Açık kart ve uçuşun başladığı yükseklik.
   String? _openId;
@@ -87,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Finance.debtsRevision.removeListener(_loadDebts);
     _cards.dispose();
     _offset.dispose();
+    _heroH.dispose();
     _flight.dispose();
     _open.dispose();
     super.dispose();
@@ -209,10 +212,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Stack(
             key: _stackKey,
             children: [
-              // Aşağı çekince üstte açık renk şerit kalmasın.
-              ValueListenableBuilder<double>(
-                valueListenable: _offset,
-                builder: (context, off, _) => off > 0 ? const SizedBox.shrink() : Container(height: 160 - off, color: VColors.hero.bg),
+              // Kart ışığı: öndeki kartın rengi, kartların altında zemine akar.
+              AnimatedBuilder(
+                animation: Listenable.merge([_offset, _heroH, _cards]),
+                builder: (context, _) {
+                  final bool wallet = cards.isNotEmpty;
+                  final double solid = math.max(top + 200, _heroH.value + (wallet ? _walletHead + BankCardFace.height * 0.4 : -24));
+                  final double tail = wallet ? BankCardFace.height * 0.6 + 150 : 240;
+                  final double off = _offset.value;
+                  if (off > solid + tail) return const SizedBox.shrink();
+                  return Positioned(top: -off - VGlow.lead, left: 0, right: 0, child: VGlow(color: _glowColor(cards), solid: solid, tail: tail));
+                },
               ),
               IgnorePointer(
                 ignoring: _openId != null,
@@ -227,7 +237,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                       slivers: [
                         CupertinoSliverRefreshControl(onRefresh: _refresh),
-                        _moving(up: true, child: _hero(l, now, top: top, income: income, remaining: remaining, due: dueNow)),
+                        _moving(
+                          up: true,
+                          child: VMeasure(onHeight: (v) => _heroH.value = v, child: _hero(l, now, cards, top: top, income: income, remaining: remaining, due: dueNow)),
+                        ),
                         if (cards.isEmpty)
                           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
                         else
@@ -256,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top),
+              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top, cards),
               if (open != null) ..._openCardLayers(open, top),
               Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
             ],
@@ -288,16 +301,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final double stage = CardStage.heightFor(top);
     final double inset = MediaQuery.sizeOf(context).width * (1 - _cardFraction) / 2 + 5;
     return [
-      // Sayfanın üstü kartın rengine döner.
+      // Sayfanın üstü kartın rengine döner, altı düz zemin olur.
       AnimatedBuilder(
         animation: _flight,
-        builder: (context, child) => Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
+        builder: (context, child) => Positioned.fill(
           child: Opacity(opacity: (_flight.value * 1.6).clamp(0.0, 1.0), child: child),
         ),
-        child: CardStage(open),
+        child: Column(children: [
+          CardStage(open),
+          Expanded(child: ColoredBox(color: context.vc.bg)),
+        ]),
       ),
       AnimatedBuilder(
         animation: _flight,
@@ -334,19 +347,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- ÜST DÜĞMELER --------------------------------------------------------
 
-  /// Kaydırınca beliren lacivert çubuk: ay sonunda kalan hep görünür.
-  Widget _scrollBar(AppLocalizations l, String label, double value, double top) {
+  /// Öndeki kartın rengi; kaydırırken iki kartın arasında yumuşakça geçer.
+  Color _glowColor(List<Debt> cards) {
+    if (cards.isEmpty) return VGlow.brand;
+    final double page = _cards.hasClients && _cards.position.haveDimensions ? (_cards.page ?? 0) : 0;
+    final int a = page.floor().clamp(0, cards.length - 1), b = page.ceil().clamp(0, cards.length - 1);
+    return Color.lerp(cardInk(cards[a].bankName), cardInk(cards[b].bankName), (page - a).clamp(0.0, 1.0))!;
+  }
+
+  /// "Kartlarım" satırının yüksekliği (kart ışığının bittiği yeri bulmak için).
+  static const double _walletHead = 50;
+
+  /// Kaydırınca beliren, kartın koyu tonunda çubuk: ay sonunda kalan hep görünür.
+  Widget _scrollBar(AppLocalizations l, String label, double value, double top, List<Debt> cards) {
     const h = VColors.hero;
     return AnimatedBuilder(
-      animation: Listenable.merge([_offset, _flight]),
+      animation: Listenable.merge([_offset, _flight, _cards]),
       builder: (context, child) {
         final double t = ((_offset.value - 70) / 40).clamp(0.0, 1.0) * (1 - _flight.value).clamp(0.0, 1.0);
-        return t == 0 ? const SizedBox.shrink() : Positioned(top: 0, left: 0, right: 0, child: Opacity(opacity: t, child: child));
+        if (t == 0) return const SizedBox.shrink();
+        return Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Opacity(
+            opacity: t,
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                child: ColoredBox(color: VGlow.deepOf(_glowColor(cards)).withValues(alpha: 0.9), child: child),
+              ),
+            ),
+          ),
+        );
       },
       child: Container(
         height: top + 60,
         padding: EdgeInsets.fromLTRB(72, top, 72, 0),
-        color: h.bg.withValues(alpha: 0.97),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -388,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return l.greetingEvening;
   }
 
-  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double remaining, required double due}) {
+  Widget _hero(AppLocalizations l, DateTime now, List<Debt> cards, {required double top, required double income, required double remaining, required double due}) {
     const h = VColors.hero;
     final bool hasIncome = income > 0;
     final double figure = hasIncome ? remaining : due;
@@ -402,7 +439,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final Color ink = figure < 0 ? h.danger : h.text;
 
     return VHeroBand(
-      waves: false,
       padding: EdgeInsets.only(top: top + 8),
       child: Column(
         children: [
@@ -445,10 +481,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           if (hasIncome) ...[
             const SizedBox(height: 14),
-            MonthCurve(
-              flow: MonthFlow.of(income: income, spending: _spending.values, debts: _debts, now: now),
-              onTap: _showCalendar,
-            ),
+            Builder(builder: (context) {
+              final flow = MonthFlow.of(income: income, spending: _spending.values, debts: _debts, now: now);
+              return AnimatedBuilder(
+                animation: _cards,
+                builder: (context, _) => MonthCurve(flow: flow, onTap: _showCalendar, tint: VGlow.baseOf(_glowColor(cards))),
+              );
+            }),
           ] else
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
         ],
@@ -491,11 +530,35 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSectionHeader(
-          l.homeMyCards,
-          padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
-          action: canUpload ? l.statementUpload : l.addAction,
-          onAction: canUpload ? _upload : () => RootShell.goTo(3),
+        // Kart ışığının üstünde: beyaz yazı, buzlu düğme.
+        Theme(
+          data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+          child: SizedBox(
+            height: _walletHead,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 16, 12),
+              child: Row(children: [
+                Expanded(child: Text(l.homeMyCards, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(VColors.hero))),
+                Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    onTap: canUpload ? _upload : () => RootShell.goTo(3),
+                    child: Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: VColors.hero.glass,
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(color: VColors.hero.glassEdge, width: 0.5),
+                      ),
+                      child: Text(canUpload ? l.statementUpload : l.addAction, style: VText.body(VColors.hero).copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
         ),
         SizedBox(
           key: _walletKey,
@@ -587,7 +650,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Son yedi günün harcaması; sağdaki çubuk bugün.
   Widget _weekTile(AppLocalizations l, DateTime now) {
-    const Color ink = Colors.black;
+    final c = context.vc;
+    final Color ink = c.text;
     final days = [for (int i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
     final sums = List<double>.filled(7, 0);
     for (final item in _spending.values) {
@@ -597,7 +661,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     final double top = sums.fold(0.0, (a, b) => math.max(a, b));
     return VBoldTile(
-      color: VColors.sun,
+      color: c.surface,
       onTap: () => RootShell.goTo(2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,10 +678,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Container(
                     width: 12,
                     height: 6 + (top > 0 ? 42 * math.max(0.0, sum) / top : 0),
-                    decoration: BoxDecoration(color: ink.withValues(alpha: i == 6 ? 1 : 0.28), borderRadius: BorderRadius.circular(5)),
+                    decoration: BoxDecoration(color: c.accent.withValues(alpha: i == 6 ? 1 : 0.24), borderRadius: BorderRadius.circular(5)),
                   ),
                   const SizedBox(height: 3),
-                  Text(DateFormat('EEEEE', context.dateLocale).format(days[i]), style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: ink)),
+                  Text(DateFormat('EEEEE', context.dateLocale).format(days[i]), style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: i == 6 ? ink : c.textMuted)),
                 ]),
             ],
           ),
@@ -628,16 +692,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Sıradaki ödemeye kalan gün, bankanın renginde.
   Widget _dueTile(AppLocalizations l, Debt d, DateTime now) {
-    const Color ink = Colors.white;
+    final c = context.vc;
+    final Color ink = c.text;
     final due = d.nextDue(now);
     final int left = DateTime(due.year, due.month, due.day).difference(DateTime(now.year, now.month, now.day)).inDays;
     return VBoldTile(
-      color: cardInk(d.bankName),
+      color: c.surface,
       onTap: () => openDebtDetail(context, d),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(d.bankName, maxLines: 1, overflow: TextOverflow.ellipsis, style: VBoldTile.title(ink)),
+          Row(children: [
+            // Kartın küçük bir kopyası: bankanın rengi.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(width: 22, height: 15, child: CustomPaint(painter: CardArt.of(d.bankName))),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(d.bankName, maxLines: 1, overflow: TextOverflow.ellipsis, style: VBoldTile.title(ink))),
+          ]),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -649,13 +722,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       children: [
                         Text('$left', style: VBoldTile.figure(ink, size: 60)),
                         const SizedBox(width: 5),
-                        Text(l.daysLeftUnit, style: VBoldTile.title(ink)),
+                        Text(l.daysLeftUnit, style: VBoldTile.title(c.textMuted)),
                       ],
                     )
-                  : Text(whenLabel(l, due, now), style: VBoldTile.figure(ink, size: 34)),
+                  : Text(whenLabel(l, due, now), style: VBoldTile.figure(left < 0 ? c.danger : ink, size: 34)),
             ),
           ),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(d.due), style: VBoldTile.figure(ink, size: 20))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(d.due), style: VBoldTile.figure(c.textMuted, size: 20))),
         ],
       ),
     );
