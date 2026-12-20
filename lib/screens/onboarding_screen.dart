@@ -78,7 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<_Page> _pages(AppLocalizations l, VColors c) => [
         _Page(
-          visual: const SampleWallet(),
+          visual: const SampleWallet(height: 270),
           title: l.ob1Title,
           body: l.ob1Body,
           points: [(VIcons.arrowCircleDown, l.ob1P1), (VIcons.receipt, l.ob1P2), (VIcons.calendarBlank, l.ob1P3)],
@@ -185,6 +185,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       itemBuilder: (context, i) => _page(c, pages[i]),
                     ),
                   ),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -222,7 +223,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             child: Text(l.obLater, style: TextStyle(color: c.textMuted, fontWeight: FontWeight.w600)),
                           )
                         else
-                          const SizedBox(height: 48),
+                          const SizedBox(height: 8),
                       ],
                     ),
                   ),
@@ -254,7 +255,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
-                    SizedBox(width: 34, child: Icon(icon, size: 24, color: c.accent)),
+                    SizedBox(width: 30, child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 24, color: c.accent))),
                     const SizedBox(width: 12),
                     Expanded(child: Text(text, style: VText.body(c, weight: FontWeight.w500))),
                   ],

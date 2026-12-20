@@ -236,15 +236,17 @@ abstract final class VText {
       );
 
   static TextStyle label(VColors c, {Color? color}) => TextStyle(
-        fontSize: 13,
+        fontSize: 13.5,
         height: 1.3,
-        fontWeight: FontWeight.w500,
+        letterSpacing: -0.1,
+        fontWeight: FontWeight.w400,
         color: color ?? c.textMuted,
       );
 
   static TextStyle caption(VColors c, {Color? color}) => TextStyle(
-        fontSize: 12,
+        fontSize: 13,
         height: 1.3,
+        letterSpacing: -0.08,
         fontWeight: FontWeight.w400,
         color: color ?? c.textMuted,
       );
@@ -603,7 +605,8 @@ class _VPageState extends State<VPage> {
           ),
           if (widget.header != null) ...[
             const SizedBox(height: 18),
-            widget.header!,
+            // Sağ kenarı başlıkla aynı hizada biter.
+            Padding(padding: const EdgeInsets.only(right: 4), child: widget.header!),
           ],
           const SizedBox(height: 18),
         ],

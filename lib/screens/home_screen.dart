@@ -511,7 +511,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(dueNow > 0 ? l.homeDueThisMonth : l.homeNothingDue, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.label(c)),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(dueNow > 0 ? l.homeDueThisMonth : l.homeNothingDue, style: VText.label(c))),
                 FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_m.moneyWhole(dueNow), style: VText.display(c, size: 26))),
               ],
             ),
@@ -527,10 +527,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         style: ElevatedButton.styleFrom(
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
         ),
         onPressed: onTap,
-        child: Text(label),
+        child: Text(label, style: const TextStyle(fontSize: 15, letterSpacing: -0.2)),
       );
 
   Widget _emptyWallet(AppLocalizations l, VColors c) {

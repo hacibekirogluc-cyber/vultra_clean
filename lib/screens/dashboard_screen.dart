@@ -292,7 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final String recurrence = item['isRecurring'] == true ? l.recurring : l.oneTime;
-    final String unitInfo = unit != _m.currencyCode ? ' · ${_m.plain(amount)} ${assetUnitLabel(l, unit)}' : '';
+    final String unitInfo = unit != _m.currencyCode ? ', ${_m.plain(amount)} ${assetUnitLabel(l, unit)}' : '';
 
     return Dismissible(
       key: ValueKey(entry.key),

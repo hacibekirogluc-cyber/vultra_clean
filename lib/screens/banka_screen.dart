@@ -194,7 +194,7 @@ class _BankaScreenState extends State<BankaScreen> {
         else
           for (final d in items)
             VSliverBox(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.15,
                 child: GestureDetector(

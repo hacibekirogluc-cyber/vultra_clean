@@ -17,8 +17,11 @@ import 'package:vultra_clean/finance.dart';
 import 'package:vultra_clean/l10n/labels.dart';
 import 'package:vultra_clean/screens/analysis_screen.dart';
 import 'package:vultra_clean/screens/banka_screen.dart';
+import 'package:vultra_clean/screens/dashboard_screen.dart';
 import 'package:vultra_clean/screens/home_screen.dart';
+import 'package:vultra_clean/screens/login_screen.dart';
 import 'package:vultra_clean/screens/onboarding_screen.dart';
+import 'package:vultra_clean/screens/quick_setup_screen.dart';
 import 'package:vultra_clean/screens/transactions_screen.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
@@ -105,7 +108,7 @@ Future<void> _seed({bool empty = false}) async {
   });
 }
 
-Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(390, 844), bool dark = false, String lang = 'tr'}) async {
+Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(390, 844), bool dark = false, String lang = 'tr', bool settle = true}) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   tester.view.padding = const FakeViewPadding(top: 94, bottom: 68);
@@ -122,11 +125,33 @@ Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(3
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: dark ? VTheme.dark() : VTheme.light(),
+      theme: _withFont(dark ? VTheme.dark() : VTheme.light()),
       home: Scaffold(body: screen),
     ),
   ));
-  await tester.pumpAndSettle();
+  // Kısayol rehberindeki çizim hiç durmaz; orada tek kare yeter.
+  settle ? await tester.pumpAndSettle() : await tester.pump(const Duration(milliseconds: 1400));
+}
+
+/// Düğme yazıları telefonda sistem yazı tipini alır; testte kutu çıkmasın.
+ThemeData _withFont(ThemeData t) {
+  ButtonStyle? font(ButtonStyle? s) => s?.copyWith(textStyle: WidgetStatePropertyAll(s.textStyle?.resolve({})?.copyWith(fontFamily: 'Roboto')));
+  return t.copyWith(
+    elevatedButtonTheme: ElevatedButtonThemeData(style: font(t.elevatedButtonTheme.style)),
+    textButtonTheme: TextButtonThemeData(style: font(t.textButtonTheme.style)),
+  );
+}
+
+/// Testler gölgeleri düz şerit çizer; görüntüde gerçek gölge görünsün.
+Future<void> _shadows(WidgetTester tester, {required bool real}) async {
+  debugDisableShadows = !real;
+  void repaint(RenderObject o) {
+    o.markNeedsPaint();
+    o.visitChildren(repaint);
+  }
+
+  repaint(tester.renderObject(find.byKey(_shot)));
+  await tester.pump();
 }
 
 /// Hata varsa hangi satırdan geldiğini de yazar.
@@ -138,6 +163,7 @@ void _noErrors(WidgetTester tester) {
 Future<void> _capture(WidgetTester tester, String name) async {
   _noErrors(tester);
   if (!_save) return;
+  await _shadows(tester, real: true);
   await tester.runAsync(() async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shot));
     final image = await boundary.toImage(pixelRatio: 2);
@@ -145,6 +171,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
     await Directory('build/ekranlar').create(recursive: true);
     await File('build/ekranlar/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
   });
+  await _shadows(tester, real: false);
 }
 
 void main() {
@@ -268,6 +295,29 @@ void main() {
       await _seed();
       await _open(tester, const TransactionsScreen(), dark: dark);
       await _capture(tester, '12_harcama_$mode');
+    });
+
+    testWidgets('ana sayfanın altı, plan ve giriş ($mode)', variant: ios, (tester) async {
+      await _seed();
+      QuickSetupCard.visible.value = true;
+      addTearDown(() => QuickSetupCard.visible.value = false);
+      await _open(tester, const HomeScreen(), dark: dark);
+      expect(find.text('Tek tuşla harcama kur'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+      await tester.pumpAndSettle();
+      await _capture(tester, '15_ana_sayfa_alt_$mode');
+      await _open(tester, const DashboardScreen(), dark: dark);
+      await _capture(tester, '16_plan_$mode');
+      await _open(tester, const LoginScreen(), dark: dark);
+      await _capture(tester, '17_giris_$mode');
+    });
+
+    testWidgets('kısayol rehberi ($mode)', variant: ios, (tester) async {
+      await _seed();
+      for (final method in QuickMethod.values) {
+        await _open(tester, QuickSetupScreen(key: ValueKey(method), initial: method), dark: dark, settle: false);
+        await _capture(tester, '18_kisayol_${method.name}_$mode');
+      }
     });
   }
 

@@ -217,7 +217,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Row(children: [
             Expanded(child: Text(label, style: VText.overline(c))),
-            Text('−${_m.moneyWhole(dayTotal)}', style: VText.overline(c)),
+            Text(_m.moneyWhole(dayTotal), style: VText.overline(c)),
           ]),
         ),
       ));
@@ -249,8 +249,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       child: VLedgerRow(
         leading: SpendTile(categoryId: item['category']?.toString(), note: item['note']?.toString()),
         title: spendTitle(l, item),
-        subtitle: '${categoryLabel(l, (item['category'] ?? 'Diğer').toString())} · ${DateFormat.Hm(context.dateLocale).format(d)}',
-        amount: '−${_m.money(item['amount'] as num)}',
+        subtitle: '${categoryLabel(l, (item['category'] ?? 'Diğer').toString())}, ${DateFormat.Hm(context.dateLocale).format(d)}',
+        amount: _m.money(item['amount'] as num),
         onTap: () => showExpenseSheet(context, existingKey: e.key, existing: item),
       ),
     );
