@@ -10,7 +10,6 @@ import '../debt.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
-import '../theme/app_theme.dart';
 
 /// Eğrideki ödeme: o gün çıkan toplam ve (ilk) bankanın adı.
 typedef FlowPayment = ({int day, double amount, String bank, bool paid});

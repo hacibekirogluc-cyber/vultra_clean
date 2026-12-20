@@ -197,7 +197,7 @@ void main() {
       await _capture(tester, '1_ana_sayfa_$mode');
 
       // İlk kart: son ödemesi en yakın olan.
-      await tester.ensureVisible(find.byType(BankCardFace).first);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -160));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(BankCardFace).first);
       await tester.pumpAndSettle();
