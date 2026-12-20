@@ -7,40 +7,36 @@ import 'theme/app_theme.dart';
 /// Harcama kategorisi. [id] kayıtlarda saklanan Türkçe kimliktir
 /// ("Market"); ekranda [categoryLabel] ile çevrilir.
 class SpendCategory {
-  const SpendCategory(this.id, this.icon, this.light, this.dark, {this.pickable = true});
+  const SpendCategory(this.id, this.icon, this.color, {this.pickable = true});
 
   final String id;
   final IconData icon;
-  final Color light;
-  final Color dark;
+
+  /// Simge kutusu ve grafikler.
+  final Color color;
 
   /// Harcama eklerken seçilebilir mi ("Maaş" eski kayıtlar için durur).
   final bool pickable;
-
-  List<Color> get colors => [light, dark];
-
-  /// Grafikler için tek renk.
-  Color get color => Color.lerp(light, dark, 0.45)!;
 }
 
 abstract final class SpendCategories {
   static const List<SpendCategory> all = [
-    SpendCategory('Market', VIcons.shoppingCart, Color(0xFF34D399), Color(0xFF059669)),
-    SpendCategory('Yemek', VIcons.forkKnife, Color(0xFFFDBA74), Color(0xFFEA580C)),
-    SpendCategory('Kahve', VIcons.coffee, Color(0xFFD6A77A), Color(0xFF8B5A2B)),
-    SpendCategory('Ulaşım', VIcons.bus, Color(0xFF67E8F9), Color(0xFF0891B2)),
-    SpendCategory('Yakıt', VIcons.gasPump, Color(0xFF94A3B8), Color(0xFF475569)),
-    SpendCategory('Fatura', VIcons.lightning, Color(0xFFF9A8D4), Color(0xFFDB2777)),
-    SpendCategory('Kira', VIcons.key, Color(0xFFA5B4FC), Color(0xFF4F46E5)),
-    SpendCategory('Abonelik', VIcons.arrowsClockwise, Color(0xFFC4B5FD), Color(0xFF7C3AED)),
-    SpendCategory('Sağlık', VIcons.heartbeat, Color(0xFFFCA5A5), Color(0xFFDC2626)),
-    SpendCategory('Eğlence', VIcons.filmStrip, Color(0xFFF0ABFC), Color(0xFFC026D3)),
-    SpendCategory('Giyim', VIcons.tShirt, Color(0xFF7DD3FC), Color(0xFF2563EB)),
-    SpendCategory('Eğitim', VIcons.graduationCap, Color(0xFFFCD34D), Color(0xFFD97706)),
-    SpendCategory('Seyahat', VIcons.airplaneTilt, Color(0xFF5EEAD4), Color(0xFF0F766E)),
-    SpendCategory('Hediye', VIcons.gift, Color(0xFFFDA4AF), Color(0xFFE11D48)),
-    SpendCategory('Maaş', VIcons.briefcase, Color(0xFF6EE7B7), Color(0xFF047857), pickable: false),
-    SpendCategory('Diğer', VIcons.squaresFour, Color(0xFF9CA3AF), Color(0xFF4B5563)),
+    SpendCategory('Market', VIcons.shoppingCart, Color(0xFF34A853)),
+    SpendCategory('Yemek', VIcons.forkKnife, Color(0xFFF08A24)),
+    SpendCategory('Kahve', VIcons.coffee, Color(0xFF8E6E53)),
+    SpendCategory('Ulaşım', VIcons.bus, Color(0xFF1593B0)),
+    SpendCategory('Yakıt', VIcons.gasPump, Color(0xFF5A6270)),
+    SpendCategory('Fatura', VIcons.lightning, Color(0xFFD89B00)),
+    SpendCategory('Kira', VIcons.key, Color(0xFF5856D6)),
+    SpendCategory('Abonelik', VIcons.arrowsClockwise, Color(0xFF8A5CF0)),
+    SpendCategory('Sağlık', VIcons.heartbeat, Color(0xFFE5483F)),
+    SpendCategory('Eğlence', VIcons.filmStrip, Color(0xFFC44FD6)),
+    SpendCategory('Giyim', VIcons.tShirt, Color(0xFF3A82F7)),
+    SpendCategory('Eğitim', VIcons.graduationCap, Color(0xFFB7742B)),
+    SpendCategory('Seyahat', VIcons.airplaneTilt, Color(0xFF0E9384)),
+    SpendCategory('Hediye', VIcons.gift, Color(0xFFE8467C)),
+    SpendCategory('Maaş', VIcons.briefcase, Color(0xFF2E9E5B), pickable: false),
+    SpendCategory('Diğer', VIcons.squaresFour, Color(0xFF8E8E93)),
   ];
 
   static List<SpendCategory> get pickable => all.where((c) => c.pickable).toList();
@@ -120,14 +116,14 @@ class SpendTile extends StatelessWidget {
     if (brand != null) {
       return VTile(
         icon: brand.icon,
-        colors: [Color.lerp(brand.background, Colors.white, 0.08)!, brand.background],
+        color: brand.background,
         iconColor: brand.foreground,
         size: size,
         iconScale: 0.5,
       );
     }
     final cat = SpendCategories.of(categoryId);
-    return VTile(icon: cat.icon, colors: cat.colors, size: size);
+    return VTile(icon: cat.icon, color: cat.color, size: size);
   }
 }
 

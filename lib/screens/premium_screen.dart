@@ -143,18 +143,16 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.vc;
-    final bool onHero = c.heroGradient != null;
     return Scaffold(
       body: Stack(
         children: [
-          const VHeroBackground(height: 330),
           SafeArea(
             child: Column(
               children: [
                 Align(
                   alignment: Alignment.centerRight,
                   child: IconButton(
-                    icon: Icon(VIcons.x, color: onHero ? Colors.white : c.textMuted),
+                    icon: Icon(VIcons.x, color: c.textMuted),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
@@ -174,7 +172,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
 
   Widget _header(AppLocalizations l, String subtitle) {
     final c = context.vc;
-    final bool onHero = c.heroGradient != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -182,16 +179,15 @@ class _PremiumScreenState extends State<PremiumScreen> {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: onHero ? Colors.white.withValues(alpha: 0.18) : c.accentSoft,
-            borderRadius: BorderRadius.circular(VRadius.card),
-            border: Border.all(color: onHero ? Colors.white.withValues(alpha: 0.35) : c.accent.withValues(alpha: 0.4)),
+            color: c.action,
+            borderRadius: BorderRadius.circular(VRadius.sm),
           ),
-          child: Icon(VIcons.crown, color: onHero ? Colors.white : c.accent, size: 22),
+          child: Icon(VIcons.crown, color: c.onAction, size: 22),
         ),
         const SizedBox(height: 18),
-        Text("Vultra Premium", style: VText.display(c, size: 36).copyWith(color: onHero ? Colors.white : c.text)),
+        Text("Vultra Premium", style: VText.display(c, size: 36)),
         const SizedBox(height: 8),
-        Text(subtitle, style: TextStyle(color: onHero ? Colors.white.withValues(alpha: 0.85) : c.textMuted, fontSize: 15, height: 1.45)),
+        Text(subtitle, style: TextStyle(color: c.textMuted, fontSize: 15, height: 1.45)),
       ],
     );
   }
@@ -249,7 +245,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             child: ElevatedButton(
               onPressed: _busy ? null : _buy,
               child: _busy
-                  ? CupertinoActivityIndicator(color: c.onAccent)
+                  ? CupertinoActivityIndicator(color: c.onAction)
                   : Text(trial ? l.startFreeTrial(_trialDays(sel)) : l.subscribeNow),
             ),
           ),
@@ -284,13 +280,13 @@ class _PremiumScreenState extends State<PremiumScreen> {
         decoration: BoxDecoration(
           color: isSel ? (c.isDark ? c.raised : c.surface) : c.surface,
           borderRadius: BorderRadius.circular(VRadius.card),
-          border: Border.all(color: isSel ? c.accent : c.border, width: isSel ? 1.5 : 1),
+          border: Border.all(color: isSel ? c.text : c.surface, width: 2),
           boxShadow: isSel ? c.shadow : null,
         ),
         child: Row(
           children: [
             Icon(isSel ? VIcons.checkCircle : VIconsLine.checkCircle,
-                color: isSel ? c.accent : c.textSubtle, size: 22),
+                color: isSel ? c.text : c.textSubtle, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

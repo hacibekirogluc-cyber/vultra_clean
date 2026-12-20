@@ -70,9 +70,8 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
     return VPage(
       title: l.quickExpenseTitle,
       showBack: true,
-      heroHeight: 360,
       bottomPadding: 40,
-      header: Text(l.qsIntro, style: const TextStyle(fontSize: 15, height: 1.4, color: Color(0xCCFFFFFF))),
+      header: Text(l.qsIntro, style: TextStyle(fontSize: 15, height: 1.4, color: context.vc.textMuted)),
       slivers: [
         VSliverBox(
           child: VSegmented<QuickMethod>(
@@ -168,8 +167,8 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
               shape: BoxShape.circle,
             ),
             child: last
-                ? const Icon(VIcons.check, size: 15, color: Colors.white)
-                : Text('$n', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                ? Icon(VIcons.check, size: 15, color: c.onAccent)
+                : Text('$n', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.onAccent)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -218,7 +217,7 @@ class _QuickDemoState extends State<QuickDemo> with SingleTickerProviderStateMix
               glow: t < 0.35 ? (1 - (t / 0.35 - 0.5).abs() * 2).clamp(0.0, 1.0) : 0.0,
               prompt: prompt,
               label: l.qsDemoHold,
-              labelColor: const Color(0xFFFFB37A),
+              labelColor: context.vc.warning,
               promptText: l.qsDemoPrompt,
             );
           case QuickMethod.backTap:
@@ -238,7 +237,7 @@ class _QuickDemoState extends State<QuickDemo> with SingleTickerProviderStateMix
                 const SizedBox(height: 16),
                 Text(l.qsDemoSiri,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.vc.text)),
                 const SizedBox(height: 12),
                 _miniPrompt(prompt, l.qsDemoPrompt),
               ],

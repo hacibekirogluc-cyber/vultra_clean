@@ -23,7 +23,10 @@ abstract final class AccountData {
   static const Set<String> _deviceKeys = {
     _ownerKey,
     'market',
+    'theme_mode',
     'onboarding_v2_seen',
+    'news_1_2_seen',
+    'update_notice_day',
     'quick_setup_card_hidden',
     'app_lock_enabled',
     'ads_first_seen_ms',

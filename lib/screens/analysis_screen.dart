@@ -1,10 +1,11 @@
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../categories.dart';
+import '../debt.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
@@ -124,7 +125,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           selected: _mainTab,
           onChanged: (v) => setState(() => _mainTab = v),
         ),
-        heroHeight: 300,
         slivers: _mainTab == 0 ? _summarySlivers() : _reportSlivers(),
       ),
     );
@@ -190,12 +190,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: VGroup(children: [
           VLedgerRow(
-            leading: VTile(icon: VIcons.trendUp, colors: [c.success, const Color(0xFF0E8A5A)], size: 36),
+            leading: VTile(icon: VIcons.trendUp, color: c.success, size: 36),
             title: l.dailyAvgIncome,
             amount: _m.money(inc / days),
           ),
           VLedgerRow(
-            leading: VTile(icon: VIcons.trendDown, colors: [const Color(0xFFFCA5A5), c.danger], size: 36),
+            leading: VTile(icon: VIcons.trendDown, color: c.danger, size: 36),
             title: l.dailyAvgExpense,
             amount: _m.money(exp / days),
           ),
@@ -204,10 +204,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       if (cats.isNotEmpty) ...[
         SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
         VSliverBox(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: VCard(
+            padding: const EdgeInsets.symmetric(vertical: 22),
+            child: Center(child: _donut(l, cats, spend)),
+          ),
+        ),
+        VSliverBox(
           child: VGroup(children: [
             for (final e in cats)
               VLedgerRow(
-                leading: VTile(icon: SpendCategories.of(e.key).icon, colors: SpendCategories.of(e.key).colors),
+                leading: VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color),
                 title: categoryLabel(l, e.key),
                 subtitle: pct.format(spend > 0 ? e.value / spend : 0),
                 amount: _m.money(e.value),
@@ -216,6 +223,30 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ),
       ],
     ];
+  }
+
+  /// Kategori halkası; ortada ayın toplam harcaması. Değerler alttaki listede.
+  Widget _donut(AppLocalizations l, List<MapEntry<String, double>> cats, double total) {
+    return SizedBox.square(
+      dimension: 210,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 800),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => CustomPaint(
+          painter: DonutPainter([for (final e in cats) (total > 0 ? e.value / total : 0.0, SpendCategories.of(e.key).color)], t),
+          child: child,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(38),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(l.homeMonthSpending, textAlign: TextAlign.center, maxLines: 2, style: VText.label(c)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(_m.moneyWhole(total), style: VText.display(c, size: 26))),
+          ]),
+        ),
+      ),
+    );
   }
 
   // --- 2. RAPORLAR ---------------------------------------------------------
@@ -294,7 +325,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 shape: const Border(),
                 collapsedShape: const Border(),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: VTile(icon: SpendCategories.of(cat).icon, colors: SpendCategories.of(cat).colors),
+                leading: VTile(icon: SpendCategories.of(cat).icon, color: SpendCategories.of(cat).color),
                 title: Text(categoryLabel(l, cat), style: VText.body(c, weight: FontWeight.w600)),
                 subtitle: Text(l.transactionCount(grouped[cat]!.length), style: VText.caption(c)),
                 trailing: Text(_m.money(_sum(grouped[cat]!)), style: VText.amount(c)),
@@ -342,11 +373,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Widget _noteStrip(IconData icon, String title, String value, List<Color> colors) {
+  Widget _noteStrip(IconData icon, String title, String value, Color color) {
     return VCard(
       padding: const EdgeInsets.all(14),
       child: Row(children: [
-        VTile(icon: icon, colors: colors, size: 36),
+        VTile(icon: icon, color: color, size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -376,16 +407,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       }
     }
 
-    // Asgari ödeme banka ekranındaki kuralla aynı: TR %20/%40, ABD %2 (en az 25$).
-    double minPayment = 0;
-    for (final card in cards) {
-      final double amt = ((card['amount'] ?? 0) as num).toDouble();
-      if (_m.isUS) {
-        minPayment += max(amt * 0.02, min(amt, 25.0));
-      } else {
-        minPayment += amt * ((((card['limit'] ?? 0) as num) > 100000) ? 0.40 : 0.20);
-      }
-    }
+    final double minPayment = cards.fold(0.0, (s, d) => s + Debt.fromJson(d).minimumPayment);
     final List<int> statementDays = cards
         .where((card) => card['statementDay'] != null)
         .map((card) => card['statementDay'] as int)
@@ -400,14 +422,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             l.limitUsage(NumberFormat.percentPattern(context.dateLocale).format(usage)), c.warning),
         const SizedBox(height: 12),
         _infoGrid([
-          _infoBox(VIcons.creditCard, "${cards.length}", l.activeCards, const [Color(0xFF93C5FD), Color(0xFF2563EB)]),
-          _infoBox(VIcons.trendUp, _m.money(maxDebt), l.highestDebt(maxDebtBank), const [Color(0xFFFCA5A5), Color(0xFFDC2626)]),
-          _infoBox(VIcons.coins, _m.money(minPayment), l.estimatedMinimum, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
-          _infoBox(VIcons.wallet, _m.money(totalDebt), l.homeTotalDebt, const [Color(0xFF94A3B8), Color(0xFF475569)]),
+          _infoBox(VIcons.creditCard, "${cards.length}", l.activeCards, const Color(0xFF3478F6)),
+          _infoBox(VIcons.trendUp, _m.money(maxDebt), l.highestDebt(maxDebtBank), const Color(0xFFE5483F)),
+          _infoBox(VIcons.coins, _m.money(minPayment), l.estimatedMinimum, const Color(0xFFE08A1E)),
+          _infoBox(VIcons.wallet, _m.money(totalDebt), l.homeTotalDebt, const Color(0xFF5A6270)),
         ]),
         const SizedBox(height: 12),
         _noteStrip(VIcons.calendarCheck, l.statementDays, statementDays.isEmpty ? "-" : statementDays.join(", "),
-            const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+            const Color(0xFFE08A1E)),
       ],
     );
   }
@@ -427,13 +449,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             l.percentPaid(NumberFormat.percentPattern(context.dateLocale).format(paidRatio)), c.success),
         const SizedBox(height: 12),
         _infoGrid([
-          _infoBox(VIcons.bank, "${loans.length}", l.activeLoans, const [Color(0xFFA5B4FC), Color(0xFF4F46E5)]),
-          _infoBox(VIcons.calendarBlank, _m.money(monthly), l.monthlyInstallment, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
-          _infoBox(VIcons.checkCircle, _m.money(paidTotal), l.totalPaid, const [Color(0xFF6EE7B7), Color(0xFF047857)]),
-          _infoBox(VIcons.hourglass, _m.money(total), l.remainingDebt, const [Color(0xFFFCA5A5), Color(0xFFDC2626)]),
+          _infoBox(VIcons.bank, "${loans.length}", l.activeLoans, const Color(0xFF5856D6)),
+          _infoBox(VIcons.calendarBlank, _m.money(monthly), l.monthlyInstallment, const Color(0xFFE08A1E)),
+          _infoBox(VIcons.checkCircle, _m.money(paidTotal), l.totalPaid, const Color(0xFF2E9E5B)),
+          _infoBox(VIcons.hourglass, _m.money(total), l.remainingDebt, const Color(0xFFE5483F)),
         ]),
         const SizedBox(height: 12),
-        _noteStrip(VIcons.calendarCheck, l.estimatedEndDate, _calcEndDate(total, monthly), const [Color(0xFF6EE7B7), Color(0xFF047857)]),
+        _noteStrip(VIcons.calendarCheck, l.estimatedEndDate, _calcEndDate(total, monthly), const Color(0xFF2E9E5B)),
       ],
     );
   }
@@ -501,11 +523,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         children: children,
       );
 
-  Widget _infoBox(IconData icon, String val, String label, List<Color> colors) {
+  Widget _infoBox(IconData icon, String val, String label, Color color) {
     return VCard(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        VTile(icon: icon, colors: colors, size: 30),
+        VTile(icon: icon, color: color, size: 30),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           FittedBox(fit: BoxFit.scaleDown, child: Text(val, style: VText.amount(c, size: 17))),
           const SizedBox(height: 2),
@@ -521,4 +543,41 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final DateTime now = DateTime.now();
     return capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(now.year, now.month + months)), context.dateLocale);
   }
+}
+
+/// Kategori halkası (tanıtım turunda da kullanılır).
+class DonutPainter extends CustomPainter {
+  DonutPainter(this.parts, this.progress);
+
+  /// (oran 0..1, renk).
+  final List<(double, Color)> parts;
+  final double progress;
+
+  static const double _width = 24;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_width / 2);
+    final double gap = parts.length > 1 ? 0.03 : 0;
+    double start = -math.pi / 2;
+    for (final (ratio, color) in parts) {
+      final double sweep = ratio * 2 * math.pi * progress;
+      if (sweep > gap) {
+        canvas.drawArc(
+          rect,
+          start + gap / 2,
+          sweep - gap,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = _width
+            ..color = color,
+        );
+      }
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(DonutPainter old) => old.progress != progress || old.parts != parts;
 }

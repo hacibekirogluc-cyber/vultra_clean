@@ -48,6 +48,16 @@ jobs:
           set -o pipefail
           flutter test --reporter expanded 2>&1 | tee test.txt
 
+      # Testlerin çizdiği ekranlar; görünüm buradan indirilip bakılır.
+      - name: Ekran görüntülerini sakla
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ekranlar
+          path: build/ekranlar
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Sonuçları özetle
         if: always()
         run: |

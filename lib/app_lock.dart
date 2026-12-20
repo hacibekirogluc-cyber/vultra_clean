@@ -114,16 +114,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               color: c.bg,
               child: Stack(
                 children: [
-                  const Positioned.fill(child: VHeroBackground()),
                   SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.all(28),
                       child: Column(
                         children: [
                           const Spacer(flex: 3),
-                          const VTile(icon: VIcons.lock, colors: [Color(0xFF7A95FF), Color(0xFF3550D8)], size: 72),
+                          const VTile(icon: VIcons.lock, color: Color(0xFF3478F6), size: 72),
                           const SizedBox(height: 20),
-                          Text(l.lockTitle, style: VText.title(c, size: 24).copyWith(color: Colors.white)),
+                          Text(l.lockTitle, style: VText.title(c, size: 24)),
                           const SizedBox(height: 8),
                           Text(l.lockBody, textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
                           const Spacer(flex: 4),

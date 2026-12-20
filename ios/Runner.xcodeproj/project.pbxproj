@@ -17,6 +17,7 @@
 		A86B70732F472F49008E816E /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A86B70722F472F49008E816E /* GoogleService-Info.plist */; };
 		CB7FE2872D76FF2AF6EE2D11 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3790A6FA1F7C37568C0D414 /* Pods_Runner.framework */; };
 		C0FFEE000000000000000002 /* QuickExpenseIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000001 /* QuickExpenseIntent.swift */; };
+		C0FFEE000000000000000004 /* StatementReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000003 /* StatementReader.swift */; };
 		C0FFEE000000000000000005 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000003 /* Localizable.strings */; };
 		C0FFEE000000000000000008 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000006 /* AppShortcuts.strings */; };
 		C0FFEE00000000000000000B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000009 /* InfoPlist.strings */; };
@@ -68,6 +69,7 @@
 		D3790A6FA1F7C37568C0D414 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		E6E3FDE9AC85B1DB4D58F778 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		C0FFEE000000000000000001 /* QuickExpenseIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickExpenseIntent.swift; sourceTree = "<group>"; };
+		C0FFEE000000000000000003 /* StatementReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementReader.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000004 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		C0FFEE000000000000000007 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		C0FFEE00000000000000000A /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -163,6 +165,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				C0FFEE000000000000000001 /* QuickExpenseIntent.swift */,
+				C0FFEE000000000000000003 /* StatementReader.swift */,
 				C0FFEE000000000000000003 /* Localizable.strings */,
 				C0FFEE000000000000000006 /* AppShortcuts.strings */,
 				C0FFEE000000000000000009 /* InfoPlist.strings */,
@@ -385,6 +388,7 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				C0FFEE000000000000000002 /* QuickExpenseIntent.swift in Sources */,
+				C0FFEE000000000000000004 /* StatementReader.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

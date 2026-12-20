@@ -11,9 +11,9 @@
   "pay": "Pay",
   "cancel": "Cancel",
   "ok": "OK",
-  "done": "DONE",
+  "done": "Done",
   "keyboardDone": "Done",
-  "update": "UPDATE",
+  "update": "Update",
   "unknown": "Unknown",
   "statusPaid": "Paid",
   "statusAwaitingPayment": "Awaiting payment",
@@ -88,8 +88,8 @@
   "passwordHint": "Password",
   "forgotPassword": "Forgot password",
   "pleaseWait": "Please wait...",
-  "signInButton": "SIGN IN",
-  "signUpButton": "SIGN UP",
+  "signInButton": "Sign in",
+  "signUpButton": "Sign up",
   "noAccountSignUp": "No account? Sign up",
   "haveAccountSignIn": "Already have an account? Sign in",
   "profileUpdated": "Profile updated.",
@@ -110,16 +110,16 @@
   "nameLabel": "Full name",
   "planIncomes": "Income",
   "planInvestments": "Investments",
-  "planMarketLive": "MARKET LIVE",
+  "planMarketLive": "Live market",
   "planMyAssets": "My Assets",
-  "planMonthlyNetIncome": "MONTHLY NET INCOME",
-  "planTotalAssets": "TOTAL ASSETS",
+  "planMonthlyNetIncome": "Monthly net income",
+  "planTotalAssets": "Total assets",
   "planInvestmentRatio": "Investment Ratio",
   "quoteUsd": "USD",
   "quoteEur": "EUR",
-  "quoteGoldGram": "GOLD (GRAM)",
-  "quoteGoldOunce": "GOLD (OZ)",
-  "quoteBrent": "BRENT OIL",
+  "quoteGoldGram": "Gold (gram)",
+  "quoteGoldOunce": "Gold (oz)",
+  "quoteBrent": "Brent oil",
   "noRecords": "No records for this month.",
   "recurring": "Monthly",
   "oneTime": "One-time",
@@ -134,13 +134,13 @@
   "newExpense": "New Expense",
   "editTransaction": "Edit Transaction",
   "noteHint": "Add a short note...",
-  "selectCategory": "SELECT CATEGORY",
-  "saveTransaction": "SAVE TRANSACTION",
-  "periodLabel": "THIS PERIOD",
+  "selectCategory": "Pick a category",
+  "saveTransaction": "Save expense",
+  "periodLabel": "Monthly ledger",
   "mySpending": "My Spending",
-  "totalSpending": "TOTAL SPENDING",
+  "totalSpending": "Total spending",
   "transactionCount": "{count, plural, =1{1 transaction} other{{count} transactions}}",
-  "transactionsHeader": "TRANSACTIONS",
+  "transactionsHeader": "Transactions",
   "noTransactionsYet": "No transactions yet",
   "transactionDeleted": "Transaction deleted",
   "banksTitle": "Banks",
@@ -165,16 +165,16 @@
   "dayNumber": "Day {day}",
   "daysAfterStatement": "{days} days after statement",
   "daysAfterQuestion": "How Many Days After?",
-  "makePayment": "MAKE PAYMENT",
+  "makePayment": "Make a payment",
   "paymentTitle": "{bank} Payment",
   "payFullStatement": "Full Statement Balance",
   "payMinimum": "Minimum Payment",
   "payInstallment": "Pay Installment",
   "otherAmount": "Other Amount",
-  "completePayment": "COMPLETE PAYMENT",
+  "completePayment": "Complete payment",
   "bankNameHint": "Bank name",
-  "currentDebtCaps": "CURRENT BALANCE",
-  "totalAmountCaps": "TOTAL AMOUNT",
+  "currentDebtCaps": "Current balance",
+  "totalAmountCaps": "Total amount",
   "cardDetails": "Card Details",
   "cardLimit": "Credit Limit",
   "dateSettings": "Dates",
@@ -188,8 +188,8 @@
   "overdraftDetailsTR": "Overdraft Details",
   "lineOfCreditDetails": "Line of Credit Details",
   "paymentDayHint": "Payment day",
-  "saveAccount": "SAVE ACCOUNT",
-  "monthlyInstallmentCaps": "MONTHLY PAYMENT",
+  "saveAccount": "Save account",
+  "monthlyInstallmentCaps": "Monthly payment",
   "calculatedAmount": "Calculated Amount",
   "defaultBankAccountName": "Bank Account",
   "otherBank": "Other",
@@ -235,7 +235,7 @@
   "premiumUnavailable": "Subscriptions are unavailable right now. Please try again later.",
   "planYearly": "Yearly",
   "planMonthly": "Monthly",
-  "bestValue": "BEST VALUE",
+  "bestValue": "Best value",
   "perYear": "per year",
   "perMonth": "per month",
   "pricePerMonth": "{price}/month",
@@ -263,7 +263,7 @@
   "limitAnalysisHistory": "The free version shows analysis for the current month only. Past months and custom ranges are in Premium.",
   "limitCardReport": "The credit card report is a Premium feature.",
   "profileTheme": "Appearance",
-  "themeSystem": "System",
+  "themeSystem": "Match phone",
   "themeLight": "Light",
   "themeDark": "Dark",
   "profileLanguage": "Language",
@@ -337,7 +337,7 @@
   "overdraftPayHint": "Interest is charged monthly",
   "overdraftTaxNote": "Interest plus 15% KKDF and 15% BSMV taxes.",
   "overdraftUsed": "Used",
-  "overdraftUsedCaps": "AMOUNT USED",
+  "overdraftUsedCaps": "Amount used",
   "overdraftWarningTR": "About {total} interest this month ({interest} interest + {taxes} taxes).",
   "overdraftWarningUS": "About {total} in interest this month.",
   "overdue": "Overdue",
@@ -425,5 +425,225 @@
   "resetDataTitle": "Reset financial data",
   "resetDataBody": "Your income, assets, expenses and debts will be deleted from this device; your account and profile stay. This cannot be undone.",
   "resetDataConfirm": "Reset",
-  "resetDataDone": "Financial data has been reset."
+  "resetDataDone": "Financial data has been reset.",
+  "back": "Back",
+  "close": "Close",
+  "undo": "Undo",
+  "themeTitle": "Appearance",
+  "homeSpendToday": "You can spend today",
+  "homeCardSpendNote": "You spent {amount} by card. Only the card payment comes off your month-end total.",
+  "@homeCardSpendNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeMoreAccounts": "{count} more accounts",
+  "@homeMoreAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSpendingCash": "Cash spending",
+  "homeNothingDue": "Nothing left to pay this month",
+  "walletEmptyTitle": "Put your cards in the wallet",
+  "walletEmptyBodyTR": "Upload your card statement to bring in your balance and spending. You can also add accounts by hand.",
+  "walletEmptyBodyUS": "Add a card or loan and follow its due dates here.",
+  "walletAddManual": "Add by hand",
+  "paidThisMonth": "Paid this month",
+  "dateAndWhen": "{date}, {when}",
+  "@dateAndWhen": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "payHowMuch": "How much will you pay?",
+  "payAllShort": "Full",
+  "payMinShort": "Minimum",
+  "payAllNote": "No interest",
+  "payMinNote": "About {amount} interest next month",
+  "@payMinNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payMinNoteNoRate": "Interest applies to the rest",
+  "markPaid": "I paid {amount}",
+  "@markPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payOther": "I paid another amount",
+  "paymentMarked": "Payment recorded",
+  "paidAmountNote": "You paid {amount} this month.",
+  "@paidAmountNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "detailPayment": "Payment",
+  "detailInstallments": "Installments",
+  "thisMonthLabel": "This month",
+  "installmentsLeftLabel": "Payments left",
+  "lastInstallment": "Last payment",
+  "detailEdit": "Edit details",
+  "periodSpending": "This period",
+  "spendingCount": "{count, plural, =1{1 purchase} other{{count} purchases}}",
+  "@spendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementEmptyTitle": "No statement yet",
+  "statementEmptyBody": "Upload the PDF and your spending will be sorted into categories here.",
+  "futureInstallments": "Upcoming installments",
+  "statementUpload": "Upload statement",
+  "stIntroTitle": "Upload your statement",
+  "stIntroBody": "Choose the PDF from your bank. Your balance, due date and spending go straight into your ledger. Garanti BBVA card statements are supported for now.",
+  "stPrivacy": "The PDF is read on your phone and is never sent anywhere.",
+  "stPick": "Choose PDF",
+  "stReading": "Reading",
+  "stReadingBody": "Reading the lines and sorting categories.",
+  "stLockedTitle": "This PDF is locked",
+  "stLockedBody": "Enter the password set by your bank. It is not saved.",
+  "stWrongPassword": "That password didn't work. Try again.",
+  "stOpen": "Open",
+  "stErrTitle": "Couldn't read the statement",
+  "stErrUnreadable": "This file couldn't be opened. Choose the PDF you downloaded from your bank.",
+  "stErrNoText": "This PDF is a photo with no readable text. Choose the PDF downloaded from your bank app.",
+  "stErrBank": "We don't recognise this statement. Only Garanti BBVA card statements are supported for now.",
+  "stRetry": "Choose another PDF",
+  "stCheck": "Check",
+  "stBalanced": "The total matches",
+  "stBalancedBody": "{count} purchases found. The lines add up exactly to your statement balance.",
+  "@stBalancedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stUnbalanced": "The total doesn't match",
+  "stUnbalancedBody": "The lines differ from the statement balance by {amount}. Look through the purchases before adding.",
+  "@stUnbalancedBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stDebt": "Statement balance",
+  "stMinimum": "Minimum payment",
+  "stDue": "Due date",
+  "stRate": "Monthly interest",
+  "stOthers": "Not counted as spending",
+  "stRefunds": "Refunds",
+  "stPayments": "Payments you made",
+  "stCarried": "Carried over",
+  "stCash": "Cash advance",
+  "stAdjustment": "Adjustment",
+  "stInterest": "Card interest and taxes",
+  "stDupTitle": "{title}, {amount}. Is it the same one?",
+  "@stDupTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stDupBody": "You added this by hand on {date}.",
+  "@stDupBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "stDupSame": "Same",
+  "stDupDifferent": "Different",
+  "stAskTitle": "{title}, {amount}",
+  "@stAskTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stAskBody": "Which category? We won't ask again.",
+  "stAllSpending": "Purchases found",
+  "stTapToChange": "Tap to change the category.",
+  "stAdd": "Add to ledger",
+  "stAdded": "{count} purchases added",
+  "@stAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stAlready": "This statement was uploaded before. Continuing replaces it.",
+  "stInstallment": "installment {no}/{of}",
+  "@stInstallment": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      },
+      "of": {
+        "type": "int"
+      }
+    }
+  },
+  "expenseSource": "How did you pay?",
+  "expenseCash": "Cash or account",
+  "expenseCardHint": "Card spending shows in Analysis. It comes off the month-end total as your card payment.",
+  "cardSpendingHint": "Pick this card when you add an expense and it shows up here.",
+  "cardSpendingEmpty": "No spending yet",
+  "limitShort": "Limit",
+  "availableShort": "Available",
+  "stBalancedShort": "{count} purchases, total matches",
+  "@stBalancedShort": {"placeholders": {"count": {"type": "int"}}},
+  "obStTitle": "Upload your statement, Vultra does the rest",
+  "obStBody": "Pick the PDF of your Garanti BBVA card statement. That month's spending lands in your ledger in seconds.",
+  "obStP1": "Spending sorted into categories",
+  "obStP2": "Balance, minimum payment and due date filled in",
+  "obStP3": "The PDF is read on your phone, never sent",
+  "newsTitle": "What's new in Vultra",
+  "newsWalletTitle": "Your cards in a wallet",
+  "newsWalletBody": "Tap a card, loan or credit line to open its payment and details.",
+  "newsStatementTitle": "Statement upload",
+  "newsStatementBody": "Pick your Garanti BBVA card statement and your balance and spending are added.",
+  "newsMonthTitle": "Month-end works differently",
+  "newsMonthBody": "Your card payment now comes off what's left, not each card purchase. Your figures may look different.",
+  "newsLightTitle": "Light appearance",
+  "newsLightBody": "It follows your phone's setting. Choose light or dark in Profile.",
+  "newsShortcutTitle": "One-press expenses",
+  "newsShortcutBody": "The Action button, Back Tap and Siri work as before. Set them up from Quick Expense in Profile.",
+  "updateTitle": "A new version is ready",
+  "updateBody": "The latest Vultra is on the App Store. Your records stay as they are.",
+  "updateAction": "Update on the App Store",
+  "detailInfo": "Account details",
+  "interestRateLabel": "Interest rate"
 }

@@ -54,7 +54,7 @@ Widget _option(BuildContext context, Market market, String flag, String title, S
       decoration: BoxDecoration(
         color: selected ? c.accentSoft : c.surfaceAlt,
         borderRadius: BorderRadius.circular(VRadius.card),
-        border: Border.all(color: selected ? c.accent : c.border, width: selected ? 1.5 : 1),
+        border: Border.all(color: selected ? c.text : c.surface, width: 2),
       ),
       child: Row(
         children: [
@@ -69,7 +69,7 @@ Widget _option(BuildContext context, Market market, String flag, String title, S
               ],
             ),
           ),
-          if (selected) Icon(VIcons.checkCircle, color: c.accent),
+          if (selected) Icon(VIcons.checkCircle, color: c.text),
         ],
       ),
     ),

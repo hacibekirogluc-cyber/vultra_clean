@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -20,6 +18,11 @@ import 'quick_expense.dart';
 import 'widgets/market_picker.dart';
 import 'widgets/keyboard_kit.dart';
 import 'theme/app_theme.dart';
+import 'update_notice.dart';
+import 'theme/theme_settings.dart';
+import 'widgets/expense_sheet.dart';
+
+export 'debt.dart' show Debt;
 
 // EKRAN IMPORTLARI
 import 'screens/home_screen.dart';
@@ -31,53 +34,6 @@ import 'screens/banka_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/quick_setup_screen.dart';
-
-// --- DEBT SINIFI (ana sayfa için sade model; banka ekranındaki tam modelle aynı JSON) ---
-class Debt {
-  String bankName;
-  double amount;
-  String type;
-  int payDay;
-  double monthlyInstallment;
-  bool isPaidThisMonth;
-
-  /// Banka ekranının tuttuğu diğer alanlar (limit, vade, ödenen taksit...).
-  /// Ana sayfadan ödeme yapılıp kaydedildiğinde kaybolmasınlar diye aynen saklanır.
-  final Map<String, dynamic> _extra;
-
-  Debt({
-    required this.bankName,
-    required this.amount,
-    required this.type,
-    required this.payDay,
-    this.monthlyInstallment = 0.0,
-    this.isPaidThisMonth = false,
-    Map<String, dynamic>? extra,
-  }) : _extra = extra ?? const {};
-
-  factory Debt.fromJson(Map<String, dynamic> json) => Debt(
-    bankName: json['bankName'],
-    amount: (json['amount'] as num).toDouble(),
-    type: json['type'],
-    payDay: json['payDay'],
-    monthlyInstallment: ((json['monthlyInstallment'] ?? 0) as num).toDouble(),
-    isPaidThisMonth: json['isPaidThisMonth'] ?? false,
-    extra: Map<String, dynamic>.from(json),
-  );
-
-  Map<String, dynamic> toJson() => {
-    ..._extra,
-    'bankName': bankName,
-    'amount': amount,
-    'type': type,
-    'payDay': payDay,
-    'monthlyInstallment': monthlyInstallment,
-    'isPaidThisMonth': isPaidThisMonth,
-  };
-}
-
-// --- GLOBAL DEĞİŞKEN ---
-List<Debt> myDebts = [];
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,6 +57,7 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final bool hasExistingData = prefs.containsKey('saved_debts') ||
       incomes.isNotEmpty || investments.isNotEmpty || spending.isNotEmpty;
+  await ThemeSettings.instance.load();
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
   await PremiumService.instance.init();
   NotificationService.syncPaymentReminders(); // Premium ise ödeme günü hatırlatmaları
@@ -116,8 +73,18 @@ void main() async {
 class VultraApp extends StatelessWidget {
   const VultraApp({super.key});
 
+  static final ThemeData _light = VTheme.light();
+  static final ThemeData _dark = VTheme.dark();
+
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeSettings.instance,
+      builder: (context, mode, _) => _app(mode),
+    );
+  }
+
+  Widget _app(ThemeMode mode) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => context.l10n.appTitle,
@@ -131,10 +98,10 @@ class VultraApp extends StatelessWidget {
       // Cihaz dili Türkçe değilse İngilizce
       localeResolutionCallback: (locale, supported) =>
           (locale?.languageCode == 'tr') ? const Locale('tr') : const Locale('en'),
-      // Uygulama yalnızca koyu temada.
-      theme: VTheme.dark(),
-      darkTheme: VTheme.dark(),
-      themeMode: ThemeMode.dark,
+      // Açık ve koyu görünüm; varsayılan telefonun ayarı (Profil › Görünüm).
+      theme: _light,
+      darkTheme: _dark,
+      themeMode: mode,
       builder: (context, child) => AppLockGate(child: KeyboardKit(child: child ?? const SizedBox.shrink())),
       home: const AuthWrapper(),
       routes: {
@@ -199,6 +166,9 @@ class RootShell extends StatefulWidget {
 
   static void goTo(int index) => tab.value = index;
 
+  /// Cüzdanda bir kart açıkken alt menü aşağı çekilir.
+  static final ValueNotifier<bool> barHidden = ValueNotifier(false);
+
   @override
   State<RootShell> createState() => _RootShellState();
 }
@@ -214,6 +184,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     RootShell.tab.value = 0;
+    RootShell.barHidden.value = false;
     RootShell.tab.addListener(_onTab);
     WidgetsBinding.instance.addObserver(this);
     MarketSettings.instance.addListener(_onMarketChanged);
@@ -227,9 +198,8 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
       await showMarketPicker(context, firstRun: true);
     }
     if (!mounted) return;
-    if (await Onboarding.shouldShow() && mounted) {
-      await Onboarding.show(context);
-    }
+    final bool shown = await Onboarding.showIfNeeded(context);
+    if (!shown && mounted) await UpdateNotice.check(context);
   }
 
   @override
@@ -299,7 +269,10 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showBanner) const VBannerAd(),
-              _buildBottomNavBar(),
+              ValueListenableBuilder<bool>(
+                valueListenable: RootShell.barHidden,
+                builder: (context, hidden, _) => _hideable(hidden, collapse: showBanner, child: _buildBottomNavBar()),
+              ),
             ],
           ),
         );
@@ -307,32 +280,70 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     );
   }
 
+  /// Menüyü gizler: içerik arkasından akıyorsa kayar, banner varken yer açar.
+  Widget _hideable(bool hidden, {required bool collapse, required Widget child}) {
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 420);
+    if (collapse) {
+      return AnimatedSize(
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: hidden ? SizedBox(width: double.infinity, height: MediaQuery.paddingOf(context).bottom) : child,
+      );
+    }
+    return IgnorePointer(
+      ignoring: hidden,
+      child: AnimatedSlide(offset: hidden ? const Offset(0, 1.5) : Offset.zero, duration: duration, curve: Curves.easeOutCubic, child: child),
+    );
+  }
+
+  /// Buzlu cam menü ve yanında harcama ekleme düğmesi.
   Widget _buildBottomNavBar() {
     final l = context.l10n;
+    final c = context.vc;
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-          child: Container(
-            height: 66,
-            decoration: BoxDecoration(
-              color: const Color(0xC7121622),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.09), width: 0.5),
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.1,
+        child: Row(
+          children: [
+            Expanded(
+              child: VGlass(
+                radius: 32,
+                height: 64,
+                blur: 26,
+                padding: const EdgeInsets.all(5),
+                child: Row(
+                  children: [
+                    _navItem(0, VIcons.house, VIconsLine.house, l.navHome),
+                    _navItem(1, VIcons.wallet, VIconsLine.wallet, l.navPlan),
+                    _navItem(2, VIcons.listBullets, VIconsLine.listBullets, l.navSpending),
+                    _navItem(3, VIcons.creditCard, VIconsLine.creditCard, l.navAccounts),
+                    _navItem(4, VIcons.chartPieSlice, VIconsLine.chartPieSlice, l.navAnalysis),
+                  ],
+                ),
+              ),
             ),
-            child: Row(
-              children: [
-                _navItem(0, VIcons.house, VIconsLine.house, l.navHome),
-                _navItem(1, VIcons.wallet, VIconsLine.wallet, l.navPlan),
-                _navItem(2, VIcons.listBullets, VIconsLine.listBullets, l.navSpending),
-                _navItem(3, VIcons.creditCard, VIconsLine.creditCard, l.navAccounts),
-                _navItem(4, VIcons.chartBar, VIconsLine.chartBar, l.navAnalysis),
-              ],
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: l.homeAddExpense,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  showExpenseSheet(context);
+                },
+                child: VGlass(
+                  radius: 32,
+                  width: 64,
+                  height: 64,
+                  blur: 26,
+                  child: Icon(VIconsLine.plus, size: 26, color: c.text),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -341,26 +352,36 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   Widget _navItem(int i, IconData selectedIcon, IconData icon, String label) {
     final c = context.vc;
     final bool isSelected = _index == i;
-    final Color color = isSelected ? Colors.white : c.textSubtle;
+    final Color color = isSelected ? c.accent : c.text;
     return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          if (_index != i) HapticFeedback.selectionClick();
-          RootShell.goTo(i);
-        },
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(isSelected ? selectedIcon : icon, size: 24, color: isSelected ? c.accent : color),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: color),
+      child: Semantics(
+        selected: isSelected,
+        button: true,
+        child: GestureDetector(
+          onTap: () {
+            if (_index != i) HapticFeedback.selectionClick();
+            RootShell.goTo(i);
+          },
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: c.text.withValues(alpha: isSelected ? 0.08 : 0),
+              borderRadius: BorderRadius.circular(27),
             ),
-          ],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(isSelected ? selectedIcon : icon, size: 23, color: color),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: color)),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

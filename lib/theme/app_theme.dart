@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
@@ -9,11 +8,12 @@ import 'vicons.dart';
 
 export 'vicons.dart';
 
-/// Vultra tasarım sistemi — yalnızca koyu mod.
+/// Vultra tasarım sistemi: "Cüzdan", açık ve koyu görünüm.
 ///
-/// Banka uygulaması tarzı: sayfanın üstünde lacivertten siyaha inen geçiş
-/// (içerikle birlikte kayar), üzerinde büyük beyaz başlık ve tutar; altında
-/// koyu kartlar. Kaydırınca başlık iOS'taki gibi buzlu cam çubuğa dönüşür.
+/// Zemin, yazı ve düğmeler siyah, beyaz, gri; renk yalnızca banka kartlarından,
+/// kategori simgelerinden ve bağlantılardan (accent) gelir. Geçiş rengi, ışık ve
+/// kart gölgesi yok. Üst düğmeler ve alt menü buzlu cam.
+/// Kaydırınca başlık iOS'taki gibi buzlu cam çubuğa dönüşür.
 /// Yazı tipi Apple'ın sistem yazı tipi (SF Pro): indirme yok, en akıcısı.
 ///
 /// Ekranlar renk yazmaz; her şey `context.vc` üzerinden okunur.
@@ -33,18 +33,21 @@ class VColors extends ThemeExtension<VColors> {
     required this.accent,
     required this.accentSoft,
     required this.onAccent,
+    required this.action,
+    required this.onAction,
     required this.success,
     required this.successSoft,
     required this.warning,
     required this.warningSoft,
     required this.danger,
     required this.dangerSoft,
-    required this.heroGradient,
     required this.shadow,
     required this.buttonRadius,
+    required this.glass,
+    required this.glassEdge,
+    required this.track,
   });
 
-  /// Uygulama her zaman koyu; eski ekran kodundaki dallar için duruyor.
   final bool isDark;
 
   /// Sayfa zemini.
@@ -70,6 +73,10 @@ class VColors extends ThemeExtension<VColors> {
   final Color accentSoft;
   final Color onAccent;
 
+  /// Ana düğmeler: açıkta siyah, koyuda beyaz.
+  final Color action;
+  final Color onAction;
+
   final Color success;
   final Color successSoft;
   final Color warning;
@@ -77,52 +84,85 @@ class VColors extends ThemeExtension<VColors> {
   final Color danger;
   final Color dangerSoft;
 
-  /// Küçük vurgu geçişleri (Premium simgesi, profil halkası).
-  final List<Color>? heroGradient;
-
   final List<BoxShadow> shadow;
   final double buttonRadius;
 
-  static const dark = VColors(
-    isDark: true,
-    bg: Color(0xFF05070D),
-    surface: Color(0xFF10141F),
-    surfaceAlt: Color(0xFF181D2B),
-    raised: Color(0xFF121726),
-    border: Color(0x14FFFFFF),
-    borderStrong: Color(0x29FFFFFF),
-    text: Color(0xFFF2F4F8),
-    textMuted: Color(0xFFAAB2C2),
-    textSubtle: Color(0xFF6E7789),
-    accent: Color(0xFF6E8BFF),
-    accentSoft: Color(0x296E8BFF),
+  /// Buzlu cam yüzey ve ince çerçevesi.
+  final Color glass;
+  final Color glassEdge;
+
+  /// Çubuk ve gün şeridinin boş kısmı.
+  final Color track;
+
+  static const light = VColors(
+    isDark: false,
+    bg: Color(0xFFF2F2F7),
+    surface: Color(0xFFFFFFFF),
+    surfaceAlt: Color(0xFFE9E9EE),
+    raised: Color(0xFFF2F2F7),
+    border: Color(0x293C3C43),
+    borderStrong: Color(0x4A3C3C43),
+    text: Color(0xFF000000),
+    textMuted: Color(0xFF66666C),
+    textSubtle: Color(0xFF707076),
+    accent: Color(0xFF0068DA),
+    accentSoft: Color(0x1F0068DA),
     onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF2FCB8B),
-    successSoft: Color(0x242FCB8B),
-    warning: Color(0xFFF2A64A),
-    warningSoft: Color(0x24F2A64A),
-    danger: Color(0xFFFF6B69),
-    dangerSoft: Color(0x24FF6B69),
-    heroGradient: [Color(0xFF5B7BFF), Color(0xFF2A3FB8)],
+    action: Color(0xFF000000),
+    onAction: Color(0xFFFFFFFF),
+    success: Color(0xFF1F7D36),
+    successSoft: Color(0x1F1F7D36),
+    warning: Color(0xFFB25000),
+    warningSoft: Color(0x1FB25000),
+    danger: Color(0xFFD70015),
+    dangerSoft: Color(0x1FD70015),
     shadow: [],
-    buttonRadius: 14,
+    buttonRadius: 26,
+    glass: Color(0xC4FFFFFF),
+    glassEdge: Color(0x12000000),
+    track: Color(0xFFDCDCE1),
   );
 
-  /// Eski adla erişen kod için: açık tema yok.
-  static const light = dark;
+  static const dark = VColors(
+    isDark: true,
+    bg: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    surfaceAlt: Color(0xFF2C2C2E),
+    raised: Color(0xFF121214),
+    border: Color(0x99545458),
+    borderStrong: Color(0xFF545458),
+    text: Color(0xFFFFFFFF),
+    textMuted: Color(0xFFA1A1A8),
+    textSubtle: Color(0xFF8E8E93),
+    accent: Color(0xFF409CFF),
+    accentSoft: Color(0x33409CFF),
+    onAccent: Color(0xFF000000),
+    action: Color(0xFFFFFFFF),
+    onAction: Color(0xFF000000),
+    success: Color(0xFF30D158),
+    successSoft: Color(0x2430D158),
+    warning: Color(0xFFFF9F0A),
+    warningSoft: Color(0x24FF9F0A),
+    danger: Color(0xFFFF6961),
+    dangerSoft: Color(0x24FF6961),
+    shadow: [],
+    buttonRadius: 26,
+    glass: Color(0xC42C2C2E),
+    glassEdge: Color(0x1FFFFFFF),
+    track: Color(0xFF3A3A3C),
+  );
 
-  /// Kart: yüzey + ince kenar.
+  /// Kart: düz yüzey.
   BoxDecoration card({double radius = VRadius.card, Color? color}) => BoxDecoration(
         color: color ?? surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border, width: 0.5),
+        boxShadow: shadow,
       );
 
   /// Kart içi ikinci katman kutusu.
   BoxDecoration inset({double radius = VRadius.sm}) => BoxDecoration(
         color: surfaceAlt,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border, width: 0.5),
       );
 
   /// Renkli küçük rozet zemini.
@@ -135,7 +175,7 @@ class VColors extends ThemeExtension<VColors> {
   VColors copyWith() => this;
 
   @override
-  VColors lerp(ThemeExtension<VColors>? other, double t) => this;
+  VColors lerp(ThemeExtension<VColors>? other, double t) => other is VColors && t >= 0.5 ? other : this;
 }
 
 /// Köşe yarıçapları.
@@ -144,7 +184,7 @@ abstract final class VRadius {
   static const double sm = 12;
   static const double md = 14;
   static const double card = 22;
-  static const double sheet = 28;
+  static const double sheet = 36;
 }
 
 /// Boşluk ölçeği (4'ün katları).
@@ -165,32 +205,32 @@ abstract final class VText {
   static TextStyle display(VColors c, {double size = 32}) => TextStyle(
         fontSize: size,
         height: 1.08,
-        letterSpacing: -size * 0.028,
-        fontWeight: FontWeight.w700,
+        letterSpacing: -size * 0.03,
+        fontWeight: FontWeight.w600,
         color: c.text,
         fontFeatures: _tnum,
       );
 
-  static TextStyle title(VColors c, {double size = 20}) => TextStyle(
+  static TextStyle title(VColors c, {double size = 22}) => TextStyle(
         fontSize: size,
         height: 1.2,
-        letterSpacing: -0.35,
-        fontWeight: FontWeight.w600,
+        letterSpacing: -0.3,
+        fontWeight: FontWeight.w700,
         color: c.text,
       );
 
   static TextStyle heading(VColors c) => TextStyle(
-        fontSize: 16,
+        fontSize: 17,
         height: 1.3,
-        letterSpacing: -0.2,
+        letterSpacing: -0.43,
         fontWeight: FontWeight.w600,
         color: c.text,
       );
 
   static TextStyle body(VColors c, {Color? color, FontWeight weight = FontWeight.w400}) => TextStyle(
-        fontSize: 15,
-        height: 1.35,
-        letterSpacing: -0.15,
+        fontSize: 16,
+        height: 1.32,
+        letterSpacing: -0.32,
         fontWeight: weight,
         color: color ?? c.text,
       );
@@ -209,20 +249,20 @@ abstract final class VText {
         color: color ?? c.textMuted,
       );
 
-  /// Küçük büyük harfli bölüm başlığı ("BUGÜN").
+  /// Küçük bölüm başlığı ("Bugün").
   static TextStyle overline(VColors c) => TextStyle(
-        fontSize: 12,
-        letterSpacing: 0.6,
+        fontSize: 13.5,
+        letterSpacing: -0.1,
         fontWeight: FontWeight.w600,
-        color: c.textSubtle,
+        color: c.textMuted,
       );
 
   /// Para/sayı: eşit genişlikli rakamlar.
-  static TextStyle amount(VColors c, {double size = 15, Color? color, FontWeight? weight}) => TextStyle(
+  static TextStyle amount(VColors c, {double size = 16, Color? color, FontWeight? weight}) => TextStyle(
         fontSize: size,
         height: 1.2,
         letterSpacing: -size * 0.012,
-        fontWeight: weight ?? FontWeight.w600,
+        fontWeight: weight ?? FontWeight.w500,
         color: color ?? c.text,
         fontFeatures: _tnum,
       );
@@ -233,13 +273,18 @@ extension VThemeContext on BuildContext {
 }
 
 abstract final class VTheme {
+  static ThemeData light() => _build(VColors.light);
   static ThemeData dark() => _build(VColors.dark);
 
+  /// Durum çubuğu simgeleri zemine göre.
+  static SystemUiOverlayStyle overlay(VColors c) => c.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+
   static ThemeData _build(VColors c) {
-    final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
+    final brightness = c.isDark ? Brightness.dark : Brightness.light;
+    final base = ThemeData(brightness: brightness, useMaterial3: true);
     final text = base.textTheme.apply(bodyColor: c.text, displayColor: c.text);
     final scheme = ColorScheme(
-      brightness: Brightness.dark,
+      brightness: brightness,
       primary: c.accent,
       onPrimary: c.onAccent,
       primaryContainer: c.accentSoft,
@@ -262,7 +307,7 @@ abstract final class VTheme {
     final btnShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.buttonRadius));
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(VRadius.sm),
-      borderSide: BorderSide(color: c.border),
+      borderSide: BorderSide.none,
     );
     const btnText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2);
 
@@ -274,7 +319,7 @@ abstract final class VTheme {
       primaryTextTheme: text,
       extensions: [c],
       splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.white.withValues(alpha: 0.04),
+      highlightColor: c.text.withValues(alpha: 0.04),
       dividerColor: c.border,
       dividerTheme: DividerThemeData(color: c.border, thickness: 0.5, space: 0.5),
       iconTheme: IconThemeData(color: c.textMuted, size: 20),
@@ -287,7 +332,7 @@ abstract final class VTheme {
         centerTitle: true,
         titleTextStyle: VText.title(c, size: 17),
         iconTheme: IconThemeData(color: c.text, size: 22),
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: overlay(c),
       ),
       cardTheme: CardThemeData(
         color: c.surface,
@@ -296,7 +341,6 @@ abstract final class VTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VRadius.card),
-          side: BorderSide(color: c.border, width: 0.5),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -307,8 +351,8 @@ abstract final class VTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: c.accent,
-          foregroundColor: c.onAccent,
+          backgroundColor: c.action,
+          foregroundColor: c.onAction,
           disabledBackgroundColor: c.surfaceAlt,
           disabledForegroundColor: c.textSubtle,
           elevation: 0,
@@ -321,8 +365,8 @@ abstract final class VTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: c.accent,
-          foregroundColor: c.onAccent,
+          backgroundColor: c.action,
+          foregroundColor: c.onAction,
           minimumSize: const Size(64, 52),
           shape: btnShape,
           textStyle: btnText,
@@ -331,7 +375,7 @@ abstract final class VTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: c.text,
-          backgroundColor: Colors.white.withValues(alpha: 0.05),
+          backgroundColor: c.surface,
           side: BorderSide(color: c.borderStrong, width: 0.5),
           minimumSize: const Size(64, 52),
           shape: btnShape,
@@ -345,8 +389,8 @@ abstract final class VTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: c.accent,
-        foregroundColor: c.onAccent,
+        backgroundColor: c.action,
+        foregroundColor: c.onAction,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
@@ -370,11 +414,10 @@ abstract final class VTheme {
         backgroundColor: c.raised,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: c.raised,
-        modalBarrierColor: Colors.black.withValues(alpha: 0.6),
+        modalBarrierColor: c.isDark ? const Color(0x99000000) : const Color(0x4D000000),
         showDragHandle: false,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(VRadius.sheet)),
-          side: BorderSide(color: c.border, width: 0.5),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(VRadius.sheet)),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -424,7 +467,7 @@ abstract final class VTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: c.accent,
-        linearTrackColor: Colors.white.withValues(alpha: 0.08),
+        linearTrackColor: c.track,
         circularTrackColor: Colors.transparent,
       ),
       tabBarTheme: TabBarThemeData(
@@ -460,7 +503,6 @@ abstract final class VTheme {
 
 /// Tüm ana ekranların iskeleti.
 ///
-/// - Üstte lacivert geçiş: içerikle birlikte kayar, aşağı çekince de dolu görünür.
 /// - Büyük başlık ([title]) ve isteğe bağlı başlık altı içerik ([header]).
 /// - Kaydırınca üstte buzlu cam görünümlü ince başlık çubuğu belirir; içerik
 ///   onun altından bulanıklaşarak geçer, durum çubuğunda kesik kalmaz.
@@ -474,7 +516,6 @@ class VPage extends StatefulWidget {
     required this.slivers,
     this.onRefresh,
     this.showBack = false,
-    this.heroHeight = 420,
     this.bottomPadding = 120,
   });
 
@@ -486,7 +527,7 @@ class VPage extends StatefulWidget {
   /// Başlık satırının sağındaki düğme(ler).
   final Widget? trailing;
 
-  /// Başlığın altında, geçişin üstünde duran içerik (büyük tutar vb.).
+  /// Başlığın altındaki içerik (büyük tutar vb.).
   final Widget? header;
 
   final List<Widget> slivers;
@@ -494,8 +535,6 @@ class VPage extends StatefulWidget {
 
   /// İtilen sayfalarda (Profil) geri düğmesi.
   final bool showBack;
-
-  final double heroHeight;
 
   /// Alttaki yüzen menünün arkasında içerik kalmasın diye boşluk.
   final double bottomPadding;
@@ -544,17 +583,17 @@ class _VPageState extends State<VPage> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
                         child: Text(
-                          widget.overline!.toUpperCase(),
+                          widget.overline!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0.4, color: Color(0xA6FFFFFF)),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.1, color: c.textMuted),
                         ),
                       ),
                     Text(
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: Colors.white),
+                      style: TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: c.text),
                     ),
                   ],
                 ),
@@ -572,30 +611,11 @@ class _VPageState extends State<VPage> {
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: VTheme.overlay(c),
       child: Material(
         color: c.bg,
         child: Stack(
           children: [
-            // Geçiş kaydırma görünümünün ARKASINDA durur ve kaydırmayla birlikte
-            // kayar. Viewport ilk dilimi en üste boyadığı için geçişi başlık
-            // diliminin içine koymak altındaki kartları örtüyordu.
-            Positioned(
-              top: -400,
-              left: 0,
-              right: 0,
-              height: widget.heroHeight + 400,
-              child: RepaintBoundary(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _offset,
-                  builder: (context, off, child) => Transform.translate(
-                    offset: Offset(0, -math.max(off, 0.0)),
-                    child: child,
-                  ),
-                  child: const VHeroBackground(),
-                ),
-              ),
-            ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: CustomScrollView(
@@ -641,26 +661,27 @@ class _FrostedBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vc;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: Container(
           height: top + 46,
           padding: EdgeInsets.only(top: top),
-          decoration: const BoxDecoration(
-            color: Color(0xB8080B14),
-            border: Border(bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.5)),
+          decoration: BoxDecoration(
+            color: c.bg.withValues(alpha: 0.74),
+            border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: Colors.white)),
+              Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: c.text)),
               if (showBack)
                 Positioned(
                   left: 8,
                   child: IconButton(
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(VIconsLine.caretLeft, color: Colors.white, size: 22),
+                    icon: Icon(VIconsLine.caretLeft, color: c.text, size: 22),
                   ),
                 ),
             ],
@@ -671,51 +692,36 @@ class _FrostedBar extends StatelessWidget {
   }
 }
 
-/// Sayfanın üstündeki lacivert geçiş: sağ üstte parlak mavi, solda hafif
-/// camgöbeği ışık, aşağıda zemine erir.
-class VHeroBackground extends StatelessWidget {
-  const VHeroBackground({super.key, this.height});
+/// Buzlu cam yüzey: arkasını bulanıklaştırır.
+class VGlass extends StatelessWidget {
+  const VGlass({super.key, required this.child, required this.radius, this.color, this.width, this.height, this.padding, this.blur = 20});
 
+  final Widget child;
+  final double radius;
+  final Color? color;
+  final double? width;
   final double? height;
+  final EdgeInsetsGeometry? padding;
+  final double blur;
 
   @override
   Widget build(BuildContext context) {
-    final bg = context.vc.bg;
-    return IgnorePointer(
-      child: SizedBox(
-        height: height,
-        child: DecoratedBox(
+    final c = context.vc;
+    final r = BorderRadius.circular(radius);
+    return ClipRRect(
+      borderRadius: r,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          width: width,
+          height: height,
+          padding: padding,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [const Color(0xFF13246A), const Color(0xFF0B1638), bg],
-              stops: const [0.0, 0.55, 1.0],
-            ),
+            color: color ?? c.glass,
+            borderRadius: r,
+            border: Border.all(color: c.glassEdge, width: 0.7),
           ),
-          child: const Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(1.0, -0.55),
-                    radius: 1.1,
-                    colors: [Color(0x8C5674FF), Color(0x005674FF)],
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(-1.0, -0.35),
-                    radius: 0.8,
-                    colors: [Color(0x2928C8FF), Color(0x0028C8FF)],
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: child,
         ),
       ),
     );
@@ -726,7 +732,7 @@ class VHeroBackground extends StatelessWidget {
 // ORTAK PARÇALAR
 // ---------------------------------------------------------------------------
 
-/// Koyu kart.
+/// Kart.
 class VCard extends StatelessWidget {
   const VCard({super.key, required this.child, this.padding = const EdgeInsets.all(VSpace.lg), this.onTap, this.color, this.radius = VRadius.card});
 
@@ -782,7 +788,7 @@ class VSectionHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(child: Text(title, style: VText.title(c, size: 20))),
+          Expanded(child: Text(title, style: VText.title(c))),
           if (action != null)
             GestureDetector(
               onTap: onAction,
@@ -835,42 +841,29 @@ class VBadge extends StatelessWidget {
   }
 }
 
-/// Renk geçişli kare içinde beyaz dolu simge (Apple Cüzdan tarzı).
+/// Düz renkli, yuvarlak köşeli karede beyaz simge (iOS Ayarlar'daki gibi).
 class VTile extends StatelessWidget {
-  const VTile({super.key, required this.icon, required this.colors, this.size = 40, this.iconColor = Colors.white, this.iconScale = 0.52});
+  const VTile({super.key, required this.icon, required this.color, this.size = 40, this.iconColor = Colors.white, this.iconScale = 0.56});
 
   final IconData icon;
-
-  /// [açık ton, koyu ton].
-  final List<Color> colors;
+  final Color color;
   final double size;
   final Color iconColor;
   final double iconScale;
-
-  /// Tek renkten açık/koyu ton üretir (banka renkleri gibi veriler için).
-  factory VTile.solid(IconData icon, Color color, {double size = 40}) => VTile(
-        icon: icon,
-        size: size,
-        colors: [Color.lerp(color, Colors.white, 0.22)!, Color.lerp(color, Colors.black, 0.25)!],
-      );
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.5),
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.25)),
       alignment: Alignment.center,
       child: Icon(icon, color: iconColor, size: size * iconScale),
     );
   }
 }
 
-/// Eski "ikon kutusu": artık [VTile] ile aynı görünüm.
+/// [VTile]'ın satır başlarında kullanılan kısa yazımı.
 class VIconBox extends StatelessWidget {
   const VIconBox(this.icon, {super.key, required this.color, this.size = 36});
 
@@ -879,79 +872,40 @@ class VIconBox extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => VTile.solid(icon, color, size: size);
+  Widget build(BuildContext context) => VTile(icon: icon, color: color, size: size);
 }
 
-/// Mavi geçiş üstünde kullanılan cam görünümlü yuvarlak düğme.
+/// Cam görünümlü yuvarlak düğme.
 class VGlassIconButton extends StatelessWidget {
-  const VGlassIconButton({super.key, required this.icon, required this.onTap, this.size = 38});
+  const VGlassIconButton({super.key, required this.icon, required this.onTap, this.size = 44, this.label});
 
   final IconData icon;
   final VoidCallback? onTap;
   final double size;
 
+  /// Ekran okuyucu için ad.
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.10),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 0.5),
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: VGlass(
+          radius: size / 2,
+          width: size,
+          height: size,
+          child: Icon(icon, color: context.vc.text, size: size * 0.48),
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, color: Colors.white, size: size * 0.5),
       ),
     );
   }
 }
 
-/// Mavi geçiş üstündeki hızlı işlem düğmesi (simge + etiket).
-class VQuickAction extends StatelessWidget {
-  const VQuickAction({super.key, required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(19),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white.withValues(alpha: 0.13), Colors.white.withValues(alpha: 0.05)],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 0.5),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, color: Colors.white, size: 24),
-          ),
-          const SizedBox(height: 8),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xE0FFFFFF))),
-        ],
-      ),
-    );
-  }
-}
-
-/// Cam görünümlü hap ("↑ ₺2.140 geçen aya göre").
+/// Küçük bilgi hapı ("%8 geçen aya göre").
 class VChip extends StatelessWidget {
   const VChip({super.key, required this.children});
 
@@ -959,13 +913,10 @@ class VChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vc;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.5),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: c.card(radius: 999),
       child: Row(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
@@ -985,13 +936,10 @@ class VSegmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vc;
     return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10), width: 0.5),
-      ),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: c.surfaceAlt, borderRadius: BorderRadius.circular(22)),
       child: Row(
         children: [
           for (int i = 0; i < values.length; i++)
@@ -1002,16 +950,18 @@ class VSegmented<T> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
-                    color: values[i] == selected ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
+                    color: values[i] == selected ? (c.isDark ? const Color(0xFF636366) : c.surface) : c.surfaceAlt.withValues(alpha: 0),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: values[i] == selected ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 2))] : null,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (locked.contains(values[i])) ...[
-                        const Icon(VIcons.lock, size: 12, color: Color(0xB3FFFFFF)),
+                        Icon(VIcons.lock, size: 12, color: c.textMuted),
                         const SizedBox(width: 4),
                       ],
                       Flexible(
@@ -1022,7 +972,7 @@ class VSegmented<T> extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: values[i] == selected ? Colors.white : const Color(0xB3FFFFFF),
+                            color: values[i] == selected ? c.text : c.textMuted,
                           ),
                         ),
                       ),
@@ -1096,7 +1046,7 @@ class VLedgerRow extends StatelessWidget {
 
 /// Satırları ince çizgilerle ayrılmış tek kart.
 class VGroup extends StatelessWidget {
-  const VGroup({super.key, required this.children, this.indent = 68});
+  const VGroup({super.key, required this.children, this.indent = 64});
 
   final List<Widget> children;
   final double indent;
@@ -1135,7 +1085,7 @@ class VMeter extends StatelessWidget {
       borderRadius: BorderRadius.circular(height),
       child: Container(
         height: height,
-        color: Colors.white.withValues(alpha: 0.07),
+        color: context.vc.track,
         child: LayoutBuilder(
           builder: (context, box) {
             double used = 0;
@@ -1148,7 +1098,7 @@ class VMeter extends StatelessWidget {
               if (children.isNotEmpty) children.add(const SizedBox(width: 2));
               children.add(Container(
                 width: w,
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(height)),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
               ));
             }
             return Row(children: children);
@@ -1197,7 +1147,7 @@ class VEmptyState extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       child: Column(
         children: [
-          VTile(icon: icon, colors: const [Color(0xFF7A95FF), Color(0xFF3550D8)], size: 56),
+          Icon(icon, size: 44, color: c.textSubtle),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: VText.title(c, size: 18)),
           if (body != null) ...[

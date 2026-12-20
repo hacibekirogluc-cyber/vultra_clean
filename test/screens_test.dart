@@ -1,0 +1,294 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:vultra_clean/debt.dart';
+import 'package:vultra_clean/finance.dart';
+import 'package:vultra_clean/l10n/labels.dart';
+import 'package:vultra_clean/screens/analysis_screen.dart';
+import 'package:vultra_clean/screens/banka_screen.dart';
+import 'package:vultra_clean/screens/home_screen.dart';
+import 'package:vultra_clean/screens/onboarding_screen.dart';
+import 'package:vultra_clean/screens/transactions_screen.dart';
+import 'package:vultra_clean/theme/app_theme.dart';
+import 'package:vultra_clean/widgets/bank_card.dart';
+
+/// Ekranları telefon boyutunda açar; taşma ya da hata varsa test düşer.
+/// Görüntüler build/ekranlar klasörüne yazılır. Veriler uydurmadır.
+
+const Key _shot = Key('ekran');
+final bool _save = Platform.environment.containsKey('CI');
+
+/// Paketin bu bilgisayardaki dosyası (pub get'in yazdığı listeden).
+String? _packageFile(String package, String path) {
+  final config = File('.dart_tool/package_config.json');
+  if (!config.existsSync()) return null;
+  for (final p in (jsonDecode(config.readAsStringSync()) as Map)['packages'] as List) {
+    if (p['name'] == package) return config.absolute.uri.resolve('${p['rootUri']}/$path').toFilePath();
+  }
+  return null;
+}
+
+Future<void> _loadFonts() async {
+  final String? root = Platform.environment['FLUTTER_ROOT'];
+  if (root == null) return;
+  Future<ByteData> read(String path) async => ByteData.sublistView(await File(path).readAsBytes());
+  final dir = '$root/bin/cache/artifacts/material_fonts';
+  if (File('$dir/Roboto-Regular.ttf').existsSync()) {
+    for (final family in ['Roboto', 'CupertinoSystemText', 'CupertinoSystemDisplay', '.SF UI Text', '.SF UI Display', 'FlutterTest']) {
+      final loader = FontLoader(family);
+      for (final weight in ['Regular', 'Medium', 'Bold']) {
+        loader.addFont(read('$dir/Roboto-$weight.ttf'));
+      }
+      await loader.load();
+    }
+  }
+  final cupertino = _packageFile('cupertino_icons', 'assets/CupertinoIcons.ttf');
+  if (cupertino != null) await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(read(cupertino))).load();
+  for (final (family, file) in [('PhosphorFill', 'Phosphor-Fill'), ('PhosphorRegular', 'Phosphor-Regular')]) {
+    await (FontLoader(family)..addFont(read('assets/fonts/phosphor/$file.ttf'))).load();
+  }
+}
+
+Future<void> _seed({bool empty = false}) async {
+  final now = DateTime.now();
+  String at(int day) => DateTime(now.year, now.month, day, 12).toIso8601String();
+  for (final name in ['incomes', 'investments', 'spending', 'settings', 'transactions']) {
+    await Hive.openBox(name, bytes: Uint8List(0));
+  }
+  SharedPreferences.setMockInitialValues({});
+  if (empty) return;
+  final due = DateTime(now.year, now.month, DateTime(now.year, now.month + 1, 0).day);
+  await Hive.box('incomes').add({'title': 'Maaş', 'amount': '52000', 'isRecurring': true, 'isGross': false, 'date': DateTime(now.year, now.month).toIso8601String()});
+  await Hive.box('spending').addAll([
+    {'category': 'Kahve', 'note': '', 'amount': 165, 'date': at(1)},
+    {'category': 'Market', 'note': 'Migros', 'amount': 5310.4, 'date': at(1), 'card': 'g', 'statementId': 's'},
+    {'category': 'Yemek', 'note': 'Örnek Lokanta', 'amount': 3480, 'date': at(1), 'card': 'g', 'statementId': 's'},
+    {
+      'category': 'Giyim',
+      'note': 'Örnek Giyim Mağazası Uzun İsimli Şube',
+      'amount': 1520,
+      'date': at(1),
+      'card': 'g',
+      'statementId': 's',
+      'installmentNo': 2,
+      'installmentOf': 6,
+      'installmentEach': 1520,
+    },
+  ]);
+  SharedPreferences.setMockInitialValues({
+    Finance.debtsKey: jsonEncode([
+      Debt(
+        id: 'g',
+        bankName: 'Garanti BBVA',
+        amount: 14250,
+        limit: 40000,
+        payDay: due.day,
+        type: 'Kredi Kartı',
+        last4: '0000',
+        statement: CardStatement(id: 's', cut: DateTime(now.year, now.month), due: due, debt: 14250, minimum: 2850, rate: 3.08),
+      ).toJson(),
+      Debt(id: 'i', bankName: 'İş Bankası', amount: 127380, monthlyInstallment: 5790, payDay: 17, type: 'Kredi', totalMonths: 36, paidMonths: 14).toJson(),
+      Debt(id: 'a', bankName: 'Akbank', amount: 0, limit: 30000, payDay: 9, type: 'Kredi Kartı', isPaidThisMonth: true, paidAmount: 8910).toJson(),
+      Debt(id: 't', bankName: 'TEB', amount: 5000, limit: 12000, interestRate: 4.25, payDay: 28, type: 'Ek Hesap').toJson(),
+    ]),
+  });
+}
+
+Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(390, 844), bool dark = false, String lang = 'tr'}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.view.padding = const FakeViewPadding(top: 94, bottom: 68);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(RepaintBoundary(
+    key: _shot,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: Locale(lang),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: dark ? VTheme.dark() : VTheme.light(),
+      home: Scaffold(body: screen),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  expect(tester.takeException(), isNull);
+  if (!_save) return;
+  await tester.runAsync(() async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shot));
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await Directory('build/ekranlar').create(recursive: true);
+    await File('build/ekranlar/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await initializeDateFormatting();
+    await _loadFonts();
+  });
+  tearDown(Hive.close);
+
+  for (final dark in [false, true]) {
+    final String mode = dark ? 'koyu' : 'acik';
+
+    testWidgets('cüzdan ve açık kart ($mode)', variant: ios, (tester) async {
+      await _seed();
+      await _open(tester, const HomeScreen(), dark: dark);
+      expect(find.byType(BankCardFace), findsNWidgets(4));
+      expect(find.text('Ekstre yükle'), findsOneWidget);
+      await _capture(tester, '1_ana_sayfa_$mode');
+
+      // Cebin hemen üstündeki kart: son ödemesi en yakın olan.
+      // Alt kısmı cep örttüğü için görünen üst şeride dokunulur.
+      await tester.tapAt(tester.getTopLeft(find.byType(BankCardFace).last) + const Offset(80, 30));
+      await tester.pumpAndSettle();
+      await _capture(tester, '2_kart_acik_$mode');
+      await tester.tap(find.bySemanticsLabel('Geri'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BankCardFace), findsNWidgets(4));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('borçlar ve kart ayrıntısı ($mode)', variant: ios, (tester) async {
+      await _seed();
+      await _open(tester, const BankaScreen(), dark: dark);
+      await _capture(tester, '3_borclar_$mode');
+      await tester.tap(find.text('Garanti BBVA'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ne kadar ödeyeceksin?'), findsOneWidget);
+      await _capture(tester, '4_kart_ayrinti_$mode');
+
+      await tester.tap(find.text('Asgari'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ElevatedButton).first);
+      await tester.pumpAndSettle();
+      final paid = (await DebtStore.load()).firstWhere((d) => d.id == 'g');
+      expect(paid.paidAmount, 2850);
+      expect(paid.amount, 11400);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('analiz ($mode)', variant: ios, (tester) async {
+      await _seed();
+      await _open(tester, const AnalysisScreen(), dark: dark);
+      await _capture(tester, '5_analiz_$mode');
+    });
+
+    testWidgets('ekstre yükleme penceresi ($mode)', variant: ios, (tester) async {
+      const channel = MethodChannel('vultra/statement');
+      final now = DateTime.now();
+      String day(DateTime d) => d.toIso8601String().substring(0, 10);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'pick') return null;
+        return {
+          'status': 'ok',
+          'json': jsonEncode({
+            'bank': 'Garanti BBVA',
+            'last4': '0000',
+            'debt': 250000,
+            'minimum': 50000,
+            'limit': 4000000,
+            'rate': 3.5,
+            'cut': day(now),
+            'due': day(now.add(const Duration(days: 10))),
+            'entries': [
+              {'title': 'MIGROS ORNEK', 'cents': 100000, 'kind': 'purchase', 'date': day(now), 'section': '', 'card': '0000'},
+              {'title': 'XYZ TIC LTD', 'cents': 150000, 'kind': 'purchase', 'date': day(now), 'section': '', 'card': '0000'},
+            ],
+          }),
+        };
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+      await _seed(empty: true);
+      await _open(tester, const HomeScreen(), dark: dark);
+      await _capture(tester, '6_bos_cuzdan_$mode');
+      await tester.tap(find.text('Ekstre yükle'));
+      await tester.pumpAndSettle();
+      await _capture(tester, '7_ekstre_giris_$mode');
+      await tester.tap(find.text('PDF seç'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 harcama, toplam tutuyor'), findsOneWidget);
+      await _capture(tester, '8_ekstre_kontrol_$mode');
+      await tester.tap(find.text('Deftere ekle'));
+      await tester.pumpAndSettle();
+      expect(Hive.box('spending').length, 2);
+      expect((await DebtStore.load()).single.amount, 2500);
+      expect(find.text('2 harcama eklendi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final dark in [false, true]) {
+    final String mode = dark ? 'koyu' : 'acik';
+    testWidgets('karşılama ve yenilikler ($mode)', variant: ios, (tester) async {
+      await _seed();
+      await _open(tester, const OnboardingScreen(), dark: dark);
+      await _capture(tester, '10_karsilama_1_$mode');
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+      await _capture(tester, '10_karsilama_2_$mode');
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+      await _capture(tester, '10_karsilama_3_$mode');
+      await _open(tester, const NewsScreen(), dark: dark);
+      await _capture(tester, '11_yenilikler_$mode');
+    });
+
+    testWidgets('harcama ($mode)', variant: ios, (tester) async {
+      await _seed();
+      await _open(tester, const TransactionsScreen(), dark: dark);
+      await _capture(tester, '12_harcama_$mode');
+    });
+  }
+
+  testWidgets('ek hesap ve kredi ayrıntısı korunuyor', variant: ios, (tester) async {
+    await _seed();
+    await _open(tester, const BankaScreen());
+    await tester.tap(find.text('Ek hesap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TEB'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu ayın faizini ödedim'), findsOneWidget);
+    expect(find.text('Günlük faiz maliyeti'), findsOneWidget);
+    expect(find.text('Faiz oranı'), findsOneWidget);
+    await _capture(tester, '13_ek_hesap');
+    await tester.tap(find.bySemanticsLabel('Geri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('İş Bankası'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taksitler'), findsWidgets);
+    await _capture(tester, '14_kredi');
+  });
+
+  testWidgets('küçük ekranda İngilizce taşma yok', variant: ios, (tester) async {
+    await _seed();
+    await _open(tester, const HomeScreen(), size: const Size(375, 667), lang: 'en');
+    await _capture(tester, '9_kucuk_ekran_en');
+  });
+}

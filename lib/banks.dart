@@ -22,9 +22,9 @@ String bankInitials(String name) {
 const Color otherBankColor = Color(0xFF34407A);
 
 const List<Bank> turkishBanks = [
-  Bank('Akbank', Color(0xFFE30613)),
-  Bank('Garanti BBVA', Color(0xFF007A33)),
-  Bank('İş Bankası', Color(0xFF1B4FB8)),
+  Bank('Akbank', Color(0xFFC01722)),
+  Bank('Garanti BBVA', Color(0xFF006B45)),
+  Bank('İş Bankası', Color(0xFF1D4C9E)),
   Bank('Yapı Kredi', Color(0xFF5A2D81)),
   Bank('QNB', Color(0xFF2E3F8F)),
   Bank('Ziraat Bankası', Color(0xFFC8102E)),
@@ -55,6 +55,12 @@ Color bankColor(String name) {
   return otherBankColor;
 }
 
+/// Beyaz yazı her banka renginde okunsun diye açık renkler koyulaştırılır.
+Color cardInk(String bankName) {
+  final Color color = bankColor(bankName);
+  return color.computeLuminance() > 0.18 ? Color.lerp(color, Colors.black, 0.30)! : color;
+}
+
 /// Bankanın renginde, baş harfli kare.
 class BankAvatar extends StatelessWidget {
   const BankAvatar(this.name, {super.key, this.size = 40});
@@ -64,19 +70,13 @@ class BankAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = bankColor(name);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(color, Colors.white, 0.18)!, Color.lerp(color, Colors.black, 0.3)!],
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.5),
+        borderRadius: BorderRadius.circular(size * 0.24),
+        color: cardInk(name),
       ),
       child: Text(
         bankInitials(name),

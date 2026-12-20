@@ -5,97 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../ads.dart';
 import '../banks.dart';
+import '../debt.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
 import '../theme/app_theme.dart';
+import '../widgets/bank_card.dart';
+import '../widgets/debt_detail.dart';
 import '../widgets/premium_gate.dart';
-
-// --- GELİŞMİŞ BORÇ MODELİ ---
-class Debt {
-  String bankName;
-  double amount;
-  double limit;
-  double monthlyInstallment;
-  int payDay;
-  int statementDay;
-  int lastPaymentOffset;
-  String type;
-  int totalMonths;
-  int paidMonths;
-  bool isPaidThisMonth;
-
-  /// ABD kredilerinde alt tür (personal, auto, mortgage, student); TR'de boş.
-  String loanKind;
-
-  /// Ek hesap faizi: TR'de aylık %, ABD'de yıllık APR %.
-  double interestRate;
-
-  Debt({
-    required this.bankName,
-    required this.amount,
-    this.limit = 0,
-    required this.monthlyInstallment,
-    required this.payDay,
-    this.statementDay = 15,
-    this.lastPaymentOffset = 10,
-    required this.type,
-    this.totalMonths = 1,
-    this.paidMonths = 0,
-    this.isPaidThisMonth = false,
-    this.loanKind = '',
-    this.interestRate = 0,
-  });
-
-  /// Asgari ödeme pazara göre:
-  /// TR kart: limit 100.000 üstü ise %40, değilse %20 (BDDK kuralı).
-  /// ABD kart: bakiyenin %2'si, en az 25$ (bakiye daha azsa bakiyenin tamamı).
-  /// Ek hesap: bu ay işleyecek faiz.
-  double get minimumPayment {
-    if (type == DebtType.overdraft) return Finance.overdraftMonthlyCost(toJson());
-    if (type != DebtType.creditCard) return amount;
-    if (MarketSettings.instance.isUS) {
-      return max(amount * 0.02, min(amount, 25.0));
-    }
-    final double rate = (limit > 100000) ? 0.40 : 0.20;
-    return amount * rate;
-  }
-
-  Map<String, dynamic> toJson() => {
-        'bankName': bankName,
-        'amount': amount,
-        'limit': limit,
-        'monthlyInstallment': monthlyInstallment,
-        'payDay': payDay,
-        'statementDay': statementDay,
-        'lastPaymentOffset': lastPaymentOffset,
-        'type': type,
-        'totalMonths': totalMonths,
-        'paidMonths': paidMonths,
-        'isPaidThisMonth': isPaidThisMonth,
-        'loanKind': loanKind,
-        'interestRate': interestRate,
-      };
-
-  factory Debt.fromJson(Map<String, dynamic> json) => Debt(
-        bankName: json['bankName'] ?? '',
-        amount: ((json['amount'] ?? 0.0) as num).toDouble(),
-        limit: ((json['limit'] ?? 0.0) as num).toDouble(),
-        monthlyInstallment: ((json['monthlyInstallment'] ?? 0.0) as num).toDouble(),
-        payDay: json['payDay'] ?? 1,
-        statementDay: json['statementDay'] ?? 15,
-        lastPaymentOffset: json['lastPaymentOffset'] ?? 10,
-        type: json['type'] ?? DebtType.loan,
-        totalMonths: json['totalMonths'] ?? 1,
-        paidMonths: json['paidMonths'] ?? 0,
-        isPaidThisMonth: json['isPaidThisMonth'] ?? false,
-        loanKind: json['loanKind'] ?? '',
-        interestRate: ((json['interestRate'] ?? 0.0) as num).toDouble(),
-      );
-}
 
 // --- FORMATLAYICILAR ---
 
@@ -115,6 +34,10 @@ class InterestRateFormatter extends TextInputFormatter {
 /// Borçlar: Kartlar | Krediler | Ek hesap.
 class BankaScreen extends StatefulWidget {
   const BankaScreen({super.key});
+
+  /// Başka ekrandan "Bilgileri düzenle": bu kimlikteki hesabın formu açılır.
+  static final ValueNotifier<String?> editRequest = ValueNotifier(null);
+
   @override
   State<BankaScreen> createState() => _BankaScreenState();
 }
@@ -130,7 +53,6 @@ class _BankaScreenState extends State<BankaScreen> {
   final TextEditingController _termController = TextEditingController();
   final TextEditingController _dayController = TextEditingController();
   final TextEditingController _customBankNameController = TextEditingController();
-  final TextEditingController _paymentController = TextEditingController();
   final TextEditingController _paidMonthsController = TextEditingController();
 
   int _tempStatementDay = 15;
@@ -146,14 +68,27 @@ class _BankaScreenState extends State<BankaScreen> {
     super.initState();
     PremiumService.instance.addListener(_onPremiumChanged);
     Finance.debtsRevision.addListener(_loadFromDisk);
-    _loadFromDisk();
+    BankaScreen.editRequest.addListener(_openEditRequest);
+    _loadFromDisk().then((_) => _openEditRequest());
+  }
+
+  void _openEditRequest() {
+    final String? id = BankaScreen.editRequest.value;
+    final int i = myDebts.indexWhere((d) => d.id == id);
+    if (id == null || i < 0 || !mounted) return;
+    BankaScreen.editRequest.value = null;
+    setState(() => _segment = myDebts[i].type);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editDebt(myDebts[i]);
+    });
   }
 
   @override
   void dispose() {
+    BankaScreen.editRequest.removeListener(_openEditRequest);
     PremiumService.instance.removeListener(_onPremiumChanged);
     Finance.debtsRevision.removeListener(_loadFromDisk);
-    for (final ctrl in [_amountController, _limitController, _rateController, _termController, _dayController, _customBankNameController, _paymentController, _paidMonthsController]) {
+    for (final ctrl in [_amountController, _limitController, _rateController, _termController, _dayController, _customBankNameController, _paidMonthsController]) {
       ctrl.dispose();
     }
     super.dispose();
@@ -164,11 +99,11 @@ class _BankaScreenState extends State<BankaScreen> {
   }
 
   Future<void> _loadFromDisk() async {
-    final maps = await Finance.loadDebtMaps();
-    if (mounted) setState(() => myDebts = maps.map(Debt.fromJson).toList());
+    final debts = await DebtStore.load();
+    if (mounted) setState(() => myDebts = debts);
   }
 
-  Future<void> _saveToDisk() => Finance.saveDebtMaps(myDebts.map((d) => d.toJson()).toList());
+  Future<void> _saveToDisk() => DebtStore.save(myDebts);
 
   /// Ücretsiz sürümde en fazla [FreeLimits.maxAccounts] hesap. Daha fazlası
   /// olan eski kullanıcıların kayıtları korunur; yalnızca yeni ekleme kapanır.
@@ -195,12 +130,6 @@ class _BankaScreenState extends State<BankaScreen> {
 
   String _rateText(double r) => NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: 2).format(r);
 
-  String _debtTitle(Debt d) {
-    final l = context.l10n;
-    if (d.type == DebtType.loan && d.loanKind.isNotEmpty) return '${d.bankName} · ${loanKindLabel(l, d.loanKind)}';
-    return d.bankName;
-  }
-
   String _segLabel(AppLocalizations l, String type) {
     if (type == DebtType.creditCard) return l.debtsSegCards;
     if (type == DebtType.loan) return l.debtsSegLoans;
@@ -213,8 +142,8 @@ class _BankaScreenState extends State<BankaScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final double total = myDebts.fold(0.0, (s, d) => s + max(0.0, d.amount));
-    final double due = myDebts.where((d) => !d.isPaidThisMonth).fold(0.0, (s, d) => s + Finance.monthlyDue(d.toJson()));
-    const white70 = Color(0xB3FFFFFF);
+    final now = DateTime.now();
+    final double due = myDebts.where((d) => d.isDueThisMonth(now)).fold(0.0, (s, d) => s + d.due);
 
     final items = myDebts.where((d) => d.type == _segment).toList();
 
@@ -222,23 +151,23 @@ class _BankaScreenState extends State<BankaScreen> {
       title: l.navAccounts,
       overline: l.debtsOverline,
       onRefresh: _loadFromDisk,
-      trailing: VGlassIconButton(icon: VIcons.plus, onTap: _startAddAccount),
+      trailing: VGlassIconButton(icon: VIconsLine.plus, label: l.addAction, onTap: _startAddAccount),
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.homeTotalDebt, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: white70)),
+          Text(l.homeTotalDebt, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(_formatDisplay(total), style: VText.display(c, size: 42).copyWith(color: Colors.white)),
+            child: Text(_formatDisplay(total), style: VText.display(c, size: 44)),
           ),
           const SizedBox(height: 10),
           if (myDebts.isNotEmpty)
             Wrap(spacing: 8, runSpacing: 8, children: [
               VChip(children: [
-                Text('${l.homeDueThisMonth} ', style: const TextStyle(fontSize: 13, color: white70)),
-                Text(_formatDisplay(due), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                Text('${l.homeDueThisMonth} ', style: VText.label(c)),
+                Text(_formatDisplay(due), style: VText.label(c, color: c.text)),
               ]),
             ]),
           const SizedBox(height: 22),
@@ -265,12 +194,18 @@ class _BankaScreenState extends State<BankaScreen> {
         else
           for (final d in items)
             VSliverBox(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: d.type == DebtType.creditCard
-                  ? _creditCard(d)
-                  : d.type == DebtType.loan
-                      ? _loanCard(d)
-                      : _overdraftCard(d),
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.15,
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    openDebtDetail(context, d);
+                  },
+                  onLongPress: () => _editDebt(d),
+                  child: BankCardFace(d),
+                ),
+              ),
             ),
       ],
     );
@@ -292,427 +227,6 @@ class _BankaScreenState extends State<BankaScreen> {
     if (_segment == DebtType.loan) return l.debtsEmptyLoansBody;
     if (_segment == DebtType.overdraft) return _m.isTR ? l.debtsEmptyOverdraftBodyTR : l.debtsEmptyLineBody;
     return l.debtsEmptyCardsBody;
-  }
-
-  // --- KART ----------------------------------------------------------------
-
-  Widget _creditCard(Debt d) {
-    final l = context.l10n;
-    final Color col = bankColor(d.bankName);
-    final double available = max(0.0, d.limit - d.amount);
-    final double usage = d.limit > 0 ? (d.amount / d.limit).clamp(0.0, 1.0) : 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GestureDetector(
-          onTap: () => _showCardDetails(d),
-          onLongPress: () => _editDebt(d),
-          child: Container(
-            height: 196,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(VRadius.card),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.lerp(col, Colors.white, 0.08)!, Color.lerp(col, const Color(0xFF05070D), 0.55)!],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(child: Text(d.bankName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
-                  const Icon(VIconsLine.creditCard, color: Colors.white70, size: 22),
-                ]),
-                const Spacer(),
-                Text(l.currentDebt, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(_formatDisplay(d.amount), style: VText.display(c, size: 30).copyWith(color: Colors.white)),
-                ),
-                const SizedBox(height: 12),
-                if (d.limit > 0) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(value: usage, minHeight: 4, backgroundColor: Colors.white24, color: Colors.white),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    Expanded(child: Text(l.limitLine(_formatDisplay(d.limit)), style: const TextStyle(color: Colors.white70, fontSize: 12))),
-                    Text(l.availableLine(_formatDisplay(available)), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ]),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _paymentStrip(d, l.cardDueLine(d.statementDay, d.payDay)),
-      ],
-    );
-  }
-
-  /// Kartın / kredinin altındaki "son ödeme · Öde" satırı.
-  Widget _paymentStrip(Debt d, String info) {
-    final l = context.l10n;
-    return VCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-      radius: 16,
-      child: Row(children: [
-        Icon(VIcons.calendarBlank, size: 16, color: c.textSubtle),
-        const SizedBox(width: 8),
-        Expanded(child: Text(info, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c))),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: () => _editDebt(d),
-          icon: Icon(VIconsLine.pencilSimple, size: 18, color: c.textMuted),
-        ),
-        d.isPaidThisMonth
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(children: [
-                  Icon(VIcons.checkCircle, size: 16, color: c.success),
-                  const SizedBox(width: 4),
-                  Text(l.statusPaid, style: VText.label(c, color: c.success)),
-                ]),
-              )
-            : SizedBox(
-                height: 32,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(minimumSize: const Size(56, 32), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                  onPressed: () => _showPaymentSheet(d),
-                  child: Text(l.pay, style: const TextStyle(fontSize: 14)),
-                ),
-              ),
-      ]),
-    );
-  }
-
-  // --- KREDİ ---------------------------------------------------------------
-
-  Widget _loanCard(Debt d) {
-    final l = context.l10n;
-    final double progress = d.totalMonths > 0 ? (d.paidMonths / d.totalMonths).clamp(0.0, 1.0) : 0;
-    final int left = max(0, d.totalMonths - d.paidMonths);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        VCard(
-          onTap: () => _editDebt(d),
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                BankAvatar(d.bankName, size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_debtTitle(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(l.installmentsLeft(left), style: VText.caption(c)),
-                  ]),
-                ),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_formatDisplay(d.monthlyInstallment), style: VText.amount(c, size: 17)),
-                  Text(l.perMonth, style: VText.caption(c)),
-                ]),
-              ]),
-              const SizedBox(height: 16),
-              Row(children: [
-                Text(l.remainingDebt, style: VText.caption(c)),
-                const Spacer(),
-                Text(_formatDisplay(d.amount), style: VText.amount(c, size: 14)),
-              ]),
-              const SizedBox(height: 8),
-              VProgress(value: progress, color: c.success, height: 6),
-              const SizedBox(height: 6),
-              Text(l.installmentProgress(d.paidMonths, d.totalMonths), style: VText.caption(c)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _paymentStrip(d, l.paymentDayLine(d.payDay)),
-      ],
-    );
-  }
-
-  // --- EK HESAP (KMH / kredi limiti) ----------------------------------------
-
-  Widget _overdraftCard(Debt d) {
-    final l = context.l10n;
-    final json = d.toJson();
-    final double used = max(0.0, d.amount);
-    final double usage = d.limit > 0 ? (used / d.limit).clamp(0.0, 1.0) : 0;
-    final double monthlyCost = Finance.overdraftMonthlyCost(json);
-    final double interestOnly = Finance.overdraftInterestOnly(json);
-    final double taxes = monthlyCost - interestOnly;
-    final int daysInMonth = DateUtils.getDaysInMonth(DateTime.now().year, DateTime.now().month);
-    final double daily = monthlyCost / daysInMonth;
-    final String rateText = d.interestRate > 0
-        ? (_m.isTR ? l.monthlyRateValue(_rateText(d.interestRate)) : l.aprValue(_rateText(d.interestRate)))
-        : l.rateNotSet;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        VCard(
-          onTap: () => _editDebt(d),
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                BankAvatar(d.bankName, size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(d.bankName, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(rateText, style: VText.caption(c, color: d.interestRate > 0 ? null : c.warning)),
-                  ]),
-                ),
-                Icon(VIconsLine.pencilSimple, size: 18, color: c.textSubtle),
-              ]),
-              const SizedBox(height: 18),
-              Text(l.overdraftUsed, style: VText.caption(c)),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(_formatDisplay(used), style: VText.display(c, size: 30)),
-              ),
-              if (d.limit > 0) ...[
-                const SizedBox(height: 12),
-                VProgress(value: usage, color: usage > 0.8 ? c.danger : c.warning, height: 8),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(child: Text(l.limitLine(_formatDisplay(d.limit)), style: VText.caption(c))),
-                  Text(l.availableLine(_formatDisplay(d.limit - used)), style: VText.caption(c, color: c.text)),
-                ]),
-              ],
-            ],
-          ),
-        ),
-        if (monthlyCost > 0) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: c.warning.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(VRadius.md),
-              border: Border.all(color: c.warning.withValues(alpha: 0.28), width: 0.5),
-            ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(VIcons.warningCircle, color: c.warning, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _m.isTR
-                      ? l.overdraftWarningTR(_formatDisplay(monthlyCost), _formatDisplay(interestOnly), _formatDisplay(taxes))
-                      : l.overdraftWarningUS(_formatDisplay(monthlyCost)),
-                  style: VText.body(c, color: c.text).copyWith(fontSize: 14, height: 1.35),
-                ),
-              ),
-            ]),
-          ),
-        ],
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: _miniWidget(
-              const VTile(icon: VIcons.clockCountdown, colors: [Color(0xFFC4B5FD), Color(0xFF7C3AED)], size: 30),
-              _m.money(daily),
-              l.dailyInterestCost,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _miniWidget(
-              const VTile(icon: VIcons.calendarCheck, colors: [Color(0xFF93C5FD), Color(0xFF2563EB)], size: 30),
-              l.dayOfMonth(d.payDay),
-              l.interestChargeDay,
-            ),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        _paymentStrip(d, l.overdraftPayHint),
-      ],
-    );
-  }
-
-  Widget _miniWidget(Widget tile, String value, String label) {
-    return VCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        tile,
-        const SizedBox(height: 16),
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.amount(c, size: 18))),
-        const SizedBox(height: 2),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c)),
-      ]),
-    );
-  }
-
-  // --- AYRINTI VE ÖDEME ----------------------------------------------------
-
-  void _showCardDetails(Debt cc) {
-    final l = context.l10n;
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const VSheetHandle(),
-              Text(l.detailsTitle(cc.bankName), style: VText.title(c, size: 20)),
-              const SizedBox(height: 14),
-              VGroup(indent: 16, children: [
-                _infoRow(l.totalLimit, _formatDisplay(cc.limit)),
-                _infoRow(l.currentDebt, _formatDisplay(cc.amount), color: c.danger),
-                _infoRow(l.availableLimit, _formatDisplay(cc.limit - cc.amount), color: c.success),
-                _infoRow(l.payMinimum, _formatDisplay(cc.minimumPayment)),
-                _infoRow(l.statementDay, "${cc.statementDay}"),
-                _infoRow(l.dueDay, l.dayOfMonth(cc.payDay)),
-              ]),
-              const SizedBox(height: 18),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  _showPaymentSheet(cc);
-                },
-                child: Text(l.makePayment),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(String label, String value, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      child: Row(children: [
-        Expanded(child: Text(label, style: VText.body(c, color: c.textMuted))),
-        Text(value, style: VText.amount(c, color: color)),
-      ]),
-    );
-  }
-
-  void _showPaymentSheet(Debt debt) {
-    final l = context.l10n;
-    _paymentController.clear();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 24, left: 20, right: 20, top: 12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const VSheetHandle(),
-          Text(l.paymentTitle(debt.bankName), style: VText.title(c, size: 20)),
-          const SizedBox(height: 18),
-          if (debt.type == DebtType.creditCard) ...[
-            _paymentOptionTile(
-              icon: VIcons.currencyCircleDollar,
-              title: l.payFullStatement,
-              value: _formatDisplay(debt.amount),
-              onTap: () => _processPayment(sheetContext, debt, debt.amount),
-            ),
-            const SizedBox(height: 10),
-            _paymentOptionTile(
-              icon: VIcons.percent,
-              title: l.payMinimum,
-              value: _formatDisplay(debt.minimumPayment),
-              onTap: () => _processPayment(sheetContext, debt, debt.minimumPayment),
-            ),
-          ] else if (debt.type == DebtType.overdraft) ...[
-            _paymentOptionTile(
-              icon: VIcons.checkCircle,
-              title: l.payOffOverdraft,
-              value: _formatDisplay(debt.amount),
-              onTap: () => _processPayment(sheetContext, debt, debt.amount),
-            ),
-            const SizedBox(height: 10),
-            _paymentOptionTile(
-              icon: VIcons.percent,
-              title: l.markInterestPaid,
-              value: _formatDisplay(debt.minimumPayment),
-              onTap: () => _processPayment(sheetContext, debt, 0),
-            ),
-          ] else ...[
-            _paymentOptionTile(
-              icon: VIcons.currencyCircleDollar,
-              title: l.payInstallment,
-              value: _formatDisplay(debt.monthlyInstallment > 0 ? debt.monthlyInstallment : debt.amount),
-              onTap: () => _processPayment(sheetContext, debt, debt.monthlyInstallment > 0 ? debt.monthlyInstallment : debt.amount, isInstallment: true),
-            ),
-          ],
-          const SizedBox(height: 18),
-          TextField(
-            controller: _paymentController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [GroupedAmountFormatter()],
-            decoration: InputDecoration(hintText: l.otherAmount, suffixText: _m.symbol),
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton(
-            onPressed: () {
-              final double amt = MarketSettings.parseWhole(_paymentController.text);
-              if (amt > 0) _processPayment(sheetContext, debt, amt);
-            },
-            child: Text(l.completePayment),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  void _processPayment(BuildContext sheetContext, Debt debt, double amount, {bool isInstallment = false}) {
-    HapticFeedback.lightImpact();
-    setState(() {
-      debt.amount -= amount;
-      debt.isPaidThisMonth = true;
-      if (isInstallment) debt.paidMonths += 1;
-
-      if (debt.amount <= 0 || (debt.type == DebtType.loan && debt.paidMonths >= debt.totalMonths)) {
-        if (debt.type == DebtType.loan) {
-          myDebts.remove(debt);
-        } else {
-          debt.amount = 0;
-        }
-      }
-    });
-    _saveToDisk();
-    Navigator.pop(sheetContext);
-    InterstitialAds.instance.naturalBreak();
-  }
-
-  Widget _paymentOptionTile({required IconData icon, required String title, required String value, required VoidCallback onTap}) {
-    return VCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      radius: VRadius.md,
-      child: Row(children: [
-        VTile.solid(icon, c.accent, size: 36),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: VText.caption(c)),
-            const SizedBox(height: 2),
-            Text(value, style: VText.amount(c, size: 16)),
-          ]),
-        ),
-        Icon(VIcons.caretRight, color: c.textSubtle, size: 16),
-      ]),
-    );
   }
 
   // --- EKLEME --------------------------------------------------------------
@@ -755,7 +269,7 @@ class _BankaScreenState extends State<BankaScreen> {
                     },
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       bank.isOther
-                          ? const VTile(icon: VIcons.bank, colors: [Color(0xFF94A3B8), Color(0xFF475569)], size: 40)
+                          ? const VTile(icon: VIcons.bank, color: Color(0xFF5A6270), size: 40)
                           : BankAvatar(bank.name, size: 40),
                       const SizedBox(height: 8),
                       Text(bank.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.caption(c, color: c.text)),
@@ -797,7 +311,7 @@ class _BankaScreenState extends State<BankaScreen> {
                 const VSheetHandle(),
                 Row(children: [
                   bank.isOther
-                      ? const VTile(icon: VIcons.bank, colors: [Color(0xFF94A3B8), Color(0xFF475569)], size: 36)
+                      ? const VTile(icon: VIcons.bank, color: Color(0xFF5A6270), size: 36)
                       : BankAvatar(bank.name, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
@@ -899,7 +413,7 @@ class _BankaScreenState extends State<BankaScreen> {
 
   Widget _sectionTitle(String title) => Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 8, top: 8),
-        child: Text(title.toUpperCase(), style: VText.overline(c)),
+        child: Text(title, style: VText.overline(c)),
       );
 
   Widget _buildValueCard(String label, TextEditingController ctrl, {bool autofocus = false, ValueChanged<String>? onChanged}) {
@@ -1119,7 +633,9 @@ class _BankaScreenState extends State<BankaScreen> {
               onPressed: () {
                 setState(() {
                   debt.amount = MarketSettings.parseWhole(_amountController.text);
-                  debt.payDay = (int.tryParse(_dayController.text) ?? 1).clamp(1, 31);
+                  final int payDay = (int.tryParse(_dayController.text) ?? 1).clamp(1, 31);
+                  if (payDay != debt.payDay) debt.statement = debt.statement?.withDueDay(payDay);
+                  debt.payDay = payDay;
                   if (debt.type == DebtType.loan) {
                     debt.totalMonths = int.tryParse(_termController.text) ?? debt.totalMonths;
                     debt.paidMonths = int.tryParse(_paidMonthsController.text) ?? debt.paidMonths;

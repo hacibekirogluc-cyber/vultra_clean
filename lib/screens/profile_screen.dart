@@ -18,6 +18,7 @@ import '../ads.dart';
 import 'premium_screen.dart';
 import '../widgets/market_picker.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_settings.dart';
 import '../app_lock.dart';
 import 'onboarding_screen.dart';
 import 'quick_setup_screen.dart';
@@ -261,7 +262,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return VPage(
       title: l.profileTitle,
       showBack: true,
-      heroHeight: 360,
       bottomPadding: 48,
       header: _buildHeader(),
       slivers: [
@@ -284,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 return _buildModernItem(
                   "Vultra Premium",
                   VIcons.crown,
-                  c.accent,
+                  const Color(0xFF3478F6),
                   () => PremiumScreen.open(context),
                   trailingText: premium ? l.premiumActiveShort : l.premiumUpgrade,
                 );
@@ -293,15 +293,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _buildModernItem(
               l.profileCurrency,
               VIcons.currencyCircleDollar,
-              c.success,
+              const Color(0xFF2E9E5B),
               () => showMarketPicker(context),
               trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
             ),
+            _themeRow(l, c),
             // iOS'ta uygulamaya özel dil, Ayarlar > Vultra > Dil'den seçilir.
             _buildModernItem(
               l.profileLanguage,
               VIcons.globe,
-              c.textMuted,
+              const Color(0xFF8E8E93),
               () => _launchURL('app-settings:'),
               trailingText: l.languageCurrent,
             ),
@@ -313,7 +314,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ValueListenableBuilder<bool>(
               valueListenable: AppLockSettings.instance,
               builder: (context, enabled, _) => ListTile(
-                leading: const VTile(icon: VIcons.scan, colors: [Color(0xFF6EE7B7), Color(0xFF047857)], size: 32),
+                leading: const VTile(icon: VIcons.scan, color: Color(0xFF2E9E5B), size: 32),
                 title: Text(l.faceIdLock, style: VText.body(c, weight: FontWeight.w500)),
                 subtitle: Text(l.faceIdLockBody, style: VText.caption(c)),
                 trailing: Switch(
@@ -326,24 +327,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            _buildModernItem(l.quickExpenseTitle, VIcons.handTap, const Color(0xFFF59E0B), () => openQuickSetup(context),
+            _buildModernItem(l.quickExpenseTitle, VIcons.handTap, const Color(0xFFF08A24), () => openQuickSetup(context),
                 trailingText: l.free),
-            _buildModernItem(l.profileTour, VIcons.sparkle, const Color(0xFF7A95FF), () => Onboarding.show(context)),
+            _buildModernItem(l.newsTitle, VIcons.gift, const Color(0xFF3478F6), () => Onboarding.showNews(context)),
+            _buildModernItem(l.profileTour, VIcons.sparkle, const Color(0xFF5856D6), () => Onboarding.show(context)),
           ]),
 
           const SizedBox(height: 28),
           _buildSectionTitle(l.profileLegal),
           _group([
-            _buildModernItem(l.privacyPolicy, VIcons.fileText, c.textMuted, () => _launchURL(LegalLinks.privacy)),
-            _buildModernItem(l.termsOfUse, VIcons.shieldCheck, c.textMuted, () => _launchURL(LegalLinks.terms)),
+            _buildModernItem(l.privacyPolicy, VIcons.fileText, const Color(0xFF8E8E93), () => _launchURL(LegalLinks.privacy)),
+            _buildModernItem(l.termsOfUse, VIcons.shieldCheck, const Color(0xFF8E8E93), () => _launchURL(LegalLinks.terms)),
             // Google izin formunun gerektirdiği yerlerde reklam tercihini değiştirme yolu.
             if (AdsService.instance.privacyOptionsRequired)
-              _buildModernItem(l.privacyChoices, VIcons.hand, c.textMuted, AdsService.instance.showPrivacyOptions),
+              _buildModernItem(l.privacyChoices, VIcons.hand, const Color(0xFF8E8E93), AdsService.instance.showPrivacyOptions),
           ]),
 
           const SizedBox(height: 28),
           _group([
-            _buildModernItem(l.signOut, VIcons.signOut, c.textMuted, () async {
+            _buildModernItem(l.signOut, VIcons.signOut, const Color(0xFF8E8E93), () async {
               final navigator = Navigator.of(context);
               await FirebaseAuth.instance.signOut();
               navigator.pushNamedAndRemoveUntil('/login', (route) => false);
@@ -360,6 +362,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Görünüm: telefona göre, açık ya da koyu.
+  Widget _themeRow(AppLocalizations l, VColors c) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const VIconBox(VIcons.sun, color: Color(0xFF5A6270), size: 32),
+            const SizedBox(width: 16),
+            Text(l.themeTitle, style: VText.body(c, weight: FontWeight.w500)),
+          ]),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: ThemeSettings.instance,
+            builder: (context, mode, _) => VSegmented<ThemeMode>(
+              values: const [ThemeMode.system, ThemeMode.light, ThemeMode.dark],
+              labels: [l.themeSystem, l.themeLight, l.themeDark],
+              selected: mode,
+              onChanged: ThemeSettings.instance.set,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     final c = context.vc;
     final String name = _nameController.text.isNotEmpty ? _nameController.text : context.l10n.defaultUserName;
@@ -367,18 +396,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Stack(
           children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [Color(0xFF8FA5FF), Color(0xFF3550D8)]),
-              ),
-              child: CircleAvatar(
-                radius: 44,
-                backgroundColor: c.surfaceAlt,
-                backgroundImage: _image != null ? FileImage(_image!) : null,
-                child: _image == null ? Icon(VIcons.user, size: 40, color: c.textSubtle) : null,
-              ),
+            CircleAvatar(
+              radius: 46,
+              backgroundColor: c.surfaceAlt,
+              backgroundImage: _image != null ? FileImage(_image!) : null,
+              child: _image == null ? Icon(VIcons.user, size: 40, color: c.textSubtle) : null,
             ),
             Positioned(
               bottom: 0, right: 0,
@@ -394,10 +416,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Text(name, style: VText.title(c).copyWith(color: Colors.white)),
+        Text(name, style: VText.title(c)),
         if (_emailController.text.isNotEmpty) ...[
           const SizedBox(height: 2),
-          Text(_emailController.text, style: const TextStyle(fontSize: 13, color: Color(0xB3FFFFFF))),
+          Text(_emailController.text, style: TextStyle(fontSize: 14, color: c.textMuted)),
         ],
       ],
     );
@@ -406,7 +428,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildSectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(title.toUpperCase(), style: VText.overline(context.vc)),
+      child: Text(title, style: VText.overline(context.vc)),
     );
   }
 

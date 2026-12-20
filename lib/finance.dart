@@ -24,12 +24,29 @@ abstract final class Finance {
     final prefs = await SharedPreferences.getInstance();
     final String? raw = prefs.getString(debtsKey);
     if (raw == null || raw.isEmpty) return [];
-    return (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final debts = (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    // Eski kayıtlarda kimlik yoktu; harcamalar karta bağlanabilsin diye bir kez verilir.
+    if (_ensureIds(debts)) await prefs.setString(debtsKey, jsonEncode(debts));
+    return debts;
+  }
+
+  /// Kimliği olmayan borçlara kimlik verir; değişiklik olduysa true.
+  static bool _ensureIds(List<Map<String, dynamic>> debts) {
+    bool changed = false;
+    final int stamp = DateTime.now().microsecondsSinceEpoch;
+    for (int i = 0; i < debts.length; i++) {
+      if ((debts[i]['id'] ?? '').toString().isEmpty) {
+        debts[i]['id'] = 'd$stamp$i';
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   /// Borçları kaydeder, hatırlatmaları günceller, ekranlara haber verir.
   static Future<void> saveDebtMaps(List<Map<String, dynamic>> debts) async {
     final prefs = await SharedPreferences.getInstance();
+    _ensureIds(debts);
     await prefs.setString(debtsKey, jsonEncode(debts));
     NotificationService.syncPaymentReminders();
     debtsRevision.value++;
@@ -49,6 +66,7 @@ abstract final class Finance {
     final debts = await loadDebtMaps();
     for (final d in debts) {
       d['isPaidThisMonth'] = false;
+      d.remove('paidAmount');
     }
     await prefs.setInt('last_update_month', now.month);
     await prefs.setInt('last_update_year', now.year);
@@ -216,7 +234,53 @@ abstract final class Finance {
     return total;
   }
 
+  /// Harcamanın yapıldığı kartın kimliği ([Debt.id]); nakitse null.
+  static String? cardOf(dynamic item) {
+    final String id = (item['card'] ?? '').toString();
+    return id.isEmpty ? null : id;
+  }
+
+  /// Ayın harcaması, nakit ve kart ayrı ayrı. Kartla yapılan harcama cebinden
+  /// o an çıkmaz; ay sonu hesabına kart ödemesi olarak girer.
+  static ({double cash, double card}) monthSpendingSplit(Box spendingBox, int year, int month) {
+    double cash = 0, card = 0;
+    for (final item in spendingBox.values) {
+      final d = dateOf(item);
+      if (d == null || d.year != year || d.month != month) continue;
+      final double amount = ((item['amount'] ?? 0) as num).toDouble();
+      if (cardOf(item) == null) {
+        cash += amount;
+      } else {
+        card += amount;
+      }
+    }
+    return (cash: cash, card: card);
+  }
+
+  /// Ay sonunda kalan: gelir − nakit harcama − bu ay cepten çıkan borç ödemeleri.
+  static double monthEnd({required double income, required double cashSpending, required Iterable<Map<String, dynamic>> debts, DateTime? now}) =>
+      income - cashSpending - debts.fold(0.0, (s, d) => s + monthlyOutflow(d, now ?? DateTime.now()));
+
   // --- BORÇ ----------------------------------------------------------------
+
+  /// TR'de kart limitine göre asgari ödeme oranı.
+  static double minimumRateTR(double limit) {
+    if (limit <= 100000) return 0.20;
+    if (limit < 200000) return 0.30;
+    return 0.40;
+  }
+
+  /// Bu borcun [now] ayında cepten çıkardığı tutar: ödendiyse ödenen kadar,
+  /// son ödemesi gelecek aya düşen ekstrede sıfır, değilse [monthlyDue].
+  static double monthlyOutflow(Map<String, dynamic> d, DateTime now) {
+    if (d['isPaidThisMonth'] == true) {
+      return (d['paidAmount'] as num?)?.toDouble() ?? monthlyDue(d);
+    }
+    final statement = d['statement'];
+    final DateTime? due = statement is Map ? DateTime.tryParse(statement['due'].toString()) : null;
+    if (due != null && !due.isBefore(DateTime(now.year, now.month + 1))) return 0;
+    return monthlyDue(d);
+  }
 
   /// Bu ay ödenecek tutar: kredide taksit, kartta asgari/dönem borcu,
   /// ek hesapta bu ay işleyecek faiz.

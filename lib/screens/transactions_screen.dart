@@ -41,7 +41,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(height: 8),
               Expanded(
                 child: CupertinoTheme(
-                  data: const CupertinoThemeData(brightness: Brightness.dark),
+                  data: CupertinoThemeData(brightness: c.isDark ? Brightness.dark : Brightness.light),
                   child: CupertinoDatePicker(
                     mode: CupertinoDatePickerMode.monthYear,
                     initialDateTime: DateTime(_selectedYear, _selectedMonth),
@@ -124,7 +124,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Widget _hero(AppLocalizations l, double total, double prevTotal, int count) {
-    const white70 = Color(0xB3FFFFFF);
     final String month = capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), context.dateLocale);
     final double change = prevTotal > 0 ? (total - prevTotal) / prevTotal : 0;
     return Column(
@@ -133,30 +132,30 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         GestureDetector(
           onTap: _showMonthPicker,
           child: VChip(children: [
-            const Icon(VIcons.calendarBlank, size: 14, color: Colors.white),
+            Icon(VIcons.calendarBlank, size: 14, color: c.accent),
             const SizedBox(width: 6),
-            Text(month, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+            Text(month, style: VText.label(c, color: c.text).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(width: 4),
-            const Icon(VIcons.caretDown, size: 12, color: Colors.white),
+            Icon(VIcons.caretDown, size: 12, color: c.textMuted),
           ]),
         ),
         const SizedBox(height: 16),
-        Text(l.totalSpending, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: white70)),
+        Text(l.totalSpending, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(_m.money(total), style: VText.display(c, size: 42).copyWith(color: Colors.white)),
+          child: Text(_m.money(total), style: VText.display(c, size: 44)),
         ),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          VChip(children: [Text(l.transactionCount(count), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white))]),
+          VChip(children: [Text(l.transactionCount(count), style: VText.label(c, color: c.text))]),
           if (prevTotal > 0)
             VChip(children: [
-              Icon(change > 0 ? VIcons.trendUp : VIcons.trendDown, size: 14, color: change > 0 ? const Color(0xFFFFB3B1) : const Color(0xFF8EF0C4)),
+              Icon(change > 0 ? VIcons.trendUp : VIcons.trendDown, size: 14, color: change > 0 ? c.danger : c.success),
               const SizedBox(width: 6),
               Text(l.vsLastMonth(NumberFormat.percentPattern(context.dateLocale).format(change.abs())),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                  style: VText.label(c, color: c.text)),
             ]),
         ]),
       ],
@@ -184,7 +183,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(children: [
-                VTile(icon: SpendCategories.of(e.key).icon, colors: SpendCategories.of(e.key).colors, size: 28),
+                VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color, size: 28),
                 const SizedBox(width: 10),
                 Expanded(child: Text(categoryLabel(l, e.key), style: VText.body(c))),
                 Text(NumberFormat.percentPattern(context.dateLocale).format(e.value / total), style: VText.caption(c)),
@@ -217,7 +216,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Row(children: [
-            Expanded(child: Text(label.toUpperCase(), style: VText.overline(c))),
+            Expanded(child: Text(label, style: VText.overline(c))),
             Text('−${_m.moneyWhole(dayTotal)}', style: VText.overline(c)),
           ]),
         ),

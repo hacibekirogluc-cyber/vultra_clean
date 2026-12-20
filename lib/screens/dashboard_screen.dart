@@ -104,17 +104,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildHeroFigures(double inc, double inv) {
     final l = context.l10n;
     final double ratio = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
-    const white70 = Color(0xB3FFFFFF);
     Widget fig(String label, double value) => Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: white70)),
+              Text(label, style: VText.label(c)),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(_m.moneyWhole(value), style: VText.display(c, size: 30).copyWith(color: Colors.white)),
+                child: Text(_m.moneyWhole(value), style: VText.display(c, size: 30)),
               ),
             ],
           ),
@@ -125,13 +124,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Row(children: [fig(l.planMonthlyNetIncome, inc), const SizedBox(width: 16), fig(l.planTotalAssets, inv)]),
         const SizedBox(height: 16),
         Row(children: [
-          Text(l.planInvestmentRatio, style: const TextStyle(fontSize: 12, color: white70)),
+          Text(l.planInvestmentRatio, style: VText.label(c)),
           const Spacer(),
           Text(NumberFormat.percentPattern(context.dateLocale).format(ratio),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+              style: VText.label(c, color: c.text)),
         ]),
         const SizedBox(height: 8),
-        VProgress(value: ratio, color: const Color(0xFF8FA5FF), height: 6),
+        VProgress(value: ratio, color: c.accent, height: 6),
       ],
     );
   }
@@ -144,9 +143,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onSelected: (y) => setState(() => _selectedYear = y),
       itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),
       child: VChip(children: [
-        Text("$_selectedYear", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
+        Text("$_selectedYear", style: VText.label(c, color: c.text).copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(width: 4),
-        const Icon(VIcons.caretDown, size: 13, color: Colors.white),
+        Icon(VIcons.caretDown, size: 13, color: c.textMuted),
       ]),
     );
   }
@@ -168,14 +167,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: isSel ? Colors.white : c.surface,
+                color: isSel ? c.action : c.surface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: isSel ? Colors.white : c.border, width: 0.5),
               ),
               child: Center(
                 child: Text(
                   capFirst(DateFormat('MMM', context.dateLocale).format(DateTime(2024, m)), context.dateLocale),
-                  style: TextStyle(color: isSel ? const Color(0xFF0B1638) : c.textMuted, fontSize: 13, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500),
+                  style: TextStyle(color: isSel ? c.onAction : c.textMuted, fontSize: 13, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500),
                 ),
               ),
             ),
@@ -191,14 +189,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l = context.l10n;
     final List<Widget> cards = _m.isTR
         ? [
-            _quoteCard(l.quoteUsd, _quotes.usdTry, r"$", VIcons.currencyCircleDollar, const [Color(0xFF6EE7B7), Color(0xFF047857)]),
-            _quoteCard(l.quoteEur, _quotes.eurTry, "€", VIcons.coins, const [Color(0xFF93C5FD), Color(0xFF2563EB)]),
-            _quoteCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", VIcons.sparkle, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
+            _quoteCard(l.quoteUsd, _quotes.usdTry, r"$", VIcons.currencyCircleDollar, const Color(0xFF2E9E5B)),
+            _quoteCard(l.quoteEur, _quotes.eurTry, "€", VIcons.coins, const Color(0xFF3478F6)),
+            _quoteCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", VIcons.sparkle, const Color(0xFFE08A1E)),
           ]
         : [
-            _quoteCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", VIcons.sparkle, const [Color(0xFFFCD34D), Color(0xFFD97706)]),
-            _quoteCard("EUR/USD", _quotes.eurUsd, "€", VIcons.coins, const [Color(0xFF93C5FD), Color(0xFF2563EB)], decimals: 4),
-            _quoteCard(l.quoteBrent, _quotes.brentUsd, r"$", VIcons.gasPump, const [Color(0xFF94A3B8), Color(0xFF475569)]),
+            _quoteCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", VIcons.sparkle, const Color(0xFFE08A1E)),
+            _quoteCard("EUR/USD", _quotes.eurUsd, "€", VIcons.coins, const Color(0xFF3478F6), decimals: 4),
+            _quoteCard(l.quoteBrent, _quotes.brentUsd, r"$", VIcons.gasPump, const Color(0xFF5A6270)),
           ];
     return Row(
       children: [
@@ -210,7 +208,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _quoteCard(String title, double val, String sign, IconData icon, List<Color> colors, {int decimals = 2}) {
+  Widget _quoteCard(String title, double val, String sign, IconData icon, Color color, {int decimals = 2}) {
     return VCard(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       radius: 18,
@@ -218,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            VTile(icon: icon, colors: colors, size: 24),
+            VTile(icon: icon, color: color, size: 24),
             const Spacer(),
             if (_isLoadingRates) const CupertinoActivityIndicator(radius: 6),
           ]),
@@ -265,7 +263,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onTap: () => _showEditorModal(kind: kind),
         padding: const EdgeInsets.all(16),
         child: Row(children: [
-          VTile(icon: VIcons.plus, colors: isIncome ? const [Color(0xFF6EE7B7), Color(0xFF047857)] : const [Color(0xFF93C5FD), Color(0xFF2563EB)], size: 36),
+          VTile(icon: VIcons.plus, color: isIncome ? const Color(0xFF2E9E5B) : const Color(0xFF3478F6), size: 36),
           const SizedBox(width: 12),
           Expanded(child: Text(isIncome ? l.planAddIncomeHint : l.planAddAssetHint, style: VText.body(c, color: c.textMuted))),
         ]),
@@ -319,15 +317,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _leadingTile(_EntryKind kind, String unit) {
     if (kind == _EntryKind.income) {
-      return const VTile(icon: VIcons.briefcase, colors: [Color(0xFF6EE7B7), Color(0xFF047857)]);
+      return const VTile(icon: VIcons.briefcase, color: Color(0xFF2E9E5B));
     }
     if (unit == "XAU" || unit == "XAU_OZ") {
-      return const VTile(icon: VIcons.sparkle, colors: [Color(0xFFFCD34D), Color(0xFFD97706)]);
+      return const VTile(icon: VIcons.sparkle, color: Color(0xFFE08A1E));
     }
     if (unit == "USD" || unit == "EUR") {
-      return const VTile(icon: VIcons.currencyCircleDollar, colors: [Color(0xFF5EEAD4), Color(0xFF0F766E)]);
+      return const VTile(icon: VIcons.currencyCircleDollar, color: Color(0xFF0E9384));
     }
-    return const VTile(icon: VIcons.piggyBank, colors: [Color(0xFF93C5FD), Color(0xFF2563EB)]);
+    return const VTile(icon: VIcons.piggyBank, color: Color(0xFF3478F6));
   }
 
   // --- DÜZENLEYİCİ ---------------------------------------------------------

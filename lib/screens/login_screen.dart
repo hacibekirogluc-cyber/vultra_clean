@@ -11,6 +11,7 @@ import '../google_auth.dart';
 import '../main.dart';
 import '../l10n/labels.dart';
 import '../theme/app_theme.dart';
+import '../widgets/sample_wallet.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -68,28 +69,27 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.vc;
-    final bool onHero = c.heroGradient != null;
     return Scaffold(
       body: Stack(
         children: [
-          const VHeroBackground(height: 460),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Spacer(flex: 2),
+                  const SizedBox(height: 24),
+                  const Expanded(flex: 8, child: Center(child: SampleWallet())),
+                  const Spacer(),
 
                   // LOGO
                   Hero(
                     tag: 'logo',
                     child: Container(
-                      width: 72,
-                      height: 72,
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: onHero ? Colors.white.withValues(alpha: 0.4) : c.border),
+                        borderRadius: BorderRadius.circular(12),
                         image: const DecorationImage(
                           image: AssetImage('assets/logos/app_icon.png'),
                           fit: BoxFit.cover,
@@ -97,22 +97,22 @@ class LoginScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
                   Text(
                     "Vultra Finance",
-                    style: VText.display(c, size: 44).copyWith(color: onHero ? Colors.white : c.text),
+                    style: VText.display(c, size: 36),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     l.loginTagline,
                     style: TextStyle(
-                      color: onHero ? Colors.white.withValues(alpha: 0.85) : c.textMuted,
+                      color: c.textMuted,
                       fontSize: 16,
                       height: 1.5,
                     ),
                   ),
 
-                  const Spacer(flex: 3),
+                  const SizedBox(height: 28),
 
                   // APPLE GİRİŞ (yalnızca iOS; Android'de web akışı gerekir)
                   if (Platform.isIOS) ...[

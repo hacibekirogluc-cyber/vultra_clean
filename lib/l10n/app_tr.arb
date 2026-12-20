@@ -10,10 +10,10 @@
   "save": "Kaydet",
   "pay": "Öde",
   "cancel": "Vazgeç",
-  "ok": "TAMAM",
-  "done": "SEÇİMİ TAMAMLA",
+  "ok": "Tamam",
+  "done": "Seçimi tamamla",
   "keyboardDone": "Bitti",
-  "update": "GÜNCELLE",
+  "update": "Güncelle",
   "unknown": "Belirsiz",
   "statusPaid": "Ödendi",
   "statusAwaitingPayment": "Ödeme bekliyor",
@@ -130,8 +130,8 @@
   "passwordHint": "Şifre",
   "forgotPassword": "Şifremi unuttum",
   "pleaseWait": "Lütfen bekleyin...",
-  "signInButton": "GİRİŞ YAP",
-  "signUpButton": "KAYIT OL",
+  "signInButton": "Giriş yap",
+  "signUpButton": "Kayıt ol",
   "noAccountSignUp": "Hesabın yok mu? Kayıt ol",
   "haveAccountSignIn": "Zaten hesabın var mı? Giriş yap",
   "profileUpdated": "Profil güncellendi.",
@@ -152,16 +152,16 @@
   "nameLabel": "Ad Soyad",
   "planIncomes": "Gelirler",
   "planInvestments": "Yatırımlar",
-  "planMarketLive": "PİYASA CANLI",
+  "planMarketLive": "Piyasa canlı",
   "planMyAssets": "Varlıklarım",
-  "planMonthlyNetIncome": "AYLIK NET GELİR",
-  "planTotalAssets": "TOPLAM VARLIK",
+  "planMonthlyNetIncome": "Aylık net gelir",
+  "planTotalAssets": "Toplam varlık",
   "planInvestmentRatio": "Yatırım Oranı",
-  "quoteUsd": "DOLAR",
-  "quoteEur": "EURO",
-  "quoteGoldGram": "GRAM ALTIN",
-  "quoteGoldOunce": "ONS ALTIN",
-  "quoteBrent": "BRENT PETROL",
+  "quoteUsd": "Dolar",
+  "quoteEur": "Euro",
+  "quoteGoldGram": "Gram altın",
+  "quoteGoldOunce": "Ons altın",
+  "quoteBrent": "Brent petrol",
   "noRecords": "Bu ay için kayıt yok.",
   "recurring": "Her ay",
   "oneTime": "Tek seferlik",
@@ -176,11 +176,11 @@
   "newExpense": "Yeni Harcama",
   "editTransaction": "İşlemi Düzenle",
   "noteHint": "Kısa bir not ekleyin...",
-  "selectCategory": "KATEGORİ SEÇİN",
-  "saveTransaction": "İŞLEMİ KAYDET",
-  "periodLabel": "DÖNEMLİK",
+  "selectCategory": "Kategori seç",
+  "saveTransaction": "Harcamayı kaydet",
+  "periodLabel": "Aylık defter",
   "mySpending": "Harcamalarım",
-  "totalSpending": "TOPLAM HARCAMA",
+  "totalSpending": "Toplam harcama",
   "transactionCount": "{count} İşlem",
   "@transactionCount": {
     "placeholders": {
@@ -189,7 +189,7 @@
       }
     }
   },
-  "transactionsHeader": "İŞLEMLER",
+  "transactionsHeader": "İşlemler",
   "noTransactionsYet": "Henüz işlem yok",
   "transactionDeleted": "İşlem silindi",
   "banksTitle": "Bankalar",
@@ -256,7 +256,7 @@
     }
   },
   "daysAfterQuestion": "Kaç Gün Sonra?",
-  "makePayment": "ÖDEME YAP",
+  "makePayment": "Ödeme yap",
   "paymentTitle": "{bank} Ödemesi",
   "@paymentTitle": {
     "placeholders": {
@@ -269,10 +269,10 @@
   "payMinimum": "Asgari Tutar",
   "payInstallment": "Taksit Öde",
   "otherAmount": "Diğer Tutar",
-  "completePayment": "ÖDEMEYİ TAMAMLA",
+  "completePayment": "Ödemeyi tamamla",
   "bankNameHint": "Banka adı",
-  "currentDebtCaps": "GÜNCEL BORÇ",
-  "totalAmountCaps": "TOPLAM TUTAR",
+  "currentDebtCaps": "Güncel borç",
+  "totalAmountCaps": "Toplam tutar",
   "cardDetails": "Kart Detayları",
   "cardLimit": "Kart Limiti",
   "dateSettings": "Tarih Ayarları",
@@ -286,8 +286,8 @@
   "overdraftDetailsTR": "KMH Detayları",
   "lineOfCreditDetails": "Kredi Limiti Detayları",
   "paymentDayHint": "Ödeme günü",
-  "saveAccount": "HESABI KAYDET",
-  "monthlyInstallmentCaps": "AYLIK TAKSİT",
+  "saveAccount": "Hesabı kaydet",
+  "monthlyInstallmentCaps": "Aylık taksit",
   "calculatedAmount": "Hesaplanan Tutar",
   "defaultBankAccountName": "Banka Hesabı",
   "otherBank": "Diğer",
@@ -375,7 +375,7 @@
   "premiumUnavailable": "Abonelik şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "planYearly": "Yıllık",
   "planMonthly": "Aylık",
-  "bestValue": "EN AVANTAJLI",
+  "bestValue": "En avantajlı",
   "perYear": "yıllık",
   "perMonth": "aylık",
   "pricePerMonth": "ayda {price}",
@@ -482,9 +482,9 @@
   "limitAnalysisHistory": "Ücretsiz sürümde analiz yalnızca bu ay için. Geçmiş aylar ve tarih aralıkları Premium'da.",
   "limitCardReport": "Kredi kartı raporu Premium'a özel.",
   "profileTheme": "Görünüm",
-  "themeSystem": "Sistem",
-  "themeLight": "Gündüz",
-  "themeDark": "Gece",
+  "themeSystem": "Telefona göre",
+  "themeLight": "Açık",
+  "themeDark": "Koyu",
   "profileLanguage": "Dil",
   "languageCurrent": "Türkçe",
   "privacyChoices": "Reklam gizlilik seçenekleri",
@@ -632,7 +632,7 @@
   "overdraftPayHint": "Faiz her ay hesaptan tahsil edilir",
   "overdraftTaxNote": "Faize ek olarak %15 KKDF ve %15 BSMV hesaplanır.",
   "overdraftUsed": "Kullanılan",
-  "overdraftUsedCaps": "KULLANILAN TUTAR",
+  "overdraftUsedCaps": "Kullanılan tutar",
   "overdraftWarningTR": "Bu ay ≈ {total} faiz işleyecek ({interest} faiz + {taxes} KKDF ve BSMV).",
   "@overdraftWarningTR": {
     "placeholders": {
@@ -761,5 +761,225 @@
   "resetDataTitle": "Finansal verileri sıfırla",
   "resetDataBody": "Gelirlerin, varlıkların, harcamaların ve borçların bu cihazdan silinir; hesabın ve profilin kalır. Bu işlem geri alınamaz.",
   "resetDataConfirm": "Sıfırla",
-  "resetDataDone": "Finansal veriler sıfırlandı."
+  "resetDataDone": "Finansal veriler sıfırlandı.",
+  "back": "Geri",
+  "close": "Kapat",
+  "undo": "Geri al",
+  "themeTitle": "Görünüm",
+  "homeSpendToday": "Bugün harcayabileceğin",
+  "homeCardSpendNote": "Kartla {amount} harcadın. Ay sonu hesabından yalnızca kart ödemesi düşer.",
+  "@homeCardSpendNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeMoreAccounts": "{count} hesap daha",
+  "@homeMoreAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSpendingCash": "Nakit harcama",
+  "homeNothingDue": "Bu ay ödeme kalmadı",
+  "walletEmptyTitle": "Kartlarını cüzdana koy",
+  "walletEmptyBodyTR": "Kart ekstreni yükle, borcun ve harcamaların kendiliğinden gelsin. İstersen elle de ekleyebilirsin.",
+  "walletEmptyBodyUS": "Kartını ya da kredini ekle, ödeme günlerini buradan takip et.",
+  "walletAddManual": "Elle ekle",
+  "paidThisMonth": "Bu ay ödendi",
+  "dateAndWhen": "{date}, {when}",
+  "@dateAndWhen": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "payHowMuch": "Ne kadar ödeyeceksin?",
+  "payAllShort": "Tamamı",
+  "payMinShort": "Asgari",
+  "payAllNote": "Faiz işlemez",
+  "payMinNote": "Gelecek ay yaklaşık {amount} faiz",
+  "@payMinNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payMinNoteNoRate": "Kalan tutara faiz işler",
+  "markPaid": "{amount} ödedim",
+  "@markPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payOther": "Başka tutar ödedim",
+  "paymentMarked": "Ödeme işlendi",
+  "paidAmountNote": "Bu ay {amount} ödedin.",
+  "@paidAmountNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "detailPayment": "Ödeme",
+  "detailInstallments": "Taksitler",
+  "thisMonthLabel": "Bu ay",
+  "installmentsLeftLabel": "Kalan taksit",
+  "lastInstallment": "Son taksit",
+  "detailEdit": "Bilgileri düzenle",
+  "periodSpending": "Bu dönem",
+  "spendingCount": "{count} harcama",
+  "@spendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementEmptyTitle": "Henüz ekstre yok",
+  "statementEmptyBody": "PDF'i yükle, harcamaların burada kategorilere ayrılsın.",
+  "futureInstallments": "Gelecek ayların taksitleri",
+  "statementUpload": "Ekstre yükle",
+  "stIntroTitle": "Ekstreni yükle",
+  "stIntroBody": "Bankanın gönderdiği PDF'i seç. Borcun, son ödeme günün ve harcamaların deftere yazılsın. Şimdilik Garanti BBVA kart ekstreleri okunuyor.",
+  "stPrivacy": "PDF telefonunda okunur, hiçbir yere gönderilmez.",
+  "stPick": "PDF seç",
+  "stReading": "Okunuyor",
+  "stReadingBody": "Satırlar okunuyor, kategoriler ayrılıyor.",
+  "stLockedTitle": "Bu PDF şifreli",
+  "stLockedBody": "Bankanın belirlediği şifreyi yaz. Şifre kaydedilmez.",
+  "stWrongPassword": "Bu şifre açmadı, tekrar dene.",
+  "stOpen": "Aç",
+  "stErrTitle": "Ekstre okunamadı",
+  "stErrUnreadable": "Bu dosya açılamadı. Bankandan indirdiğin PDF'i seç.",
+  "stErrNoText": "Bu PDF bir fotoğraf, içinde okunabilir yazı yok. Bankanın uygulamasından indirdiğin PDF'i seç.",
+  "stErrBank": "Bu ekstreyi tanımıyoruz. Şimdilik yalnızca Garanti BBVA kart ekstreleri okunuyor.",
+  "stRetry": "Başka PDF seç",
+  "stCheck": "Kontrol et",
+  "stBalanced": "Toplam tutuyor",
+  "stBalancedBody": "{count} harcama bulundu. Satırların toplamı dönem borcuna kuruşu kuruşuna eşit.",
+  "@stBalancedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stUnbalanced": "Toplam tutmuyor",
+  "stUnbalancedBody": "Satırların toplamı ile dönem borcu arasında {amount} fark var. Eklemeden önce harcamalara göz at.",
+  "@stUnbalancedBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stDebt": "Dönem borcu",
+  "stMinimum": "Asgari ödeme",
+  "stDue": "Son ödeme",
+  "stRate": "Aylık faiz",
+  "stOthers": "Harcama sayılmayanlar",
+  "stRefunds": "İadeler",
+  "stPayments": "Yaptığın ödemeler",
+  "stCarried": "Önceki dönemden gelen",
+  "stCash": "Nakit avans",
+  "stAdjustment": "Düzeltme",
+  "stInterest": "Kart faizi ve vergileri",
+  "stDupTitle": "{title}, {amount}. Aynısı mı?",
+  "@stDupTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stDupBody": "Bunu {date} günü elle eklemişsin.",
+  "@stDupBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "stDupSame": "Aynısı",
+  "stDupDifferent": "Ayrı harcama",
+  "stAskTitle": "{title}, {amount}",
+  "@stAskTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stAskBody": "Kategorisi ne olsun? Bir daha sormayız.",
+  "stAllSpending": "Bulunan harcamalar",
+  "stTapToChange": "Kategoriyi değiştirmek için dokun.",
+  "stAdd": "Deftere ekle",
+  "stAdded": "{count} harcama eklendi",
+  "@stAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stAlready": "Bu ekstre daha önce yüklendi. Devam edersen eskisinin yerine geçer.",
+  "stInstallment": "{no}/{of} taksit",
+  "@stInstallment": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      },
+      "of": {
+        "type": "int"
+      }
+    }
+  },
+  "expenseSource": "Nasıl ödedin?",
+  "expenseCash": "Nakit ya da hesap",
+  "expenseCardHint": "Kart harcaması analizde görünür. Ay sonu hesabından kart ödemesi olarak düşer.",
+  "cardSpendingHint": "Harcama eklerken bu kartı seçersen burada toplanır.",
+  "cardSpendingEmpty": "Henüz harcama yok",
+  "limitShort": "Limit",
+  "availableShort": "Kullanılabilir",
+  "stBalancedShort": "{count} harcama, toplam tutuyor",
+  "@stBalancedShort": {"placeholders": {"count": {"type": "int"}}},
+  "obStTitle": "Ekstreni yükle, gerisini Vultra yazsın",
+  "obStBody": "Garanti BBVA kart ekstrenin PDF'ini seç. O ayın harcamaları birkaç saniyede deftere geçsin.",
+  "obStP1": "Harcamalar kategorilere ayrılır",
+  "obStP2": "Borç, asgari ödeme ve son ödeme günü gelir",
+  "obStP3": "PDF telefonunda okunur, gönderilmez",
+  "newsTitle": "Vultra'da yenilikler",
+  "newsWalletTitle": "Kartların cüzdanda",
+  "newsWalletBody": "Karta, krediye ya da ek hesaba dokun; ödemesi ve ayrıntıları açılsın.",
+  "newsStatementTitle": "Ekstre yükleme",
+  "newsStatementBody": "Garanti BBVA kart ekstreni seç; borcun ve harcamaların deftere yazılsın.",
+  "newsMonthTitle": "Ay sonu hesabı değişti",
+  "newsMonthBody": "Kalan paradan artık kart harcaması değil, kart ödemesi düşüyor. Rakamların bu yüzden farklı görünebilir.",
+  "newsLightTitle": "Açık görünüm",
+  "newsLightBody": "Telefonunun ayarına uyar. Profil'den açık ya da koyu seçebilirsin.",
+  "newsShortcutTitle": "Tek tuşla harcama",
+  "newsShortcutBody": "Eylem Düğmesi, Arkaya Dokun ve Siri eskisi gibi çalışıyor. Kurmadıysan Profil'deki Hızlı Harcama'dan kur.",
+  "updateTitle": "Yeni sürüm hazır",
+  "updateBody": "Vultra'nın yeni sürümü App Store'da. Kayıtların olduğu gibi kalır.",
+  "updateAction": "App Store'da güncelle",
+  "detailInfo": "Hesap bilgileri",
+  "interestRateLabel": "Faiz oranı"
 }
