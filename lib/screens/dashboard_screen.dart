@@ -244,7 +244,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildDataList(Box box, _EntryKind kind) {
     final l = context.l10n;
     final List<MapEntry> entries = [];
-    final DateTime viewDate = DateTime(_selectedYear, _selectedMonth, 28);
+    final DateTime viewDate = DateTime(_selectedYear, _selectedMonth + 1);
 
     // Varlıklar toplamla aynı kurala göre listelenir (eklendiği aydan sonra da durur).
     if (kind == _EntryKind.investment) entries.addAll(Finance.currentAssets(box, _selectedYear, _selectedMonth));
@@ -255,7 +255,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
       if (itemDate == null) continue;
       final bool isActive = item['isRecurring'] == true
-          ? itemDate.isBefore(viewDate.add(const Duration(days: 1)))
+          ? itemDate.isBefore(viewDate)
           : (itemDate.month == _selectedMonth && itemDate.year == _selectedYear);
       if (isActive) entries.add(MapEntry(key, item));
     }

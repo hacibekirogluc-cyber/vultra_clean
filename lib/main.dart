@@ -227,6 +227,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
 
   /// Uygulama arka plandayken Eylem Düğmesi / Siri ile eklenenleri al.
   Future<void> _importQuickExpenses() async {
+    await Finance.resetMonthlyIfNeeded();
     final int added = await QuickExpenseInbox.importPending();
     if (added > 0 && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.quickAddedSnack(added))));

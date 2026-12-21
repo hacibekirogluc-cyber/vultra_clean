@@ -67,6 +67,9 @@ abstract final class Finance {
     for (final d in debts) {
       d['isPaidThisMonth'] = false;
       d.remove('paidAmount');
+      d.remove('paymentTarget');
+      d.remove('minimumTarget');
+      d.remove('interestLeft');
     }
     await prefs.setInt('last_update_month', now.month);
     await prefs.setInt('last_update_year', now.year);
@@ -79,13 +82,13 @@ abstract final class Finance {
   /// girilmişse (yalnızca TR) Türk vergi kurallarıyla nete çevrilir.
   static double monthlyNetIncome(Box incomeBox, int year, int month) {
     double total = 0.0;
-    final DateTime viewDate = DateTime(year, month, 28);
+    final DateTime viewDate = DateTime(year, month + 1);
     for (final item in incomeBox.values) {
       if (item == null || item['isGross'] == true) continue;
       final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
       if (itemDate == null) continue;
       final bool isActive = item['isRecurring'] == true
-          ? itemDate.isBefore(viewDate.add(const Duration(days: 1)))
+          ? itemDate.isBefore(viewDate)
           : (itemDate.month == month && itemDate.year == year);
       if (isActive) total += double.tryParse(item['amount']?.toString() ?? '0') ?? 0.0;
     }
@@ -95,13 +98,13 @@ abstract final class Finance {
   }
 
   static double grossForMonth(Box incomeBox, int month, int year) {
-    final DateTime targetDate = DateTime(year, month, 28);
+    final DateTime targetDate = DateTime(year, month + 1);
     final entries = incomeBox.values.where((item) {
       if (item == null || item['isGross'] != true) return false;
       final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
       if (itemDate == null) return false;
       return item['isRecurring'] == true
-          ? itemDate.isBefore(targetDate.add(const Duration(days: 1)))
+          ? itemDate.isBefore(targetDate)
           : (itemDate.month == month && itemDate.year == year);
     }).toList();
     if (entries.isEmpty) return 0.0;
@@ -170,7 +173,7 @@ abstract final class Finance {
   /// kadarki en son kaydıyla. Varlık bir kez eklenince sonraki aylarda da
   /// durur; "Varlıklarım" listesi ve toplam aynı kümeyi kullanır.
   static List<MapEntry<dynamic, dynamic>> currentAssets(Box investmentBox, int year, int month) {
-    final DateTime end = DateTime(year, month, 28).add(const Duration(days: 1));
+    final DateTime end = DateTime(year, month + 1);
     final Map<String, MapEntry<dynamic, dynamic>> current = {};
     final Map<String, DateTime> dates = {};
     for (final key in investmentBox.keys) {
@@ -276,10 +279,11 @@ abstract final class Finance {
     if (d['isPaidThisMonth'] == true) {
       return (d['paidAmount'] as num?)?.toDouble() ?? monthlyDue(d);
     }
+    final paid = (d['paidAmount'] as num?)?.toDouble() ?? 0.0;
     final statement = d['statement'];
     final DateTime? due = statement is Map ? DateTime.tryParse(statement['due'].toString()) : null;
-    if (due != null && !due.isBefore(DateTime(now.year, now.month + 1))) return 0;
-    return monthlyDue(d);
+    if (due != null && !due.isBefore(DateTime(now.year, now.month + 1))) return paid;
+    return cents(paid + monthlyDue(d));
   }
 
   /// Bu ay ödenecek tutar: kredide taksit, kartta asgari/dönem borcu,
@@ -287,9 +291,33 @@ abstract final class Finance {
   static double monthlyDue(Map<String, dynamic> d) {
     final String type = (d['type'] ?? '').toString();
     final double amount = ((d['amount'] ?? 0) as num).toDouble();
-    if (type == DebtType.loan) return ((d['monthlyInstallment'] ?? 0) as num).toDouble();
+    if (d['closedLoan'] == true) return 0;
+    final paid = (d['paidAmount'] as num?)?.toDouble() ?? 0.0;
+    if (type == DebtType.loan) {
+      final installment = (d['monthlyInstallment'] as num?)?.toDouble() ?? 0.0;
+      if (d['loanMonthlyRate'] != null) {
+        final payoff = cents(amount + remainingInterest(d));
+        if ((d['totalMonths'] as int) - (d['paidMonths'] as int) <= 1) return payoff;
+        return max(0.0, min(payoff, cents(installment - paid)));
+      }
+      return max(0.0, cents(installment - paid));
+    }
     if (type == DebtType.overdraft) return overdraftMonthlyCost(d);
-    return amount;
+    final target = (d['paymentTarget'] as num?)?.toDouble();
+    return max(0.0, target == null ? amount : min(amount, cents(target - paid)));
+  }
+
+  static double remainingInterest(Map<String, dynamic> d) {
+    final rate = (d['loanMonthlyRate'] as num?)?.toDouble() ?? 0.0;
+    return (d['interestLeft'] as num?)?.toDouble() ?? cents((d['amount'] as num).toDouble() * rate);
+  }
+
+  static double cents(double value) => (value * 100).round() / 100;
+
+  static double installmentFor(double principal, double monthlyRate, int months) {
+    if (principal <= 0 || months <= 0 || monthlyRate < 0) return 0;
+    if (monthlyRate == 0) return cents(principal / months);
+    return cents(principal * monthlyRate / (1 - pow(1 + monthlyRate, -months)));
   }
 
   /// Ek hesap (KMH / line of credit) aylık faiz maliyeti.

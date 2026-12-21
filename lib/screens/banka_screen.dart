@@ -36,6 +36,7 @@ class BankaScreen extends StatefulWidget {
   const BankaScreen({super.key});
 
   /// Başka ekrandan "Bilgileri düzenle": bu kimlikteki hesabın formu açılır.
+  static final ValueNotifier<String?> segmentRequest = ValueNotifier(null);
   static final ValueNotifier<String?> editRequest = ValueNotifier(null);
 
   @override
@@ -48,6 +49,22 @@ class _BankaScreenState extends State<BankaScreen> {
   String _selectedLoanKind = usLoanKinds.first;
 
   final TextEditingController _amountController = TextEditingController();
+  final _target = TextEditingController();
+  Widget _targetField() => _input(_target,
+      Localizations.localeOf(context).languageCode == 'tr' ? 'Bu ay ödeme hedefi (isteğe bağlı)' : 'Payment target this month (optional)',
+      suffix: _m.symbol, formatter: GroupedAmountFormatter());
+  double? get _targetValue {
+    final value = MarketSettings.parseWhole(_target.text);
+    return value > 0 ? value : null;
+  }
+
+  void _openSegment() {
+    final request = BankaScreen.segmentRequest.value;
+    if (request == null || !mounted) return;
+    BankaScreen.segmentRequest.value = null;
+    setState(() => _segment = request);
+  }
+
   final TextEditingController _limitController = TextEditingController();
   final TextEditingController _rateController = TextEditingController();
   final TextEditingController _termController = TextEditingController();
@@ -68,6 +85,8 @@ class _BankaScreenState extends State<BankaScreen> {
     super.initState();
     PremiumService.instance.addListener(_onPremiumChanged);
     Finance.debtsRevision.addListener(_loadFromDisk);
+    BankaScreen.segmentRequest.addListener(_openSegment);
+    _openSegment();
     BankaScreen.editRequest.addListener(_openEditRequest);
     _loadFromDisk().then((_) => _openEditRequest());
   }
@@ -85,6 +104,8 @@ class _BankaScreenState extends State<BankaScreen> {
 
   @override
   void dispose() {
+    _target.dispose();
+    BankaScreen.segmentRequest.removeListener(_openSegment);
     BankaScreen.editRequest.removeListener(_openEditRequest);
     PremiumService.instance.removeListener(_onPremiumChanged);
     Finance.debtsRevision.removeListener(_loadFromDisk);
@@ -122,8 +143,7 @@ class _BankaScreenState extends State<BankaScreen> {
     final double entered = MarketSettings.parseDecimal(_rateController.text) / 100;
     final double monthlyRate = _m.isUS ? entered / 12 : entered;
     final int n = int.tryParse(_termController.text) ?? 0;
-    if (principal <= 0 || monthlyRate <= 0 || n <= 0) return 0;
-    return (principal * monthlyRate * pow(1 + monthlyRate, n)) / (pow(1 + monthlyRate, n) - 1);
+    return Finance.installmentFor(principal, monthlyRate, n);
   }
 
   String _formatDisplay(double val) => _m.moneyWhole(val < 0 ? 0 : val);
@@ -296,6 +316,7 @@ class _BankaScreenState extends State<BankaScreen> {
 
   void _showAddForm(Bank bank) {
     final l = context.l10n;
+    _target.clear();
     for (final ctrl in [_amountController, _limitController, _rateController, _termController, _dayController, _paidMonthsController, _customBankNameController]) {
       ctrl.clear();
     }
@@ -353,6 +374,7 @@ class _BankaScreenState extends State<BankaScreen> {
                 if (type == DebtType.creditCard) ...[
                   _sectionTitle(l.cardDetails),
                   _input(_limitController, l.cardLimit, suffix: _m.symbol, formatter: GroupedAmountFormatter()),
+                  _targetField(),
                   _sectionTitle(l.dateSettings),
                   _picker(l.statementDay, l.dayNumber(_tempStatementDay), () {
                     _showDayPicker(l.statementDay, _tempStatementDay, (v) => setModalState(() => _tempStatementDay = v));
@@ -403,7 +425,19 @@ class _BankaScreenState extends State<BankaScreen> {
                 const SizedBox(height: 22),
                 ElevatedButton(
                   onPressed: () {
-                    _saveDebt(bank, type);
+                    if (type == DebtType.loan) {
+                  final months = int.tryParse(_termController.text) ?? 0;
+                  final paid = int.tryParse(_paidMonthsController.text) ?? 0;
+                  if (months <= paid || months > 1200 || _calculateLoanInstallment() <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+                      Localizations.localeOf(context).languageCode == 'tr'
+                          ? 'Tutarı ve kalan taksit sayısını kontrol edin.'
+                          : 'Check the amount and remaining term.',
+                    )));
+                    return;
+                  }
+                }
+                _saveDebt(bank, type);
                     Navigator.pop(sheetContext);
                   },
                   child: Text(l.saveAccount),
@@ -549,7 +583,9 @@ class _BankaScreenState extends State<BankaScreen> {
 
     final Debt newDebt;
     if (type == DebtType.creditCard) {
-      final int due = _tempStatementDay + _tempOffset;
+      final now = DateTime.now();
+      final cut = _tempStatementDay.clamp(1, DateTime(now.year, now.month + 1, 0).day);
+      final due = DateTime(now.year, now.month, cut + _tempOffset);
       newDebt = Debt(
         bankName: finalName,
         amount: amt,
@@ -557,9 +593,9 @@ class _BankaScreenState extends State<BankaScreen> {
         monthlyInstallment: 0,
         statementDay: _tempStatementDay,
         lastPaymentOffset: _tempOffset,
-        payDay: due > 31 ? due - 31 : due,
+        payDay: due.day,
         type: DebtType.creditCard,
-      );
+      )..paymentTarget = _targetValue;
     } else if (type == DebtType.loan) {
       newDebt = Debt(
         bankName: finalName,
@@ -570,7 +606,11 @@ class _BankaScreenState extends State<BankaScreen> {
         totalMonths: int.tryParse(_termController.text) ?? 1,
         paidMonths: int.tryParse(_paidMonthsController.text) ?? 0,
         loanKind: _m.isUS ? _selectedLoanKind : '',
-      );
+      )..loanMonthlyRate = MarketSettings.parseDecimal(_rateController.text) / (_m.isUS ? 1200 : 100);
+      final rate = newDebt.loanMonthlyRate!;
+      for (int i = 0; i < newDebt.paidMonths.clamp(0, min(1200, max(0, newDebt.totalMonths))); i++) {
+        newDebt.amount = max(0.0, Finance.cents(newDebt.amount + Finance.cents(newDebt.amount * rate) - newDebt.monthlyInstallment));
+      }
     } else {
       newDebt = Debt(
         bankName: finalName,
@@ -591,7 +631,9 @@ class _BankaScreenState extends State<BankaScreen> {
 
   void _editDebt(Debt debt) {
     final l = context.l10n;
-    _amountController.text = _m.plain(debt.amount.round());
+    _target.text = debt.paymentTarget == null ? '' : _m.plain(debt.paymentTarget!);
+    final initialAmount = _m.plain(debt.amount.round());
+    _amountController.text = initialAmount;
     _dayController.text = debt.payDay.toString();
     _termController.text = debt.totalMonths.toString();
     _paidMonthsController.text = debt.paidMonths.toString();
@@ -621,6 +663,7 @@ class _BankaScreenState extends State<BankaScreen> {
             ]),
             const SizedBox(height: 18),
             _amountField(_amountController, debt.type == DebtType.overdraft ? l.overdraftUsed : l.remainingDebt),
+            if (debt.isCard) _targetField(),
             if (debt.type == DebtType.creditCard) _amountField(_limitController, l.cardLimit),
             if (debt.type == DebtType.loan)
               Row(children: [
@@ -637,13 +680,20 @@ class _BankaScreenState extends State<BankaScreen> {
             ElevatedButton(
               onPressed: () {
                 setState(() {
-                  debt.amount = MarketSettings.parseWhole(_amountController.text);
+                    final changed = _amountController.text != initialAmount;
+                    if (changed) debt.amount = MarketSettings.parseWhole(_amountController.text);
+                    if (debt.isCard) debt.paymentTarget = _targetValue;
                   final int payDay = (int.tryParse(_dayController.text) ?? 1).clamp(1, 31);
                   if (payDay != debt.payDay) debt.statement = debt.statement?.withDueDay(payDay);
                   debt.payDay = payDay;
                   if (debt.type == DebtType.loan) {
-                    debt.totalMonths = int.tryParse(_termController.text) ?? debt.totalMonths;
-                    debt.paidMonths = int.tryParse(_paidMonthsController.text) ?? debt.paidMonths;
+                      final oldTerm = debt.totalMonths - debt.paidMonths;
+                      debt.totalMonths = int.tryParse(_termController.text) ?? debt.totalMonths;
+                      debt.paidMonths = int.tryParse(_paidMonthsController.text) ?? debt.paidMonths;
+                      final term = debt.totalMonths - debt.paidMonths;
+                      if (debt.loanMonthlyRate != null && term > 0 && (changed || oldTerm != term)) {
+                        debt.monthlyInstallment = Finance.installmentFor(debt.amount, debt.loanMonthlyRate!, term);
+                      }
                   } else {
                     debt.limit = MarketSettings.parseWhole(_limitController.text);
                   }

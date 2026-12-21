@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'finance.dart';
@@ -59,7 +60,7 @@ class Debt {
     this.last4,
     this.statement,
     Map<String, dynamic>? extra,
-  }) : _extra = extra ?? const {};
+  }) : _extra = Map<String, dynamic>.from(extra ?? const {});
 
   factory Debt.fromJson(Map<String, dynamic> json) {
     double number(String key) => ((json[key] ?? 0) as num).toDouble();
@@ -117,6 +118,11 @@ class Debt {
     return json;
   }
 
+  bool get closedLoan => _extra['closedLoan'] == true;
+  double? get loanMonthlyRate => (_extra['loanMonthlyRate'] as num?)?.toDouble();
+  set loanMonthlyRate(double? value) => _extra['loanMonthlyRate'] = value;
+  double? get paymentTarget => (_extra['paymentTarget'] as num?)?.toDouble();
+  set paymentTarget(double? value) => _extra['paymentTarget'] = value;
   bool get isCard => type == DebtType.creditCard;
   bool get isLoan => type == DebtType.loan;
   bool get isOverdraft => type == DebtType.overdraft;
@@ -129,6 +135,8 @@ class Debt {
   double get minimumPayment {
     if (isOverdraft) return Finance.overdraftMonthlyCost(toJson());
     if (!isCard) return amount;
+    final target = (_extra['minimumTarget'] as num?)?.toDouble();
+    if (target != null) return min(amount, max(0.0, Finance.cents(target - (paidAmount ?? 0))));
     final double? fromBank = statement?.minimum;
     if (fromBank != null) return min(fromBank, max(0.0, amount));
     if (MarketSettings.instance.isUS) return max(amount * 0.02, min(amount, 25.0));
@@ -163,17 +171,32 @@ class Debt {
     return max(0.0, amount - payment) * rate / 100 * 1.30;
   }
 
-  /// Ödemeyi işler. Biten kredide true döner (listeden çıkarılır).
-  /// [installment]: kredinin aylık taksiti ödendi.
-  /// [interestOnly]: ek hesapta yalnızca faiz ödendi, kullanılan tutar aynı.
+  /// Kısmi ödeme kalan yükümlülüğü kapatmaz.
   bool applyPayment(double value, {bool installment = false, bool interestOnly = false}) {
-    paidAmount = (isPaidThisMonth ? (paidAmount ?? 0) : 0) + value;
-    isPaidThisMonth = true;
-    if (interestOnly) return false;
-    amount = max(0.0, amount - value);
-    if (!isLoan) return false;
-    if (installment) paidMonths += 1;
-    return amount <= 0 || paidMonths >= totalMonths;
+    if (!value.isFinite || value <= 0 || closedLoan || isPaidThisMonth) return false;
+    final interest = Finance.remainingInterest(toJson());
+    final payment = Finance.cents(interestOnly ? value : min(value, amount + interest));
+    if (payment <= 0) return false;
+    if (isCard) _extra['minimumTarget'] ??= minimumPayment;
+    final principal = interestOnly ? 0.0 : max(0.0, Finance.cents(payment - interest));
+    paidAmount = Finance.cents((paidAmount ?? 0) + payment);
+    amount = max(0.0, Finance.cents(amount - principal));
+    if (isLoan) _extra['interestLeft'] = max(0.0, Finance.cents(interest - payment));
+    _extra['paymentHistory'] = [
+      ...?(_extra['paymentHistory'] as List?),
+      {'date': DateTime.now().toIso8601String(), 'amount': payment, 'principal': principal},
+    ];
+    if (isLoan) {
+      isPaidThisMonth = amount == 0 || (monthlyInstallment > 0 && paidAmount! >= monthlyInstallment);
+      if (isPaidThisMonth && (installment || monthlyInstallment > 0)) paidMonths++;
+      if (amount == 0 || (loanMonthlyRate == null && paidMonths >= totalMonths)) {
+        amount = 0;
+        _extra['closedLoan'] = true;
+      }
+      return closedLoan;
+    }
+    isPaidThisMonth = interestOnly || amount == 0 || (isCard && due == 0);
+    return false;
   }
 }
 
@@ -222,19 +245,35 @@ class CardStatement {
 
 /// Kayıtlı borçlar üzerinde tek adımlık işlemler.
 abstract final class DebtStore {
-  static Future<List<Debt>> load() async => (await Finance.loadDebtMaps()).map(Debt.fromJson).toList();
+  static Future<List<Debt>> load({bool includeClosed = false}) async => (await Finance.loadDebtMaps()).where((d) => includeClosed || d['closedLoan'] != true).map(Debt.fromJson).toList();
 
-  static Future<void> save(List<Debt> debts) => Finance.saveDebtMaps(debts.map((d) => d.toJson()).toList());
+  static Future<void> save(List<Debt> debts) async {
+    final rows = debts.map((d) => d.toJson()).toList();
+    final ids = debts.map((d) => d.id).toSet();
+    final stored = await Finance.loadDebtMaps();
+    rows.addAll(stored.where((d) => d['closedLoan'] == true && !ids.contains(d['id'])));
+    await Finance.saveDebtMaps(rows);
+  }
 
   /// Ödemeyi kaydeder; geri almak için önceki halini döner ([undo]).
   static Future<List<Map<String, dynamic>>> pay(String id, double value, {bool installment = false, bool interestOnly = false}) async {
     final before = await Finance.loadDebtMaps();
     final debts = before.map(Debt.fromJson).toList();
     final int i = debts.indexWhere((d) => d.id == id);
-    if (i >= 0 && debts[i].applyPayment(value, installment: installment, interestOnly: interestOnly)) debts.removeAt(i);
-    await save(debts);
-    return before;
+    if (i < 0 || debts[i].closedLoan || debts[i].isPaidThisMonth) return [];
+    debts[i].applyPayment(value, installment: installment, interestOnly: interestOnly);
+    final updated = debts.map((d) => d.toJson()).toList();
+    await Finance.saveDebtMaps(updated);
+    return [{'previous': before[i], 'expected': updated[i]}];
   }
 
-  static Future<void> undo(List<Map<String, dynamic>> before) => Finance.saveDebtMaps(before);
+  static Future<void> undo(List<Map<String, dynamic>> before) async {
+    if (before.length != 1 || before.first['expected'] is! Map) return;
+    final expected = before.first['expected'] as Map;
+    final rows = await Finance.loadDebtMaps();
+    final i = rows.indexWhere((row) => row['id'] == expected['id']);
+    if (i < 0 || jsonEncode(rows[i]) != jsonEncode(expected)) return;
+    rows[i] = Map<String, dynamic>.from(before.first['previous'] as Map);
+    await Finance.saveDebtMaps(rows);
+  }
 }

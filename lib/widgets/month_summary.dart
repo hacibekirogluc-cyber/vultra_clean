@@ -32,11 +32,9 @@ class MonthSplit {
     double due = 0;
     for (final d in debts) {
       final double amount = Finance.monthlyOutflow(d.toJson(), now);
-      if (d.isPaidThisMonth) {
-        paid += amount;
-      } else {
-        due += amount;
-      }
+      final settled = d.paidAmount ?? (d.isPaidThisMonth ? amount : 0.0);
+      paid += settled;
+      due += math.max(0.0, amount - settled);
     }
     return MonthSplit(income: income, spent: cashSpending, paid: paid, due: due);
   }

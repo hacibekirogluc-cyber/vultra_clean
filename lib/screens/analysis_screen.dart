@@ -96,17 +96,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   double get totalSpending => Finance.monthSpending(spendingBox, _selectedDate.year, _selectedDate.month);
 
-  /// Kredi taksitleri ve ek hesap faizi (kart harcamaları zaten harcamalarda).
-  double get debtCosts => _allDebts
-      .where((d) => d['type'] == DebtType.loan || d['type'] == DebtType.overdraft)
-      .fold(0.0, (s, d) => s + Finance.monthlyDue(d));
-
+  // Harcama özeti yalnızca seçilen dönemin hareketlerinden üretilir.
   double get totalPaidLoans {
     double paid = 0;
-    for (final item in spendingBox.values) {
-      final String cat = (item['category'] ?? "").toString().toLowerCase();
-      if (cat.contains("kredi") || cat.contains("banka") || cat.contains("borç") || cat.contains("loan") || cat.contains("debt")) {
-        paid += ((item['amount'] ?? 0) as num).toDouble();
+    for (final loan in _allDebts.where((d) => d['type'] == DebtType.loan)) {
+      final history = loan['paymentHistory'];
+      if (history is List) {
+        for (final row in history.whereType<Map>()) {
+          paid += (row['amount'] as num?)?.toDouble() ?? 0;
+        }
       }
     }
     return paid;
@@ -141,9 +139,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   List<Widget> _summarySlivers() {
     final l = context.l10n;
     final double inc = totalIncome;
-    final double spend = totalSpending;
-    final double debt = debtCosts;
-    final double exp = spend + debt;
+    final double exp = totalSpending;
     final int days = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
     final double net = inc - exp;
     final double savingRate = inc > 0 ? (net / inc).clamp(-1.0, 1.0) : 0;
@@ -444,7 +440,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   Widget _loanReport() {
     final l = context.l10n;
-    final loans = _allDebts.where((d) => d['type'] == DebtType.loan).toList();
+    final loans = _allDebts.where((d) => d['type'] == DebtType.loan && d['closedLoan'] != true).toList();
     final double total = loans.fold(0.0, (s, d) => s + ((d['amount'] ?? 0) as num).toDouble());
     final double monthly = loans.fold(0.0, (s, d) => s + ((d['monthlyInstallment'] ?? 0) as num).toDouble());
     final double paidTotal = totalPaidLoans;

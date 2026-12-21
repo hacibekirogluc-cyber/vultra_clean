@@ -174,11 +174,12 @@ class _DebtDetailViewState extends State<DebtDetailView> {
     }
     if (d.isLoan) {
       return [
+        if (d.paidAmount != null) _line(c, l.homePaid, _m.money(d.paidAmount!)),
         ..._installments(l, c),
         const SizedBox(height: 12),
         ElevatedButton(
           onPressed: () => recordPayment(context, d, d.due > 0 ? d.due : d.amount, installment: true),
-          child: Text(l.markPaid(_m.moneyWhole(d.due > 0 ? d.due : d.amount))),
+          child: Text(l.markPaid(_m.money(d.due > 0 ? d.due : d.amount))),
         ),
         TextButton(onPressed: () => showOtherAmountSheet(context, d), child: Text(l.payOther)),
       ];
@@ -213,13 +214,17 @@ class _DebtDetailViewState extends State<DebtDetailView> {
     }
 
     final double? interest = d.interestIfPaid(minimum);
+    final full = _payFull || minimum <= 0;
     return [
+      if (d.paidAmount != null) _line(c, l.homePaid, _m.money(d.paidAmount!)),
+      if (d.paymentTarget != null || d.paidAmount != null)
+        _line(c, l.homeDueThisMonth, _m.money(d.due)),
       _title(c, l.payHowMuch),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: _payOption(c, selected: _payFull, title: l.payAllShort, amount: d.amount, note: l.payAllNote, onTap: () => setState(() => _payFull = true))),
-          const SizedBox(width: 10),
-          Expanded(
+          Expanded(child: _payOption(c, selected: full, title: l.payAllShort, amount: d.amount, note: l.payAllNote, onTap: () => setState(() => _payFull = true))),
+          if (minimum > 0) const SizedBox(width: 10),
+          if (minimum > 0) Expanded(
             child: _payOption(c,
                 selected: !_payFull,
                 title: l.payMinShort,
@@ -231,8 +236,8 @@ class _DebtDetailViewState extends State<DebtDetailView> {
       ),
       const SizedBox(height: 12),
       ElevatedButton(
-        onPressed: () => recordPayment(context, d, _payFull ? d.amount : minimum),
-        child: Text(l.markPaid(_m.moneyWhole(_payFull ? d.amount : minimum))),
+        onPressed: () => recordPayment(context, d, full ? d.amount : minimum),
+        child: Text(l.markPaid(_m.money(full ? d.amount : minimum))),
       ),
       TextButton(onPressed: () => showOtherAmountSheet(context, d), child: Text(l.payOther)),
     ];

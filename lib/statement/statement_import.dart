@@ -238,7 +238,8 @@ class StatementPlan {
     d.last4 ??= statement.last4;
     // Eski bir ekstre yalnızca harcamalarını ekler; güncel borcu ezmez.
     final DateTime? known = d.statement?.cut;
-    final bool current = isNew || (!statement.due.isBefore(DateTime(now.year, now.month)) && (known == null || !statement.cut.isBefore(known)));
+    final bool current = !statement.due.isBefore(DateTime(now.year, now.month)) &&
+        (known == null || !statement.cut.isBefore(known));
     if (!current) return d;
 
     d
@@ -256,10 +257,17 @@ class StatementPlan {
       );
     if (statement.limit != null) d.limit = statement.limit! / 100;
     // Son ödemesi gelecek aydaysa bu ay yapılmış ödeme hesapta kalır.
+    // Ekstre kesiminden sonra kaydedilmiş ödemeleri ikinci kez isteme.
     if (statement.due.year == now.year && statement.due.month == now.month) {
-      d
-        ..isPaidThisMonth = false
-        ..paidAmount = null;
+      final history = d.toJson()['paymentHistory'];
+      if (history is List) {
+        final paid = history.whereType<Map>().where((row) {
+          final date = Finance.dateOf(row);
+          return date != null && date.isAfter(statement.cut) && !date.isAfter(now);
+        }).fold<double>(0, (sum, row) => sum + (row['amount'] as num).toDouble());
+        d.amount = Finance.cents((d.amount - paid).clamp(0.0, double.infinity).toDouble());
+        d.isPaidThisMonth = d.amount == 0 || d.due == 0;
+      }
     }
     return d;
   }

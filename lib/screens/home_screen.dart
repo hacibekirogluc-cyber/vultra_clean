@@ -49,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final Box _spending = Hive.box('spending');
 
   List<Debt> _debts = [];
+  List<Debt> _budgetDebts = [];
   MarketQuotes _quotes = CurrencyService.last;
 
   late final AnimationController _open = AnimationController(
@@ -94,9 +95,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _loadDebts() async {
-    final debts = await DebtStore.load();
+    final all = await DebtStore.load(includeClosed: true);
+    final debts = all.where((d) => !d.closedLoan).toList();
     if (!mounted) return;
-    setState(() => _debts = debts);
+    setState(() {
+      _budgetDebts = all;
+      _debts = debts;
+    });
     if (_openId != null && !debts.any((d) => d.id == _openId)) _closeCard(); // kredi bitti ya da silindi
   }
 
@@ -189,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final double income = Finance.monthlyNetIncome(_incomes, now.year, now.month);
     final split = Finance.monthSpendingSplit(_spending, now.year, now.month);
-    final double remaining = Finance.monthEnd(income: income, cashSpending: split.cash, debts: _debts.map((d) => d.toJson()), now: now);
+    final double remaining = Finance.monthEnd(income: income, cashSpending: split.cash, debts: _budgetDebts.map((d) => d.toJson()), now: now);
     final double payments = income - split.cash - remaining;
     final double assets = Finance.assetsValue(_investments, now.year, now.month, _quotes);
     final double dueNow = _debts.where((d) => d.isDueThisMonth(now)).fold(0.0, (s, d) => s + d.due);
@@ -480,7 +485,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           if (hasIncome) ...[
             const SizedBox(height: 20),
-            MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _debts, now: now), month: now, onTap: _showCalendar),
+            MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now), month: now, onTap: _showCalendar),
             const SizedBox(height: 18),
           ] else
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
@@ -615,7 +620,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             Builder(builder: (context) {
               final remaining = accounts.fold<double>(0, (sum, d) => sum + math.max(0.0, d.amount));
               final due = accounts.where((d) => d.isDueThisMonth(now)).fold<double>(0, (sum, d) => sum + d.due);
-              void go() => RootShell.goTo(3);
+              void go() {
+                BankaScreen.segmentRequest.value = accounts.first.type;
+                RootShell.goTo(3);
+              }
               return Semantics(
                 key: ValueKey('home-debt-$key'),
                 button: true,

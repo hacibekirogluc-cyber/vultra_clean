@@ -70,7 +70,8 @@ class NotificationService {
         final int paid = (d['paidMonths'] ?? 0) as int;
         final bool isCard = d['type'] == 'Kredi Kartı';
         // Biten krediler için hatırlatma kurma.
-        return day >= 1 && day <= 31 && (isCard || paid < total);
+        return d['closedLoan'] != true && ((d['amount'] as num?) ?? 0) > 0 &&
+            day >= 1 && day <= 31 && (isCard || paid < total);
       }).toList();
       if (due.isEmpty) return;
       if (!await _ensurePermission()) return;
@@ -78,12 +79,17 @@ class NotificationService {
       final l = lookupAppLocalizations(_deviceLocale());
       for (var i = 0; i < due.length; i++) {
         final String name = (due[i]['bankName'] ?? '').toString();
+        final debt = due[i];
+        final statement = debt['statement'];
+        final exact = statement is Map ? DateTime.tryParse(statement['due'].toString()) : null;
+        final day = debt['payDay'] as int;
+        final scheduled = nextReminder(tz.TZDateTime.now(tz.local), day, debt['isPaidThisMonth'] == true, exact);
         await _plugin.zonedSchedule(
           id: i,
           title: l.reminderTitle,
           body: l.reminderBody(name),
           // Her ay olmayan 29-31. günler o aylarda atlanmasın diye 28'e çekilir.
-          scheduledDate: _nextInstanceOfDay(((due[i]['payDay'] as int).clamp(1, 28))),
+          scheduledDate: scheduled,
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               'vultra_debt_channel',
@@ -94,7 +100,7 @@ class NotificationService {
             iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.dayOfMonthAndTime,
+          matchDateTimeComponents: day > 28 || debt['isPaidThisMonth'] == true || exact != null ? null : DateTimeComponents.dayOfMonthAndTime,
         );
       }
     } catch (e) {
@@ -109,10 +115,17 @@ class NotificationService {
     return Locale(AppLocalizations.supportedLocales.any((s) => s.languageCode == code) ? code : 'en');
   }
 
-  static tz.TZDateTime _nextInstanceOfDay(int day) {
-    final now = tz.TZDateTime.now(tz.local);
-    var date = tz.TZDateTime(tz.local, now.year, now.month, day, 10);
-    if (date.isBefore(now)) date = tz.TZDateTime(tz.local, now.year, now.month + 1, day, 10);
+  static tz.TZDateTime nextReminder(tz.TZDateTime now, int day, bool paid, DateTime? exact) {
+    tz.TZDateTime at(int month) {
+      final last = DateTime(now.year, month + 1, 0).day;
+      return tz.TZDateTime(now.location, now.year, month, day.clamp(1, last), 10);
+    }
+    var date = at(now.month);
+    if (paid || !date.isAfter(now)) date = at(now.month + 1);
+    if (exact != null) {
+      final specified = tz.TZDateTime(now.location, exact.year, exact.month, exact.day, 10);
+      if (specified.isAfter(date)) return specified;
+    }
     return date;
   }
 
