@@ -492,6 +492,53 @@ void main() {
     });
   }
 
+  testWidgets('Gelir onayı yalnızca seçilen ayı etkiler ve geri alınabilir', variant: ios, (tester) async {
+    await _seed();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month + 1);
+    final box = Hive.box('incomes');
+    expect(Finance.incomeStatus(box, now.year, now.month).pending, 52000);
+    for (final received in [true, false]) {
+      await _open(tester, const DashboardScreen());
+      await tester.tap(find.text('Maaş'));
+      await tester.pumpAndSettle();
+      final toggle = find.descendant(of: find.byKey(const Key('income-received')), matching: find.byType(Switch));
+      expect(tester.widget<Switch>(toggle).value, !received);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      if (received) await _capture(tester, 'vultra_receipt');
+      await tester.tap(find.byKey(const Key('entry-save')));
+      await tester.pumpAndSettle();
+      final status = Finance.incomeStatus(box, now.year, now.month);
+      expect(status.planned, 52000);
+      expect(status.received, received ? 52000 : 0);
+      expect(Finance.incomeStatus(box, next.year, next.month).received, 0);
+      await _open(tester, const HomeScreen());
+      expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, closeTo(22608.75, .001));
+      expect(tester.widget<Text>(find.byKey(const Key('income-available'))).data,
+          received ? 'Bugün kullanılabilir  22.608,75 ₺' : 'Bugün kullanılabilir  0 ₺');
+      if (received) await _capture(tester, 'vultra_received');
+    }
+  });
+
+  test('Tek seferlik gelir, birden fazla ay ve brüt maaş', () async {
+    await _seed(empty: true);
+    final box = Hive.box('incomes');
+    final salary = {'date': '2026-12-01', 'isRecurring': true, 'isGross': true, 'grossAmount': 65000};
+    await box.add({...salary, 'date': '2026-11-01', 'grossAmount': 50000});
+    await box.add({...salary, 'receivedMonths': [202612]});
+    await box.add({'date': '2026-12-10', 'amount': '3200.50', 'isRecurring': false});
+    final dec = Finance.incomeStatus(box, 2026, 12);
+    expect(dec.received, Finance.netSalaryTR(box, 65000, 12, 2026));
+    expect(dec.pending, 3200.5);
+    final jan = Finance.incomeStatus(box, 2027, 1);
+    expect(jan.received, 0);
+    expect(jan.pending, Finance.netSalaryTR(box, 65000, 1, 2027));
+    final both = Finance.receiptMonths(box.getAt(1), 2027, 1, true);
+    expect(both, [202612, 202701]);
+    expect(Finance.receiptMonths({'receivedMonths': both}, 2026, 12, false), [202701]);
+  });
+
   testWidgets('ek hesap ve kredi ayrıntısı korunuyor', variant: ios, (tester) async {
     await _seed();
     await _open(tester, const BankaScreen());

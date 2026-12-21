@@ -78,39 +78,80 @@ abstract final class Finance {
 
   // --- GELİR ---------------------------------------------------------------
 
-  /// Seçili ayın net geliri: tekrarlayan + o aya ait gelirler; brüt maaş
-  /// girilmişse (yalnızca TR) Türk vergi kurallarıyla nete çevrilir.
-  static double monthlyNetIncome(Box incomeBox, int year, int month) {
-    double total = 0.0;
-    final DateTime viewDate = DateTime(year, month + 1);
-    for (final item in incomeBox.values) {
-      if (item == null || item['isGross'] == true) continue;
-      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
-      if (itemDate == null) continue;
-      final bool isActive = item['isRecurring'] == true
-          ? itemDate.isBefore(viewDate)
-          : (itemDate.month == month && itemDate.year == year);
-      if (isActive) total += double.tryParse(item['amount']?.toString() ?? '0') ?? 0.0;
-    }
-    final double gross = grossForMonth(incomeBox, month, year);
-    if (gross > 0) total += netSalaryTR(incomeBox, gross, month, year);
-    return total;
+  // Receipt status belongs to a single occurrence, not to the whole series.
+  // Legacy records have no evidence of receipt, so remain planned.
+  static bool receivedIn(Map item, int year, int month) {
+    final dates = item['receivedMonths'];
+    return dates is List && dates.contains(year * 100 + month);
   }
 
-  static double grossForMonth(Box incomeBox, int month, int year) {
-    final DateTime targetDate = DateTime(year, month + 1);
-    final entries = incomeBox.values.where((item) {
-      if (item == null || item['isGross'] != true) return false;
-      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
-      if (itemDate == null) return false;
-      return item['isRecurring'] == true
-          ? itemDate.isBefore(targetDate)
-          : (itemDate.month == month && itemDate.year == year);
-    }).toList();
-    if (entries.isEmpty) return 0.0;
-    entries.sort((a, b) => DateTime.parse(a['date']).compareTo(DateTime.parse(b['date'])));
-    return double.tryParse(entries.last['grossAmount'].toString()) ?? 0.0;
+  static List<int> receiptMonths(Map item, int year, int month, bool received) {
+    final dates = item['receivedMonths'];
+    final months = <int>{if (dates is List) ...dates.whereType<int>()};
+    final period = year * 100 + month;
+    if (received) {
+      months.add(period);
+    } else {
+      months.remove(period);
+    }
+    return months.toList()..sort();
   }
+
+  static bool _activeIncome(Map item, int year, int month) {
+    final date = DateTime.tryParse(item['date'].toString());
+    if (date == null) return false;
+    return item['isRecurring'] == true
+        ? date.isBefore(DateTime(year, month + 1))
+        : date.year == year && date.month == month;
+  }
+
+  // Keep the existing rule: only the latest applicable gross salary counts.
+  static MapEntry<dynamic, Map>? _grossEntry(Box box, int year, int month) {
+    MapEntry<dynamic, Map>? latest;
+    DateTime? start;
+    for (final key in box.keys) {
+      final item = box.get(key);
+      if (item is! Map || item['isGross'] != true || !_activeIncome(item, year, month)) continue;
+      final date = DateTime.parse(item['date'].toString());
+      if (start == null || !date.isBefore(start)) {
+        latest = MapEntry(key, item);
+        start = date;
+      }
+    }
+    return latest;
+  }
+
+  static double grossForMonth(Box incomeBox, int month, int year) =>
+      double.tryParse(_grossEntry(incomeBox, year, month)?.value['grossAmount'].toString() ?? '') ?? 0;
+
+  static Iterable<MapEntry<dynamic, Map>> incomeEntries(Box box, int year, int month) sync* {
+    final grossKey = _grossEntry(box, year, month)?.key;
+    for (final key in box.keys) {
+      final item = box.get(key);
+      if (item is! Map || !_activeIncome(item, year, month)) continue;
+      if (item['isGross'] == true && key != grossKey) continue;
+      yield MapEntry(key, item);
+    }
+  }
+
+  static double incomeValue(Box box, Map item, int year, int month) {
+    if (item['isGross'] != true) return double.tryParse(item['amount'].toString()) ?? 0;
+    final gross = double.tryParse(item['grossAmount'].toString()) ?? 0;
+    return netSalaryTR(box, gross, month, year);
+  }
+
+  static ({double planned, double received, double pending}) incomeStatus(Box box, int year, int month) {
+    double planned = 0, received = 0;
+    for (final entry in incomeEntries(box, year, month)) {
+      final amount = incomeValue(box, entry.value, year, month);
+      planned += amount;
+      if (receivedIn(entry.value, year, month)) received += amount;
+    }
+    return (planned: planned, received: cents(received), pending: cents(planned - received));
+  }
+
+  static double monthlyNetIncome(Box incomeBox, int year, int month) =>
+      incomeStatus(incomeBox, year, month).planned;
 
   // --- TR MAAŞ VERGİSİ (yalnızca Türkiye pazarında kullanılır) --------------
 

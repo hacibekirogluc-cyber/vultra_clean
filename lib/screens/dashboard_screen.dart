@@ -245,20 +245,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildDataList(Box box, _EntryKind kind) {
     final l = context.l10n;
     final List<MapEntry> entries = [];
-    final DateTime viewDate = DateTime(_selectedYear, _selectedMonth + 1);
-
-    // Varlıklar toplamla aynı kurala göre listelenir (eklendiği aydan sonra da durur).
-    if (kind == _EntryKind.investment) entries.addAll(Finance.currentAssets(box, _selectedYear, _selectedMonth));
-    for (var i = 0; kind == _EntryKind.income && i < box.length; i++) {
-      final item = box.getAt(i);
-      final key = box.keyAt(i);
-      if (item == null) continue;
-      final DateTime? itemDate = DateTime.tryParse(item['date'].toString());
-      if (itemDate == null) continue;
-      final bool isActive = item['isRecurring'] == true
-          ? itemDate.isBefore(viewDate)
-          : (itemDate.month == _selectedMonth && itemDate.year == _selectedYear);
-      if (isActive) entries.add(MapEntry(key, item));
+    if (kind == _EntryKind.investment) {
+      entries.addAll(Finance.currentAssets(box, _selectedYear, _selectedMonth));
+    } else {
+      entries.addAll(Finance.incomeEntries(box, _selectedYear, _selectedMonth));
     }
 
     if (entries.isEmpty) {
@@ -287,14 +277,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final String unit = item['unit'] ?? _m.currencyCode;
     final double amount = double.tryParse(item['amount']?.toString() ?? "0") ?? 0.0;
 
-    double displayValue;
-    if (kind == _EntryKind.income && item['isGross'] == true) {
-      final double gross = double.tryParse(item['grossAmount'].toString()) ?? 0.0;
-      displayValue = Finance.netSalaryTR(incomeBox, gross, _selectedMonth, _selectedYear);
-    } else {
-      displayValue = amount * (kind == _EntryKind.investment ? _rate(unit) : 1.0);
-    }
-
+    final income = kind == _EntryKind.income;
+    final displayValue = income
+        ? Finance.incomeValue(box, item, _selectedYear, _selectedMonth)
+        : amount * _rate(unit);
+    final tr = context.dateLocale == 'tr';
+    final received = income && Finance.receivedIn(item, _selectedYear, _selectedMonth);
+    final status = received ? (tr ? 'Hesaba geçti' : 'Received') : (tr ? 'Bekleniyor' : 'Expected');
     final String recurrence = item['isRecurring'] == true ? l.recurring : l.oneTime;
     final String unitInfo = unit != _m.currencyCode ? ', ${_m.plain(amount)} ${assetUnitLabel(l, unit)}' : '';
 
@@ -311,9 +300,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: VLedgerRow(featured: true, inset: 4,
         leading: _leadingTile(kind, unit),
         title: (item['title'] ?? '').toString(),
-        subtitle: "$recurrence$unitInfo",
+        subtitle: income ? "$status · $recurrence" : "$recurrence$unitInfo",
         amount: ledgerMoney(displayValue),
-        amountColor: kind == _EntryKind.income ? c.success : null,
+        amountColor: received ? c.success : null,
         onTap: () => _showEditorModal(kind: kind, existingKey: entry.key, existingItem: item),
       ),
     );
@@ -335,6 +324,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final aCon = TextEditingController(text: existingItem?['amount']?.toString() ?? "");
     final gCon = TextEditingController(text: existingItem?['grossAmount']?.toString() ?? "");
 
+    final tr = context.dateLocale == 'tr';
+    final period = DateTime(_selectedYear, _selectedMonth);
+    final now = DateTime.now();
+    final future = period.isAfter(DateTime(now.year, now.month));
+    final monthLabel = DateFormat('MMMM yyyy', context.dateLocale).format(period);
+    bool received = isIncome && existingItem != null && Finance.receivedIn(existingItem, period.year, period.month);
     bool isRec = existingItem?['isRecurring'] ?? false;
     bool isGross = existingItem?['isGross'] ?? false;
     String unit = existingItem?['unit'] ?? _m.currencyCode;
@@ -428,13 +423,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 12),
                 _switchRow(l.repeatMonthly, isRec, (v) => setMState(() => isRec = v)),
+                if (isIncome) ...[
+                  const SizedBox(height: 10),
+                  if (!future)
+                    KeyedSubtree(key: const Key('income-received'),
+                      child: _switchRow(tr ? 'Hesaba geçti' : 'Received', received, (v) => setMState(() => received = v))),
+                  const SizedBox(height: 8),
+                  Text(future
+                    ? (tr ? '$monthLabel için beklenen gelir.' : 'Expected income for $monthLabel.')
+                    : (tr ? 'Bu seçim yalnızca $monthLabel için geçerli.' : 'This status only applies to $monthLabel.'),
+                    style: VText.caption(c)),
+                ],
                 const SizedBox(height: 20),
                 ElevatedButton(
+                  key: const Key('entry-save'),
                   onPressed: () {
                     final String recordDate = existingItem != null
                         ? existingItem['date']
                         : DateTime(_selectedYear, _selectedMonth, 1).toIso8601String();
                     final data = {
+                      if (isIncome) 'receivedMonths': Finance.receiptMonths(
+                          existingItem ?? const {}, period.year, period.month, received),
                       'title': tCon.text,
                       'amount': MarketSettings.parseDecimal(aCon.text),
                       'grossAmount': MarketSettings.parseDecimal(gCon.text),

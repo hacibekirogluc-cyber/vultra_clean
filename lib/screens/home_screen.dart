@@ -192,7 +192,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final now = DateTime.now();
     final double top = MediaQuery.paddingOf(context).top;
 
-    final double income = Finance.monthlyNetIncome(_incomes, now.year, now.month);
+    final status = Finance.incomeStatus(_incomes, now.year, now.month);
+    final income = status.planned;
     final split = Finance.monthSpendingSplit(_spending, now.year, now.month);
     final double remaining = Finance.monthEnd(income: income, cashSpending: split.cash, debts: _budgetDebts.map((d) => d.toJson()), now: now);
     final double payments = income - split.cash - remaining;
@@ -231,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         CupertinoSliverRefreshControl(onRefresh: _refresh),
                         _moving(
                           up: true,
-                          child: _hero(l, now, top: top, income: income, cash: split.cash, remaining: remaining, due: dueNow),
+                          child: _hero(l, now, top: top, received: status.received, income: income, cash: split.cash, remaining: remaining, due: dueNow),
                         ),
                         if (cards.isEmpty)
                           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
@@ -410,9 +411,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- BAŞLIK --------------------------------------------------------------
 
-  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double cash, required double remaining, required double due}) {
+  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double received, required double income, required double cash, required double remaining, required double due}) {
     final h = context.vc;
     final hasIncome = income > 0;
+    final budget = MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now);
+    final available = budget.available(received);
     final tr = context.dateLocale == 'tr';
     final days = DateUtils.getDaysInMonth(now.year, now.month);
     final pending = _byDue(now).where((d) => !d.isPaidThisMonth && d.due > 0).take(3);
@@ -441,21 +444,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
       const SizedBox(height: 6),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: MoneyFocus(hasIncome ? remaining : due)),
-      const SizedBox(height: 20),
+      if (hasIncome)
+        Padding(padding: const EdgeInsets.fromLTRB(18, 5, 18, 0),
+          child: Text("${tr ? 'Bugün kullanılabilir' : 'Available today'}  ${ledgerMoney(available)}",
+            key: const Key('income-available'), textAlign: TextAlign.center, style: VText.label(h, color: h.text))),
+      const SizedBox(height: 13),
       Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (StatementReader.isAvailable) action(VIconsLine.filePdf, l.statementUpload, _upload),
         action(VIconsLine.plus, tr ? 'İşlem ekle' : 'Add entry', () => showExpenseSheet(context)),
         action(VIconsLine.calendarBlank, tr ? 'Takvim' : 'Calendar', _showCalendar),
       ]),
-      const SizedBox(height: 22),
+      const SizedBox(height: 15),
       if (hasIncome)
-        MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now), month: now, onTap: _showCalendar)
+        MonthSummary(split: budget, received: received, month: now, onTap: _showCalendar)
       else ...[
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
         TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16), label: Text(l.homeAddIncomeHint)),
       ],
       if (pending.isNotEmpty) ...[
-        VSectionHeader(tr ? 'Yaklaşan ödemeler' : 'Upcoming payments', action: l.seeAll, onAction: _showCalendar),
+        VSectionHeader(tr ? 'Yaklaşan ödemeler' : 'Upcoming payments', padding: const EdgeInsets.fromLTRB(20, 16, 16, 5), action: l.seeAll, onAction: _showCalendar),
         for (final d in pending)
           VLedgerRow(
             key: ValueKey('upcoming-${d.id}'),
@@ -466,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             amount: ledgerMoney(d.due), onTap: () => openDebtDetail(context, d)),
       ],
       if (hasIncome) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
-        l.homeSpendTodayPill(_m.moneyWhole((math.max(0.0, remaining) / (days - now.day + 1)).floorToDouble())), style: VText.label(h))),
+        l.homeSpendTodayPill(_m.moneyWhole((available / (days - now.day + 1)).floorToDouble())), style: VText.label(h))),
       const SizedBox(height: 16),
     ]));
   }

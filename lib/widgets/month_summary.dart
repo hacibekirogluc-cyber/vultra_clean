@@ -25,6 +25,7 @@ class MonthSplit {
   /// Bu ay daha ödenecek borçlar.
   final double due;
 
+  double available(double received) => math.max(0.0, Finance.cents(received - spent - paid - due));
   double get out => Finance.cents(spent + paid);
   double get left => Finance.cents(income - spent - paid - due);
 
@@ -48,9 +49,10 @@ class MonthSplit {
 /// Forecast for this month. Cash purchases and debt repayments are shown
 /// separately in the detail sheet. Card purchases are counted via debt only.
 class MonthSummary extends StatelessWidget {
-  const MonthSummary({super.key, required this.split, required this.month, this.onTap});
+  const MonthSummary({super.key, required this.split, required this.month, this.received = 0, this.onTap});
   final MonthSplit split;
   final DateTime month;
+  final double received;
   final VoidCallback? onTap;
 
   Future<void> _details(BuildContext context) async {
@@ -66,9 +68,12 @@ class MonthSummary extends StatelessWidget {
           const SizedBox(height: 12),
           for (final (label, value) in [
             (tr ? 'Planlanan gelir' : 'Expected income', split.income),
+            (tr ? 'Hesaba geçen' : 'Received', received),
+            (tr ? 'Beklenen gelir' : 'Still expected', Finance.cents(split.income - received)),
             (tr ? 'Net nakit harcama' : 'Net cash spending', split.spent),
             (tr ? 'Ödenen borçlar' : 'Debt paid', split.paid),
             (tr ? 'Bekleyen ödemeler' : 'Payments due', split.due),
+            (tr ? 'Bugün kullanılabilir' : 'Available today', split.available(received)),
             (tr ? 'Ay sonunda kalan' : 'Month-end balance', split.left),
           ])
             Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(children: [
@@ -77,8 +82,8 @@ class MonthSummary extends StatelessWidget {
               Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(value), style: VText.amount(c, size: 18)))),
             ])),
           const SizedBox(height: 12),
-          Text(tr ? 'Ödenen tutara nakit harcamalar ve borç ödemeleri dahildir. Kart alışverişleri ayrıca düşülmez.'
-              : 'Paid includes net cash purchases and debt payments. Card purchases are not deducted twice.',
+          Text(tr ? 'Kullanılabilir tutar, bu ay hesaba geçen gelirden net nakit harcamalar ve ödenmiş veya bekleyen borçlar düşülerek hesaplanır. Önceki bakiye dahil değildir.'
+              : 'Available funds use this month’s received income less net cash spending and paid or pending bills. Prior balances are excluded.',
               style: VText.label(c)),
           if (onTap != null) ...[
             const SizedBox(height: 20),
@@ -98,6 +103,8 @@ class MonthSummary extends StatelessWidget {
     final c = context.vc;
     final title = tr ? 'Aylık bütçe' : 'Monthly budget';
     final income = '${context.l10n.income}  ${ledgerMoney(split.income)}';
+    final incoming = "${tr ? 'Hesaba geçen' : 'Received'}  ${ledgerMoney(received)}";
+    final pending = "${tr ? 'Beklenen' : 'Expected'}  ${ledgerMoney(Finance.cents(split.income - received))}";
     final deficit = split.left < 0;
     final names = [
       split.out < 0 ? (tr ? 'Net iade' : 'Net refund') : (tr ? 'Ödenen' : 'Paid'),
@@ -111,7 +118,7 @@ class MonthSummary extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width < 355 || MediaQuery.textScalerOf(context).scale(14) > 17;
     return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Semantics(
       button: true, onTap: () => _details(context), excludeSemantics: true,
-      label: [title, income, for (var i = 0; i < 3; i++) '${names[i]} ${values[i]}'].join(', '),
+      label: [title, income, incoming, pending, for (var i = 0; i < 3; i++) '${names[i]} ${values[i]}'].join(', '),
       child: GestureDetector(onTap: () => _details(context), child: Container(
         padding: const EdgeInsets.fromLTRB(17, 14, 17, 15),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.white12),
@@ -124,7 +131,16 @@ class MonthSummary extends StatelessWidget {
             Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(income, style: small.copyWith(fontWeight: FontWeight.w600)))),
             const SizedBox(width: 4), const Icon(VIconsLine.caretRight, color: Colors.white60, size: 13),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          if (narrow) ...[
+            Text(incoming, style: small), Text(pending, style: small),
+          ] else
+            Row(children: [
+              Expanded(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(incoming, style: small))),
+              const SizedBox(width: 6),
+              Expanded(child: FittedBox(alignment: Alignment.centerRight, fit: BoxFit.scaleDown, child: Text(pending, style: small))),
+            ]),
+          const SizedBox(height: 10),
           ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(height: 19, child: Row(children: [
             for (var i = 0; i < 3; i++)
               if (amounts[i] > 0) Expanded(flex: amounts[i], child: ColoredBox(
