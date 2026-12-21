@@ -289,7 +289,13 @@ void main() {
     testWidgets('analiz ($mode)', variant: ios, (tester) async {
       await _seed();
       await _open(tester, const AnalysisScreen(), dark: dark);
+      expect(tester.widget<Text>(find.byKey(const Key('budget-left'))).data, MarketSettings.instance.money(19128.75));
       await _capture(tester, '5_analiz_$mode');
+      await tester.tap(find.byKey(const Key('payment-month-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kart taksitleri'), findsOneWidget);
+      expect(find.text(MarketSettings.instance.money(7310)), findsWidgets);
+      await _capture(tester, 'plan_$mode');
     });
 
     testWidgets('ekstre yükleme penceresi ($mode)', variant: ios, (tester) async {

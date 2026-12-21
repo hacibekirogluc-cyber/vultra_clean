@@ -10,6 +10,9 @@ import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
+import '../payment_plan.dart';
+import '../widgets/cash_plan.dart';
+import '../widgets/month_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_gate.dart';
 import '../widgets/spend_ring.dart';
@@ -142,7 +145,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final double exp = totalSpending;
     final int days = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
     final double net = inc - exp;
-    final double savingRate = inc > 0 ? (net / inc).clamp(-1.0, 1.0) : 0;
+    final now = DateTime.now();
+    final current = now.month == _selectedDate.month && now.year == _selectedDate.year;
+    final debts = _allDebts.map(Debt.fromJson).toList();
+    final tr = context.dateLocale == 'tr';
 
     // Kategori dağılımı
     final Map<String, double> byCat = {};
@@ -157,6 +163,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final pct = NumberFormat.percentPattern(context.dateLocale);
 
     return [
+      if (current)
+        VSliverBox(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: CashPlan(
+            split: MonthSplit.of(income: inc, cashSpending: Finance.monthSpendingSplit(spendingBox, now.year, now.month).cash,
+                debts: debts, now: now),
+            months: PaymentPlan.upcoming(now, debts, spendingBox.values),
+          ),
+        ),
       VSliverBox(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Builder(builder: (context) {
@@ -169,9 +184,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.netFlow, style: VBoldTile.title(ink)),
+                Text(tr ? 'Gelir − harcamalar' : 'Income − spending', style: VBoldTile.title(ink)),
                 FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(net), style: VBoldTile.figure(tone, size: 36))),
-                if (inc > 0) Text(l.savingRate(pct.format(savingRate)), style: VBoldTile.title(c.textMuted).copyWith(fontWeight: FontWeight.w500)),
+                Text(tr ? 'Kart alışverişleri dahil. Borç ödemeleri hariç.' : 'Includes card purchases. Excludes debt payments.', style: VText.caption(c)),
                 const SizedBox(height: 14),
                 if (inc > 0) ...[
                   ClipRRect(
@@ -460,7 +475,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           _infoBox(VIcons.hourglass, _m.money(total), l.remainingDebt, const Color(0xFFE5483F)),
         ]),
         const SizedBox(height: 12),
-        _noteStrip(VIcons.calendarCheck, l.estimatedEndDate, _calcEndDate(total, monthly), const Color(0xFF2E9E5B)),
+        _noteStrip(VIcons.calendarCheck, l.estimatedEndDate, _calcEndDate(loans), const Color(0xFF2E9E5B)),
       ],
     );
   }
@@ -527,11 +542,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  String _calcEndDate(double total, double monthly) {
-    if (monthly <= 0) return context.l10n.unknown;
-    final int months = (total / monthly).ceil();
-    final DateTime now = DateTime.now();
-    return capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(now.year, now.month + months)), context.dateLocale);
+  String _calcEndDate(List<Map<String, dynamic>> loans) {
+    final last = PaymentPlan.lastLoanMonth(loans.map(Debt.fromJson), DateTime.now());
+    if (last == null) return context.l10n.unknown;
+    return capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(last), context.dateLocale);
   }
 }
 
