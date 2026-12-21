@@ -233,9 +233,9 @@ void main() {
         }
         await _capture(tester, 'vultra_${i}_$mode');
         if (i == 0) {
-          expect(find.text('9.075 ₺'), findsOneWidget);
-          expect(find.text('20.316,25 ₺'), findsOneWidget);
-          expect(find.text('22.608,75 ₺'), findsOneWidget);
+          expect(find.descendant(of: find.byType(MonthSummary), matching: find.text('9.075 ₺')), findsOneWidget);
+          expect(find.descendant(of: find.byType(MonthSummary), matching: find.text('20.316,25 ₺')), findsOneWidget);
+          expect(find.descendant(of: find.byType(MonthSummary), matching: find.text('22.608,75 ₺')), findsOneWidget);
           await tester.tap(find.byType(MonthSummary));
           await tester.pumpAndSettle();
           expect(find.text('Net nakit harcama'), findsOneWidget);

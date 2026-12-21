@@ -121,7 +121,7 @@ class MonthSummary extends StatelessWidget {
             Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
               child: Text(title, style: VText.title(c, size: 18).copyWith(color: Colors.white)))),
             const SizedBox(width: 8),
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(income, style: small.copyWith(fontWeight: FontWeight.w600)))),
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(income, style: small.copyWith(fontWeight: FontWeight.w600)))),
             const SizedBox(width: 4), const Icon(VIconsLine.caretRight, color: Colors.white60, size: 13),
           ]),
           const SizedBox(height: 12),
