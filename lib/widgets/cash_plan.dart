@@ -7,13 +7,22 @@ import '../payment_plan.dart';
 import '../theme/app_theme.dart';
 import 'month_summary.dart';
 
-class CashPlan extends StatelessWidget {
+class CashPlan extends StatefulWidget {
   const CashPlan({super.key, required this.split, required this.months});
   final MonthSplit split;
   final List<PaymentMonth> months;
 
   @override
+  State<CashPlan> createState() => _CashPlanState();
+}
+
+class _CashPlanState extends State<CashPlan> {
+  final _open = <DateTime>{};
+
+  @override
   Widget build(BuildContext context) {
+    final split = widget.split;
+    final months = widget.months;
     final tr = context.dateLocale == 'tr';
     final c = context.vc;
     final l = context.l10n;
@@ -58,6 +67,19 @@ class CashPlan extends StatelessWidget {
             if (i > 0) Divider(height: 1, color: c.border),
             ExpansionTile(
               key: ValueKey('payment-month-$i'),
+              initiallyExpanded: _open.contains(m.month),
+              onExpansionChanged: (open) => setState(() {
+                if (open) {
+                  _open.add(m.month);
+                } else {
+                  _open.remove(m.month);
+                }
+              }),
+              trailing: AnimatedRotation(
+                turns: _open.contains(m.month) ? .5 : 0,
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+                child: Icon(VIconsLine.caretDown, color: c.textMuted, size: 16),
+              ),
               shape: const Border(), collapsedShape: const Border(),
               tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 10),
               title: Row(children: [
