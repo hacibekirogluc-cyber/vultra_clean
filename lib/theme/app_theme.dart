@@ -1294,8 +1294,10 @@ class VSegmented<T> extends StatelessWidget {
 
 /// Defter satırı: kare simge, ad, alt satır, sağda tutar.
 class VLedgerRow extends StatelessWidget {
-  const VLedgerRow({super.key, required this.leading, required this.title, this.subtitle, this.amount, this.amountColor, this.amountSub, this.onTap, this.trailing});
+  const VLedgerRow({super.key, required this.leading, required this.title, this.subtitle, this.amount, this.amountColor, this.amountSub, this.onTap, this.trailing, this.featured = false, this.inset = 16});
 
+  final bool featured;
+  final double inset;
   final Widget leading;
   final String title;
   final String? subtitle;
@@ -1311,7 +1313,7 @@ class VLedgerRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: featured ? 7 : 10),
         child: LayoutBuilder(builder: (context, constraints) => Row(
           children: [
             leading,
@@ -1320,10 +1322,10 @@ class VLedgerRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w600)),
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: featured ? VText.heading(c) : VText.body(c, weight: FontWeight.w600)),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
-                    Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c)),
+                    Text(subtitle!, maxLines: featured ? 2 : 1, overflow: TextOverflow.ellipsis, style: featured ? VText.label(c) : VText.caption(c)),
                   ],
                 ],
               ),
@@ -1335,7 +1337,7 @@ class VLedgerRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(amount!, style: VText.amount(c, color: amountColor))),
+                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(amount!, style: VText.amount(c, size: featured ? 18 : 16, color: amountColor))),
                     if (amountSub != null) ...[
                       const SizedBox(height: 2),
                       Text(amountSub!, style: VText.caption(c, color: c.textSubtle).copyWith(fontSize: 11)),

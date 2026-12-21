@@ -163,20 +163,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         const SizedBox(height: 4),
         MoneyFocus(exp),
         const SizedBox(height: 18),
-        BudgetBand(label: tr ? 'Nakit payı' : 'Cash share', ratio: exp > 0 ? (split.cash / exp).clamp(0.0, 1.0).toDouble() : 0,
-          left: "${tr ? 'Nakit' : 'Cash'}  ${_m.money(split.cash)}",
-          right: "${tr ? 'Kart' : 'Card'}  ${_m.money(split.card)}"),
+        BudgetBand(dual: true, label: tr ? 'Ödeme yöntemi · Nakit' : 'Payment · Cash', ratio: exp > 0 ? (split.cash / exp).clamp(0.0, 1.0).toDouble() : 0,
+          left: "${tr ? 'Nakit' : 'Cash'}  ${ledgerMoney(split.cash)}",
+          right: "${tr ? 'Kart' : 'Card'}  ${ledgerMoney(split.card)}"),
       ])),
       if (cats.isNotEmpty) ...[
         SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
         VSliverBox(
           child: Column(children: [
             for (final e in cats)
-              VLedgerRow(
-                leading: LedgerIcon(SpendCategories.of(e.key).icon, purple: cats.indexOf(e).isOdd),
+              VLedgerRow(featured: true, inset: 4,
+                leading: LedgerIcon(SpendCategories.of(e.key).icon, purple: cats.indexOf(e).isOdd, mint: cats.indexOf(e) % 4 == 2),
                 title: categoryLabel(l, e.key),
                 subtitle: e.value < 0 ? l.stRefunds : pct.format(positive > 0 ? e.value / positive : 0),
-                amount: _m.money(e.value),
+                amount: ledgerMoney(e.value),
               ),
           ]),
         ),

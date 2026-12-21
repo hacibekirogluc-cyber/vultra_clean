@@ -418,13 +418,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final pending = _byDue(now).where((d) => !d.isPaidThisMonth && d.due > 0).take(3);
     Widget action(IconData icon, String label, VoidCallback onTap) => Flexible(child: Semantics(
       label: label, button: true, onTap: onTap, excludeSemantics: true,
-      child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: SizedBox(width: 86,
+      child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: SizedBox(width: 99,
         child: Column(children: [
-          Container(width: 54, height: 54, decoration: BoxDecoration(shape: BoxShape.circle,
+          Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle,
               color: h.text.withValues(alpha: h.isDark ? .065 : .038), border: Border.all(color: h.glassEdge)),
-              child: Icon(icon, size: 23, color: h.text)),
+              child: Icon(icon, size: 26, color: h.text)),
           const SizedBox(height: 7),
-          Text(label, style: VText.caption(h, color: h.text), textAlign: TextAlign.center),
+          Text(label, style: VText.label(h, color: h.text), textAlign: TextAlign.center),
         ])))));
     return Padding(padding: EdgeInsets.only(top: top + 8), child: Column(children: [
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
@@ -459,12 +459,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         for (final d in pending)
           VLedgerRow(
             key: ValueKey('upcoming-${d.id}'),
-            leading: Container(width: 42, height: 42, alignment: Alignment.center, decoration: BoxDecoration(
-              shape: BoxShape.circle, color: (d.isCard ? const Color(0xFF8974FF) : d.isLoan ? const Color(0xFF32CC81) : lime).withValues(alpha: .19)),
-              child: Icon(d.isCard ? VIconsLine.creditCard : d.isLoan ? VIconsLine.bank : VIconsLine.wallet, size: 21,
-                color: d.isCard ? (h.isDark ? const Color(0xFFCABEFF) : const Color(0xFF5342DA)) : h.accent)),
+            featured: true, inset: 21,
+            leading: LedgerIcon(d.isCard ? VIconsLine.creditCard : d.isLoan ? VIconsLine.bank : VIconsLine.wallet,
+                purple: d.isCard, mint: d.isLoan),
             title: debtTypeLabel(l, d.type), subtitle: "${d.bankName}  ·  ${DateFormat('d MMM', context.dateLocale).format(d.nextDue(now))}",
-            amount: _m.money(d.due), onTap: () => openDebtDetail(context, d)),
+            amount: ledgerMoney(d.due), onTap: () => openDebtDetail(context, d)),
       ],
       if (hasIncome) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
         l.homeSpendTodayPill(_m.moneyWhole((math.max(0.0, remaining) / (days - now.day + 1)).floorToDouble())), style: VText.label(h))),

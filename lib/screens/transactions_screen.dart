@@ -9,7 +9,6 @@ import '../statement/merchants.dart' show fold;
 import '../widgets/statement_sheet.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
-import '../market.dart';
 import '../theme/app_theme.dart';
 import '../theme/vultra.dart';
 import '../widgets/expense_sheet.dart';
@@ -31,7 +30,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   int _selectedMonth = DateTime.now().month;
 
   VColors get c => context.vc;
-  MarketSettings get _m => MarketSettings.instance;
 
   void _showMonthPicker() {
     showModalBottomSheet(
@@ -101,7 +99,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           header: _hero(l, total, prevTotal, entries.length),
           slivers: [
 
-            SliverToBoxAdapter(child: VSectionHeader(l.transactionsHeader)),
+            if (entries.isEmpty) SliverToBoxAdapter(child: VSectionHeader(l.transactionsHeader)),
             if (entries.isEmpty)
               VSliverBox(
                 child: VEmptyState(
@@ -161,7 +159,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             hintText: context.dateLocale == 'tr' ? 'İşlem ara' : 'Search transactions',
             filled: true, fillColor: c.surface.withValues(alpha: .67), isDense: true,
             prefixIcon: Icon(VIconsLine.magnifyingGlass, color: c.textMuted, size: 19),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none))),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(19), borderSide: BorderSide(color: c.glassEdge)))),
         if (StatementReader.isAvailable) ...[
           const SizedBox(height: 12),
           Material(color: charcoal, borderRadius: BorderRadius.circular(17), child: InkWell(
@@ -172,11 +170,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const Icon(VIconsLine.arrowRight, color: lime),
             ])))),
         ],
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        if (prevTotal > 0) const SizedBox(height: 10),
+        if (prevTotal > 0) Wrap(spacing: 8, runSpacing: 8, children: [
           VChip(children: [Text(l.transactionCount(count), style: VText.label(c, color: c.text))]),
-          if (prevTotal > 0)
-            VChip(children: [
+          VChip(children: [
               Icon(change > 0 ? VIcons.trendUp : VIcons.trendDown, size: 14, color: change > 0 ? c.danger : c.success),
               const SizedBox(width: 6),
               Text(l.vsLastMonth(NumberFormat.percentPattern(context.dateLocale).format(change.abs())),
@@ -217,8 +214,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Row(children: [
-            Expanded(child: Text(label, style: VText.overline(c))),
-            Text(_m.moneyWhole(dayTotal), style: VText.overline(c)),
+            Expanded(child: Text(label, style: VText.title(c, size: 19))),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(dayTotal), style: VText.label(c)))),
           ]),
         ),
       ));
@@ -247,11 +244,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         await spendingBox.delete(e.key);
         messenger.showSnackBar(SnackBar(content: Text(deleted)));
       },
-      child: VLedgerRow(
-        leading: LedgerIcon(SpendCategories.of((item['category'] ?? 'Diğer').toString()).icon),
+      child: VLedgerRow(featured: true, inset: 4,
+        leading: LedgerIcon(SpendCategories.of((item['category'] ?? 'Diğer').toString()).icon, purple: item['category'] == 'Giyim', mint: item['category'] == 'Kahve'),
         title: spendTitle(l, item),
         subtitle: '${categoryLabel(l, (item['category'] ?? 'Diğer').toString())}, ${DateFormat.Hm(context.dateLocale).format(d)}',
-        amount: _m.money(-(item['amount'] as num)),
+        amount: ledgerMoney(-(item['amount'] as num)),
         amountColor: (item['amount'] as num) < 0 ? c.success : null,
         onTap: () => showExpenseSheet(context, existingKey: e.key, existing: item),
       ),

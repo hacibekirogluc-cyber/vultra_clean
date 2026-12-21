@@ -126,15 +126,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ])
           Flexible(child: InkWell(onTap: run, borderRadius: BorderRadius.circular(18), child: SizedBox(width: 94,
             child: Column(children: [
-              CircleAvatar(radius: 26, backgroundColor: c.text.withValues(alpha: .055), child: Icon(icon, color: c.text)),
+              CircleAvatar(radius: 29, backgroundColor: c.text.withValues(alpha: .055), child: Icon(icon, size: 26, color: c.text)),
               const SizedBox(height: 7),
-              Text(label, textAlign: TextAlign.center, style: VText.caption(c, color: c.text)),
+              Text(label, textAlign: TextAlign.center, style: VText.label(c, color: c.text)),
             ])))),
       ]),
       const SizedBox(height: 22),
       BudgetBand(label: l.planInvestmentRatio, ratio: ratio,
-          left: '${l.planTotalAssets}  ${_m.moneyWhole(inv)}',
-          right: '${l.planMonthlyNetIncome}  ${_m.moneyWhole(inc)}'),
+          left: '${l.planTotalAssets}  ${ledgerMoney(inv)}',
+          right: '${l.planMonthlyNetIncome}  ${ledgerMoney(inc)}'),
     ]);
   }
 
@@ -308,11 +308,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: const Icon(VIcons.trash, color: Colors.white),
       ),
       onDismissed: (_) => kind == _EntryKind.investment ? Finance.deleteAsset(box, entry.key) : box.delete(entry.key),
-      child: VLedgerRow(
+      child: VLedgerRow(featured: true, inset: 4,
         leading: _leadingTile(kind, unit),
         title: (item['title'] ?? '').toString(),
         subtitle: "$recurrence$unitInfo",
-        amount: _m.money(displayValue),
+        amount: ledgerMoney(displayValue),
         amountColor: kind == _EntryKind.income ? c.success : null,
         onTap: () => _showEditorModal(kind: kind, existingKey: entry.key, existingItem: item),
       ),
@@ -321,8 +321,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _leadingTile(_EntryKind kind, String unit) {
     if (kind == _EntryKind.income) return const LedgerIcon(VIconsLine.briefcase);
-    if (unit.startsWith('XAU')) return const LedgerIcon(VIconsLine.sparkle);
-    if (unit == 'USD' || unit == 'EUR') return const LedgerIcon(VIconsLine.globe);
+    if (unit.startsWith('XAU')) return const LedgerIcon(VIconsLine.sparkle, purple: true);
+    if (unit == 'USD' || unit == 'EUR') return const LedgerIcon(VIconsLine.globe, mint: true);
     return const LedgerIcon(VIconsLine.wallet);
   }
 

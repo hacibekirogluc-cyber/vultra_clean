@@ -61,8 +61,8 @@ class MonthSummary extends StatelessWidget {
       label: '${l.income} ${m.money(split.income)}, ${l.spentLabel} ${m.money(split.spent)}, ${l.homePaid} ${m.money(split.paid)}, ${l.summaryDue} ${m.money(split.due)}',
       child: GestureDetector(onTap: onTap, child: BudgetBand(
         label: tr ? 'Aylık bütçe' : 'Monthly budget', ratio: ratio,
-        left: "${tr ? 'Ayrılan' : 'Allocated'}  ${m.moneyWhole(used)}",
-        right: '${l.income}  ${m.moneyWhole(split.income)}',
+        left: "${tr ? 'Ayrılan' : 'Allocated'}  ${ledgerMoney(used)}",
+        right: '${l.income}  ${ledgerMoney(split.income)}',
       )),
     ));
   }

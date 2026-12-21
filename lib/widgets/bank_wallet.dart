@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../debt.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
-import '../market.dart';
+import '../theme/vultra.dart' show ledgerMoney;
 import '../theme/app_theme.dart';
 import 'bank_card.dart';
 
@@ -31,20 +31,21 @@ class WalletBank {
 
 class BankWallet extends StatelessWidget {
   const BankWallet({super.key, required this.banks, required this.active, required this.onSelect,
-      required this.onOpen, required this.onBrowse});
+      required this.onOpen});
   final List<WalletBank> banks;
   final WalletBank active;
   final ValueChanged<WalletBank> onSelect;
   final VoidCallback onOpen;
-  final VoidCallback onBrowse;
+
   static const lime = Color(0xFF9FE870);
 
   @override
   Widget build(BuildContext context) {
     final index = banks.indexOf(active);
     final l = context.l10n;
-    final m = MarketSettings.instance;
     final tr = context.dateLocale == 'tr';
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final stepHeight = scale > 1.08 ? 42.0 : 29.0;
     final back = [
       for (int i = 1; i < banks.length && i <= 2; i++) banks[(index + i) % banks.length],
     ].reversed.toList();
@@ -60,7 +61,7 @@ class BankWallet extends StatelessWidget {
       final tap = front ? onOpen : () => onSelect(bank);
       return Semantics(
         button: true, selected: front, onTap: tap, excludeSemantics: true,
-        label: '$name, ${m.money(bank.total)}${front ? ', ${l.homeDueThisMonth} ${m.money(due)}' : ''}',
+        label: '$name, ${ledgerMoney(bank.total)}${front ? ', ${l.homeDueThisMonth} ${ledgerMoney(due)}' : ''}',
         child: GestureDetector(
           key: ValueKey('wallet-bank-${bank.key}'),
           onTap: tap, behavior: HitTestBehavior.opaque,
@@ -74,32 +75,29 @@ class BankWallet extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SizedBox(height: 46, child: Row(children: [
+                    SizedBox(height: front ? 48 : stepHeight, child: Row(children: [
                       Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: VText.title(context.vc, size: front ? 19 : 16).copyWith(color: Colors.white))),
+                          style: VText.title(context.vc, size: front ? 26 : 15).copyWith(color: Colors.white))),
                       const SizedBox(width: 10),
                       if (front)
-                        const Icon(VIcons.checkCircle, color: lime, size: 21)
-                      else
-                        Flexible(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.moneyWhole(bank.total),
-                            style: VText.amount(context.vc, size: 14, color: Colors.white))))),
+                        const Icon(VIconsLine.check, color: lime, size: 26),
                     ])),
                     if (front) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Row(children: [
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(tr ? 'Banka borcu' : 'Bank total', style: VText.caption(context.vc, color: Colors.white70)),
-                          FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(active.total), key: const Key('wallet-bank-total'),
-                              style: VText.amount(context.vc, size: 23, color: Colors.white))),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(active.total), key: const Key('wallet-bank-total'),
+                              style: VText.amount(context.vc, size: 26, color: Colors.white))),
                         ])),
                         Container(width: 1, height: 38, color: Colors.white30, margin: const EdgeInsets.symmetric(horizontal: 14)),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(tr ? 'Bu ay' : 'This month', style: VText.caption(context.vc, color: Colors.white70)),
-                          FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(due),
-                              style: VText.amount(context.vc, size: 23, color: lime))),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(due),
+                              style: VText.amount(context.vc, size: 26, color: lime))),
                         ])),
                       ]),
-                      const SizedBox(height: 17),
+                      const SizedBox(height: 18),
                     ] else const SizedBox(height: 24),
                   ]),
                 ),
@@ -121,22 +119,12 @@ class BankWallet extends StatelessWidget {
             duration: duration,
             child: Stack(key: ValueKey(active.key), children: [
               for (final (i, bank) in back.indexed)
-                Positioned(top: i * 46.0, left: (back.length - i) * 7.0, right: (back.length - i) * 7.0, child: face(bank, false)),
-              Padding(padding: EdgeInsets.only(top: back.length * 46.0), child: face(active, true)),
+                Positioned(top: i * stepHeight, left: (back.length - i) * 7.0, right: (back.length - i) * 7.0, child: face(bank, false)),
+              Padding(padding: EdgeInsets.only(top: back.length * stepHeight), child: face(active, true)),
             ]),
           ),
         ),
       ),
-      if (banks.length > 1)
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(tooltip: MaterialLocalizations.of(context).previousPageTooltip,
-              onPressed: () => step(-1), icon: const Icon(VIconsLine.caretLeft, size: 17)),
-          Flexible(child: TextButton(key: const Key('wallet-browse'), onPressed: onBrowse,
-              child: Text("${tr ? 'Bankalar' : 'Banks'}  ${index + 1} / ${banks.length}",
-                  style: VText.label(context.vc, color: context.vc.text)))),
-          IconButton(tooltip: MaterialLocalizations.of(context).nextPageTooltip,
-              onPressed: () => step(1), icon: const Icon(VIconsLine.caretRight, size: 17)),
-        ]),
     ]);
   }
 }

@@ -229,13 +229,18 @@ class _BankaScreenState extends State<BankaScreen> {
     if (choice != null && mounted) _select(choice);
   }
 
-  Widget _tile(String type) => LedgerIcon(_segIcon(type), purple: type == DebtType.creditCard);
+  Widget _tile(String type) => LedgerIcon(_segIcon(type), purple: type == DebtType.creditCard, mint: type == DebtType.loan);
 
   Widget _product(Debt debt, int number, int count) {
     final l = context.l10n;
     final name = debt.isLoan && debt.loanKind.isNotEmpty ? loanKindLabel(l, debt.loanKind) : debtTypeLabel(l, debt.type);
     final suffix = debt.isCard && debt.last4 != null ? '  •• ${debt.last4}' : count > 1 ? '  ·  $number' : '';
-    final subtitle = debt.amount > 0 || debt.isPaidThisMonth ? dueLine(context, debt) : null;
+    final now = DateTime.now();
+    final date = debt.nextDue(now);
+    final overdue = date.isBefore(DateUtils.dateOnly(now));
+    final subtitle = debt.isDueThisMonth(now)
+        ? "${DateFormat('d MMM', context.dateLocale).format(date)} · ${ledgerMoney(debt.due)}${overdue ? (context.dateLocale == 'tr' ? ' · Gecikti' : ' · Overdue') : ''}"
+        : debt.amount > 0 || debt.isPaidThisMonth ? dueLine(context, debt) : null;
     final narrow = MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(16) > 18;
     return GestureDetector(
       key: ValueKey('wallet-product-${debt.id}'),
@@ -256,11 +261,10 @@ class _BankaScreenState extends State<BankaScreen> {
           ]),
         ),
       ) : VLedgerRow(
-        leading: _tile(debt.type),
+        featured: true, inset: 3, leading: _tile(debt.type),
         title: '$name$suffix',
         subtitle: subtitle,
-        amount: _m.money(debt.amount),
-        trailing: Icon(VIconsLine.caretRight, size: 15, color: c.textSubtle),
+        amount: ledgerMoney(debt.amount),
         onTap: () => openDebtDetail(context, debt),
       ),
     );
@@ -294,12 +298,12 @@ class _BankaScreenState extends State<BankaScreen> {
         if (active != null) ...[
           const SizedBox(height: 6),
           Wrap(spacing: 6, children: [
-            Text(l.homeDueThisMonth, style: VText.label(c)),
-            Text(_m.money(due), key: const Key('wallet-due'), style: VText.amount(c, size: 15, color: c.accent)),
+            Text(l.homeDueThisMonth, style: VText.body(c, color: c.textMuted)),
+            Text(ledgerMoney(due), key: const Key('wallet-due'), style: VText.amount(c, size: 17, color: c.isDark ? lime : const Color(0xFF418400))),
           ]),
           const SizedBox(height: 18),
           BankWallet(banks: banks, active: active, onSelect: _select,
-              onBrowse: () => _browse(banks),
+
               onOpen: () {
                 if (active.products.length == 1) {
                   openDebtDetail(context, active.products.single);
@@ -320,31 +324,44 @@ class _BankaScreenState extends State<BankaScreen> {
         else
           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
             Row(children: [
-              Expanded(child: Text(tr ? '${active.name} hesapları' : '${active.name} accounts', style: VText.title(c, size: 18))),
+              Expanded(child: TextButton(
+                key: const Key('wallet-browse'),
+                style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 3)),
+                onPressed: () => _browse(banks),
+                child: Row(children: [
+                  Flexible(child: Text(tr ? '${active.name} hesapları' : '${active.name} accounts', style: VText.title(c, size: 20))),
+                  if (banks.length > 1) ...[const SizedBox(width: 5), Icon(VIconsLine.caretDown, size: 15, color: c.textMuted)],
+                ]))),
               TextButton(key: const Key('wallet-add-here'), onPressed: () => _startAddAccount(active),
-                  child: Text('+ ${l.addAction}', style: VText.body(c, color: c.text, weight: FontWeight.w500))),
+                  child: Text('${l.addAction} +', style: VText.body(c, color: c.text, weight: FontWeight.w500))),
             ]),
             const SizedBox(height: 4),
             for (final group in groups)
               for (final (i, d) in group.indexed) _product(d, i + 1, group.length),
             if (StatementReader.isAvailable)
-              TextButton.icon(onPressed: () async {
+              TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () async {
                 final id = await uploadStatement(context);
                 if (!mounted || id == null) return;
                 await _loadFromDisk();
                 if (!mounted) return;
                 final match = myDebts.where((d) => d.id == id);
                 if (match.isNotEmpty) setState(() => _bankKey = WalletBank.keyOf(match.first.bankName));
-              }, icon: const Icon(VIconsLine.filePdf), label: Text(l.statementUpload)),
+              }, child: Column(children: [
+                Container(width: 53, height: 53, decoration: BoxDecoration(shape: BoxShape.circle,
+                  color: c.text.withValues(alpha: c.isDark ? .08 : .045), border: Border.all(color: c.glassEdge)),
+                  child: Icon(VIconsLine.filePdf, color: c.text, size: 26)),
+                const SizedBox(height: 5),
+                Text(l.statementUpload, style: VText.body(c, color: c.textMuted)),
+              ])),
           ])),
       ],
     );
   }
 
   IconData _segIcon(String type) {
-    if (type == DebtType.loan) return VIcons.bank;
-    if (type == DebtType.overdraft) return VIcons.percent;
-    return VIcons.creditCard;
+    if (type == DebtType.loan) return VIconsLine.bank;
+    if (type == DebtType.overdraft) return VIconsLine.wallet;
+    return VIconsLine.creditCard;
   }
 
   // --- EKLEME --------------------------------------------------------------

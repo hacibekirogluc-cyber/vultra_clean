@@ -195,11 +195,18 @@ void main() {
       final mode = dark ? 'koyu' : 'acik';
       final screens = <Widget>[const HomeScreen(), const DashboardScreen(), const TransactionsScreen(), const BankaScreen(), const AnalysisScreen()];
       for (final (i, screen) in screens.indexed) {
+        if (i == 1) {
+          await Hive.box('investments').addAll([
+            for (final (title, amount) in [('Birikim', 45000), ('Yatırım fonu', 30000)])
+              {'title': title, 'amount': amount.toString(), 'unit': 'TRY', 'date': DateTime.now().toIso8601String()},
+          ]);
+        }
         if (i == 3) {
           final rows = await Finance.loadDebtMaps();
           rows[1]['bankName'] = 'Garanti BBVA';
           rows[3]['bankName'] = 'Garanti BBVA';
           rows[2]['amount'] = 3600.25;
+          rows.add({...rows[2], 'id': 'yk', 'bankName': 'Yapı Kredi', 'amount': 1200.0});
           await Finance.saveDebtMaps(rows);
         }
         int tapped = -1;
@@ -211,6 +218,14 @@ void main() {
         if (i == 0) {
           expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, closeTo(22608.75, .001));
           expect(find.byKey(const Key('upcoming-i')), findsOneWidget);
+        }
+        if (i == 3) {
+          expect(find.text('Yapı Kredi'), findsOneWidget);
+          expect(find.text('Akbank'), findsOneWidget);
+          expect(find.descendant(of: find.byKey(const Key('wallet-product-i')),
+            matching: find.textContaining('5.790 ₺')), findsOneWidget);
+          expect(tester.getBottomRight(find.text('Ekstre yükle')).dy,
+              lessThan(tester.getTopLeft(find.byType(VultraNav)).dy));
         }
         await _capture(tester, 'vultra_${i}_$mode');
         await tester.tap(find.descendant(of: find.byType(VultraNav), matching: find.text('Bankalar')));
@@ -293,7 +308,7 @@ void main() {
           : tester.widget<Text>(find.byKey(Key(id))).data!;
       final total = amount('wallet-total');
       expect(total, MarketSettings.instance.money(150230.25));
-      expect(amount('wallet-bank-total'), MarketSettings.instance.money(146630));
+      expect(amount('wallet-bank-total'), '146.630 ₺');
       for (final id in ['g', 'i', 't']) {
         expect(find.byKey(Key('wallet-product-$id')), findsOneWidget);
       }
@@ -301,12 +316,12 @@ void main() {
       await tester.tap(find.text('Akbank'));
       await tester.pumpAndSettle();
       expect(amount('wallet-total'), total);
-      expect(amount('wallet-bank-total'), MarketSettings.instance.money(3600.25));
+      expect(amount('wallet-bank-total'), '3.600,25 ₺');
       expect(find.byKey(const Key('wallet-product-g')), findsNothing);
       expect(find.byKey(const Key('wallet-product-a')), findsOneWidget);
       await tester.fling(find.byKey(const Key('wallet-bank-akbank')), const Offset(-200, 0), 800);
       await tester.pumpAndSettle();
-      expect(amount('wallet-bank-total'), MarketSettings.instance.money(146630));
+      expect(amount('wallet-bank-total'), '146.630 ₺');
       _noErrors(tester);
     });
 

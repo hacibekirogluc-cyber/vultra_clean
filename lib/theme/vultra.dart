@@ -8,6 +8,12 @@ import 'app_theme.dart';
 const lime = Color(0xFF9FE870);
 const charcoal = Color(0xFF17212D);
 
+String ledgerMoney(num amount) {
+  final market = MarketSettings.instance;
+  final value = market.money(amount, decimals: (amount * 100).round() % 100 == 0 ? 0 : 2);
+  return market.isTR ? "${value.replaceAll('₺', '').trim()} ₺" : value;
+}
+
 class VultraSky extends StatelessWidget {
   const VultraSky({super.key});
   @override
@@ -17,9 +23,9 @@ class VultraSky extends StatelessWidget {
       decoration: BoxDecoration(gradient: RadialGradient(center: at, radius: .94,
           colors: [color, color.withValues(alpha: 0)])));
     return IgnorePointer(child: Stack(fit: StackFit.expand, children: [
-      glow(const Alignment(-1, -.55), dark ? const Color(0xFF311755) : const Color(0xFFF0DFFF)),
-      glow(const Alignment(.94, -.88), dark ? const Color(0xFF104C4E) : const Color(0xFFCFFBEF)),
-      glow(const Alignment(0, -1), dark ? const Color(0x77193347) : const Color(0xADE4EEFF)),
+      glow(const Alignment(-1, -.55), dark ? const Color(0xFF422071) : const Color(0xFFEDD4FF)),
+      glow(const Alignment(.94, -.88), dark ? const Color(0xFF10595B) : const Color(0xFFADF8DF)),
+      glow(const Alignment(0, -1), dark ? const Color(0x77193347) : const Color(0x88E4EEFF)),
     ]));
   }
 }
@@ -28,9 +34,9 @@ class Wordmark extends StatelessWidget {
   const Wordmark({super.key});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    const CustomPaint(size: Size(29, 21), painter: _Mark()),
+    const CustomPaint(size: Size(31, 22), painter: _Mark()),
     const SizedBox(width: 4),
-    Text('Vultra', style: VText.title(context.vc, size: 22).copyWith(letterSpacing: -.8, fontWeight: FontWeight.w800)),
+    Text('Vultra', style: VText.title(context.vc, size: 25).copyWith(letterSpacing: -.65, fontWeight: FontWeight.w800)),
   ]);
 }
 
@@ -41,7 +47,7 @@ class _Mark extends CustomPainter {
     canvas.drawPath(Path()..moveTo(9, 20)..lineTo(19, 1)..lineTo(29, 1)..lineTo(19, 20)..close(),
         Paint()..shader = const LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight,
           colors: [Color(0xFF235F0B), Color(0xFF74D02B)]).createShader(Offset.zero & size));
-    canvas.drawPath(Path()..moveTo(0, 1)..lineTo(10, 1)..lineTo(19, 20)..lineTo(9, 20)..close(), Paint()..color = lime);
+    canvas.drawPath(Path()..moveTo(0, 1)..lineTo(10, 1)..lineTo(19, 20)..lineTo(9, 20)..close(), Paint()..shader = const LinearGradient(colors: [Color(0xFFA6F46B), Color(0xFF86E442)]).createShader(Offset.zero & size));
   }
   @override
   bool shouldRepaint(_Mark old) => false;
@@ -60,9 +66,9 @@ class MoneyFocus extends StatelessWidget {
     return Semantics(label: m.money(value), excludeSemantics: true, child: FittedBox(fit: BoxFit.scaleDown,
       child: Text.rich(TextSpan(
         text: "${cents < 0 ? '−' : ''}${m.isTR ? '' : m.symbol}$whole",
-        style: VText.display(c, size: 46).copyWith(color: cents < 0 ? c.danger : c.text, letterSpacing: -1.6),
+        style: VText.display(c, size: 51).copyWith(fontWeight: FontWeight.w700, color: cents < 0 ? c.danger : c.text, letterSpacing: -1.6),
         children: [TextSpan(text: m.isTR ? ',$fraction ₺' : '.$fraction',
-          style: VText.amount(c, size: 25, color: cents < 0 ? c.danger : c.textMuted, weight: FontWeight.w500))],
+          style: VText.amount(c, size: 28, color: cents < 0 ? c.danger : c.textMuted, weight: FontWeight.w500))],
       ))));
   }
 }
@@ -81,7 +87,7 @@ class VultraNav extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 230);
     return SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460),
-        child: VGlass(radius: 34, height: 64, padding: const EdgeInsets.all(5), blur: 24,
+        child: VGlass(radius: 38, height: 70, padding: const EdgeInsets.all(5), blur: 24,
           color: c.isDark ? const Color(0xD41D1F24) : const Color(0xEFFFFFFF),
           child: Stack(fit: StackFit.expand, children: [
             AnimatedAlign(duration: duration, curve: Curves.easeOutCubic, alignment: Alignment(index / 2 - 1, 0),
@@ -96,10 +102,10 @@ class VultraNav extends StatelessWidget {
                     if (i != index) HapticFeedback.selectionClick();
                     select(i);
                   }, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(i == index ? filled[i] : icons[i], size: 21, color: i == index ? (c.isDark ? lime : c.text) : c.textMuted),
+                    Icon(i == index ? filled[i] : icons[i], size: 22, color: i == index ? (c.isDark ? lime : c.text) : c.textMuted),
                     const SizedBox(height: 4),
                     FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: VText.caption(c,
-                      color: index == i ? c.text : c.textMuted).copyWith(fontSize: 10.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500))),
+                      color: index == i ? c.text : c.textMuted).copyWith(fontSize: 11.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500))),
                   ])))),
             ]),
           ])))));
@@ -107,24 +113,25 @@ class VultraNav extends StatelessWidget {
 }
 
 class BudgetBand extends StatelessWidget {
-  const BudgetBand({super.key, required this.label, required this.ratio, required this.left, required this.right});
+  const BudgetBand({super.key, required this.label, this.dual = false, required this.ratio, required this.left, required this.right});
   final String label, left, right;
+  final bool dual;
   final double ratio;
   @override
   Widget build(BuildContext context) {
     final c = context.vc;
-    final heading = VText.title(c, size: 17).copyWith(color: Colors.white);
+    final heading = VText.title(c, size: 18).copyWith(color: Colors.white);
     final text = VText.caption(c, color: const Color(0xFFD7DCE4));
-    return Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 15),
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 16),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(21), border: Border.all(color: Colors.white12),
-        gradient: const LinearGradient(colors: [Color(0xFF222F40), Color(0xFF151C25)], end: Alignment.bottomRight)),
+        gradient: const LinearGradient(colors: [Color(0xFF232B3A), Color(0xFF12171F)], end: Alignment.bottomRight)),
       child: Column(children: [
         Row(children: [Expanded(child: Text(label, style: heading)), Text('${(ratio * 100).round()}%', style: heading)]),
         const SizedBox(height: 11),
-        ClipRRect(borderRadius: BorderRadius.circular(22), child: ColoredBox(color: Colors.white12, child:
+        ClipRRect(borderRadius: BorderRadius.circular(22), child: ColoredBox(color: dual ? const Color(0xFFCCBCFF) : Colors.white12, child:
           TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0).toDouble()),
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 440),
-            curve: Curves.easeOutCubic, builder: (context, value, child) => SizedBox(height: 18, width: double.infinity,
+            curve: Curves.easeOutCubic, builder: (context, value, child) => SizedBox(height: 21, width: double.infinity,
               child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: value,
                 child: ClipRRect(borderRadius: BorderRadius.circular(12), child: CustomPaint(painter: const _Stripe(), child: const SizedBox.expand())))))))),
         const SizedBox(height: 8),
@@ -137,7 +144,7 @@ class _Stripe extends CustomPainter {
   const _Stripe();
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = lime);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = const LinearGradient(colors: [Color(0xFFA6F46B), Color(0xFF86E442)]).createShader(Offset.zero & size));
     final stripe = Paint()..color = Colors.white38..strokeWidth = 4;
     for (double x = -16; x < size.width; x += 10) {
       canvas.drawLine(Offset(x, size.height), Offset(x+13, 0), stripe);
@@ -148,17 +155,24 @@ class _Stripe extends CustomPainter {
 }
 
 class LedgerIcon extends StatelessWidget {
-  const LedgerIcon(this.icon, {super.key, this.purple = false});
+  const LedgerIcon(this.icon, {super.key, this.purple = false, this.mint = false});
   final IconData icon;
-  final bool purple;
+  final bool purple, mint;
   @override
   Widget build(BuildContext context) {
     final dark = context.vc.isDark;
+    final outline = <IconData, IconData>{
+      VIcons.shoppingCart: VIconsLine.shoppingCart,
+      VIcons.forkKnife: VIconsLine.forkKnife,
+      VIcons.tShirt: VIconsLine.tShirt,
+      VIcons.coffee: VIconsLine.coffee,
+      VIcons.house: VIconsLine.house,
+    }[icon] ?? icon;
     final fill = purple ? const Color(0xFFE6DEFF) : const Color(0xFFE0F7CF);
     final foreground = purple ? const Color(0xFF5334A6) : const Color(0xFF215A16);
-    return Container(width: 41, height: 41, alignment: Alignment.center,
+    return Container(width: 44, height: 44, alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle,
-        color: dark ? (purple ? const Color(0xFF302A47) : const Color(0xFF243B1F)) : fill),
-      child: Icon(icon, size: 21, color: dark ? (purple ? fill : lime) : foreground));
+        color: mint ? (dark ? const Color(0xFF153E37) : const Color(0xFFD0F6E9)) : dark ? (purple ? const Color(0xFF302A47) : const Color(0xFF243B1F)) : fill),
+      child: Icon(outline, size: 23, color: mint ? (dark ? const Color(0xFF8FF5BD) : const Color(0xFF077C43)) : dark ? (purple ? fill : lime) : foreground));
   }
 }
