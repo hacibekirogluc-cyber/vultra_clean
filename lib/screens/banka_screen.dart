@@ -13,6 +13,7 @@ import '../market.dart';
 import '../premium.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bank_card.dart';
+import '../widgets/bank_wallet.dart';
 import '../widgets/debt_detail.dart';
 import '../widgets/premium_gate.dart';
 
@@ -31,7 +32,7 @@ class InterestRateFormatter extends TextInputFormatter {
   }
 }
 
-/// Borçlar: Kartlar | Krediler | Ek hesap.
+/// Banka bazında borç cüzdanı.
 class BankaScreen extends StatefulWidget {
   const BankaScreen({super.key});
 
@@ -46,6 +47,17 @@ class BankaScreen extends StatefulWidget {
 class _BankaScreenState extends State<BankaScreen> {
   List<Debt> myDebts = [];
   String _segment = DebtType.creditCard;
+  String? _bankKey;
+  String? _requestedType;
+  static const _types = [DebtType.creditCard, DebtType.overdraft, DebtType.loan];
+
+  void _focusRequested() {
+    final type = _requestedType;
+    if (type == null || myDebts.isEmpty) return;
+    final match = myDebts.where((d) => d.type == type);
+    if (match.isNotEmpty) _bankKey = WalletBank.keyOf(match.first.bankName);
+    _requestedType = null;
+  }
   String _selectedLoanKind = usLoanKinds.first;
 
   final TextEditingController _amountController = TextEditingController();
@@ -62,7 +74,10 @@ class _BankaScreenState extends State<BankaScreen> {
     final request = BankaScreen.segmentRequest.value;
     if (request == null || !mounted) return;
     BankaScreen.segmentRequest.value = null;
-    setState(() => _segment = request);
+    setState(() {
+      _requestedType = request;
+      _focusRequested();
+    });
   }
 
   final TextEditingController _limitController = TextEditingController();
@@ -96,9 +111,10 @@ class _BankaScreenState extends State<BankaScreen> {
     final int i = myDebts.indexWhere((d) => d.id == id);
     if (id == null || i < 0 || !mounted) return;
     BankaScreen.editRequest.value = null;
-    setState(() => _segment = myDebts[i].type);
+    setState(() => _bankKey = WalletBank.keyOf(myDebts[i].bankName));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _editDebt(myDebts[i]);
+      final latest = myDebts.indexWhere((d) => d.id == id);
+      if (mounted && latest >= 0) _editDebt(myDebts[latest]);
     });
   }
 
@@ -121,19 +137,47 @@ class _BankaScreenState extends State<BankaScreen> {
 
   Future<void> _loadFromDisk() async {
     final debts = await DebtStore.load();
-    if (mounted) setState(() => myDebts = debts);
+    if (mounted) setState(() {
+      myDebts = debts;
+      if (!debts.any((d) => WalletBank.keyOf(d.bankName) == _bankKey)) _bankKey = null;
+      _focusRequested();
+    });
   }
 
   Future<void> _saveToDisk() => DebtStore.save(myDebts);
 
   /// Ücretsiz sürümde en fazla [FreeLimits.maxAccounts] hesap. Daha fazlası
   /// olan eski kullanıcıların kayıtları korunur; yalnızca yeni ekleme kapanır.
-  void _startAddAccount() {
+  Future<void> _startAddAccount([WalletBank? bank]) async {
     if (!FreeLimits.canAddAccount(myDebts.length)) {
       showPremiumGate(context, context.l10n.limitAccountsReached(FreeLimits.maxAccounts));
       return;
     }
-    _showBankPicker();
+    final l = context.l10n;
+    final type = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const VSheetHandle(),
+          Text(bank?.name ?? l.addAction, style: VText.title(c)),
+          const SizedBox(height: 16),
+          VGroup(children: [
+            for (final t in _types)
+              VLedgerRow(key: ValueKey('add-$t'), leading: _tile(t), title: debtTypeLabel(l, t),
+                  trailing: Icon(VIconsLine.caretRight, color: c.textMuted, size: 16),
+                  onTap: () => Navigator.pop(sheet, t)),
+          ]),
+        ]),
+      )),
+    );
+    if (type == null || !mounted) return;
+    _segment = type;
+    if (bank == null) {
+      _showBankPicker();
+    } else {
+      _showAddForm(Bank(bank.name, bankColor(bank.name)));
+    }
   }
 
   /// Aylık taksit (anüite). TR'de girilen oran aylık faizdir; ABD'de yıllık
@@ -156,82 +200,120 @@ class _BankaScreenState extends State<BankaScreen> {
     return _m.isTR ? l.debtsSegOverdraftTR : l.debtsSegLineOfCredit;
   }
 
-  // --- EKRAN ---------------------------------------------------------------
+  void _select(WalletBank bank) {
+    HapticFeedback.selectionClick();
+    setState(() => _bankKey = bank.key);
+  }
+
+  Future<void> _browse(List<WalletBank> banks) async {
+    final choice = await showModalBottomSheet<WalletBank>(
+      context: context, isScrollControlled: true,
+      builder: (sheet) => SafeArea(child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .75),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+          const VSheetHandle(),
+          Text(context.l10n.selectBank, style: VText.title(c)),
+          const SizedBox(height: 16),
+          VGroup(children: [
+            for (final bank in banks)
+              VLedgerRow(key: ValueKey('pick-${bank.key}'), leading: BankAvatar(bank.name),
+                  title: bank.name, amount: _m.money(bank.total),
+                  onTap: () => Navigator.pop(sheet, bank)),
+          ]),
+        ]),
+      )),
+    );
+    if (choice != null && mounted) _select(choice);
+  }
+
+  Widget _tile(String type) => VTile(icon: _segIcon(type), size: 36,
+      color: type == DebtType.creditCard ? BankWallet.lime :
+          type == DebtType.overdraft ? const Color(0xFFE1DBFF) : const Color(0xFFDBEBFF),
+      iconColor: const Color(0xFF172030));
+
+  Widget _product(Debt debt, int number, int count) {
+    final l = context.l10n;
+    final name = debt.isLoan && debt.loanKind.isNotEmpty ? loanKindLabel(l, debt.loanKind) : debtTypeLabel(l, debt.type);
+    final suffix = debt.isCard && debt.last4 != null ? '  •• ${debt.last4}' : count > 1 ? '  ·  $number' : '';
+    return GestureDetector(
+      key: ValueKey('wallet-product-${debt.id}'),
+      onLongPress: () => _editDebt(debt),
+      child: VLedgerRow(
+        leading: _tile(debt.type),
+        title: '$name$suffix',
+        subtitle: debt.amount > 0 || debt.isPaidThisMonth ? dueLine(context, debt) : null,
+        amount: _m.money(debt.amount),
+        trailing: Icon(VIconsLine.caretRight, size: 15, color: c.textSubtle),
+        onTap: () => openDebtDetail(context, debt),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final double total = myDebts.fold(0.0, (s, d) => s + max(0.0, d.amount));
+    final tr = context.dateLocale == 'tr';
+    final banks = WalletBank.group(myDebts);
+    final active = banks.isEmpty ? null : banks.firstWhere((b) => b.key == _bankKey, orElse: () => banks.first);
+    final total = Finance.cents(banks.fold<double>(0, (s, b) => s + b.total));
     final now = DateTime.now();
-    final double due = myDebts.where((d) => d.isDueThisMonth(now)).fold(0.0, (s, d) => s + d.due);
-
-    final items = myDebts.where((d) => d.type == _segment).toList();
-
+    final due = Finance.cents(banks.fold<double>(0, (s, b) => s + b.due(now)));
+    final groups = [
+      for (final t in _types) if (active != null) active.products.where((d) => d.type == t).toList(),
+    ];
     return VPage(
-          editorial: true,
-      title: l.navAccounts,
-      glow: items.isEmpty ? VGlow.brand : cardInk(items.first.bankName),
-      overline: l.debtsOverline,
+      editorial: true,
+      title: tr ? 'Bankalar' : 'Banks',
       onRefresh: _loadFromDisk,
-      trailing: VGlassIconButton(icon: VIconsLine.plus, label: l.addAction, onTap: _startAddAccount),
-      header: Builder(builder: (context) {
-        final c = context.vc;
-        return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.homeTotalDebt, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(_formatDisplay(total), style: VText.display(c, size: 44)),
-          ),
-          const SizedBox(height: 10),
-          if (myDebts.isNotEmpty)
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              VChip(children: [
-                Text('${l.homeDueThisMonth} ', style: VText.label(c)),
-                Text(_formatDisplay(due), style: VText.label(c, color: c.text)),
-              ]),
-            ]),
-          const SizedBox(height: 22),
-          VSegmented<String>(
-            values: const [DebtType.creditCard, DebtType.loan, DebtType.overdraft],
-            labels: [_segLabel(l, DebtType.creditCard), _segLabel(l, DebtType.loan), _segLabel(l, DebtType.overdraft)],
-            selected: _segment,
-            onChanged: (v) => setState(() => _segment = v),
-          ),
+      trailing: IconButton(
+        key: const Key('wallet-add'), tooltip: l.addAction,
+        style: IconButton.styleFrom(backgroundColor: BankWallet.lime, foregroundColor: const Color(0xFF132510)),
+        icon: const Icon(VIconsLine.plus), onPressed: () => _startAddAccount(),
+      ),
+      header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l.homeTotalDebt, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(total), key: const Key('wallet-total'),
+            style: VText.display(c, size: 40))),
+        if (active != null) ...[
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, children: [
+            Text(l.homeDueThisMonth, style: VText.label(c)),
+            Text(_m.money(due), key: const Key('wallet-due'), style: VText.label(c, color: c.text)),
+          ]),
+          const SizedBox(height: 18),
+          BankWallet(banks: banks, active: active, onSelect: _select,
+              onBrowse: () => _browse(banks),
+              onOpen: () {
+                if (active.products.length == 1) {
+                  openDebtDetail(context, active.products.single);
+                } else {
+                  _browse(banks);
+                }
+              }),
         ],
-      );
-      }),
+      ]),
       slivers: [
-        if (items.isEmpty)
-          VSliverBox(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: VEmptyState(
-              icon: _segIcon(_segment),
-              title: _emptyTitle(l),
-              body: _emptyBody(l),
-              actionLabel: l.addAction,
-              onAction: _startAddAccount,
-            ),
-          )
+        if (active == null)
+          VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: VEmptyState(
+            icon: VIcons.bank, title: tr ? 'İlk hesabını ekle' : 'Add your first account',
+            body: tr ? 'Kartlarını, ek hesaplarını ve kredilerini bankalarına göre takip et.'
+                : 'Track cards, credit lines and loans by bank.',
+            actionLabel: l.addAction, onAction: () => _startAddAccount(),
+          ))
         else
-          for (final d in items)
-            VSliverBox(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.15,
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    openDebtDetail(context, d);
-                  },
-                  onLongPress: () => _editDebt(d),
-                  child: BankCardFace(d),
-                ),
-              ),
-            ),
+          VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
+            Row(children: [
+              Expanded(child: Text(tr ? 'Hesaplarım' : 'My accounts', style: VText.title(c, size: 19))),
+              TextButton(key: const Key('wallet-add-here'), onPressed: () => _startAddAccount(active),
+                  child: Text('+ ${l.addAction}', style: VText.body(c, color: c.text, weight: FontWeight.w500))),
+            ]),
+            const SizedBox(height: 4),
+            VGroup(children: [
+              for (final group in groups)
+                for (final (i, d) in group.indexed) _product(d, i + 1, group.length),
+            ]),
+          ])),
       ],
     );
   }
@@ -240,18 +322,6 @@ class _BankaScreenState extends State<BankaScreen> {
     if (type == DebtType.loan) return VIcons.bank;
     if (type == DebtType.overdraft) return VIcons.percent;
     return VIcons.creditCard;
-  }
-
-  String _emptyTitle(AppLocalizations l) {
-    if (_segment == DebtType.loan) return l.debtsEmptyLoansTitle;
-    if (_segment == DebtType.overdraft) return _m.isTR ? l.debtsEmptyOverdraftTitleTR : l.debtsEmptyLineTitle;
-    return l.debtsEmptyCardsTitle;
-  }
-
-  String _emptyBody(AppLocalizations l) {
-    if (_segment == DebtType.loan) return l.debtsEmptyLoansBody;
-    if (_segment == DebtType.overdraft) return _m.isTR ? l.debtsEmptyOverdraftBodyTR : l.debtsEmptyLineBody;
-    return l.debtsEmptyCardsBody;
   }
 
   // --- EKLEME --------------------------------------------------------------
@@ -623,7 +693,10 @@ class _BankaScreenState extends State<BankaScreen> {
       );
     }
 
-    setState(() => myDebts.add(newDebt));
+    setState(() {
+      myDebts.add(newDebt);
+      _bankKey = WalletBank.keyOf(finalName);
+    });
     _saveToDisk();
   }
 

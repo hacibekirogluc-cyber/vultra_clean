@@ -26,6 +26,7 @@ import 'package:vultra_clean/screens/quick_setup_screen.dart';
 import 'package:vultra_clean/screens/transactions_screen.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
+import 'package:vultra_clean/widgets/bank_wallet.dart';
 import 'package:vultra_clean/widgets/month_summary.dart';
 
 /// Ekranları telefon boyutunda açar; taşma ya da hata varsa test düşer.
@@ -244,6 +245,46 @@ void main() {
       _noErrors(tester);
     });
 
+    testWidgets('aynı bankada üç ürün, sabit toplam ($mode)', variant: ios, (tester) async {
+      await _seed();
+      final rows = await Finance.loadDebtMaps();
+      rows[1]['bankName'] = 'Garanti BBVA';
+      rows[3]['bankName'] = 'Garanti BBVA';
+      await Finance.saveDebtMaps(rows);
+      await _open(tester, const BankaScreen(), dark: dark);
+      String amount(String id) => tester.widget<Text>(find.byKey(Key(id))).data!;
+      final total = amount('wallet-total');
+      expect(total, MarketSettings.instance.money(146630));
+      expect(amount('wallet-bank-total'), total);
+      for (final id in ['g', 'i', 't']) {
+        expect(find.byKey(Key('wallet-product-$id')), findsOneWidget);
+      }
+      await _capture(tester, 'wallet_$mode');
+      await tester.tap(find.text('Akbank'));
+      await tester.pumpAndSettle();
+      expect(amount('wallet-total'), total);
+      expect(amount('wallet-bank-total'), MarketSettings.instance.money(0));
+      expect(find.byKey(const Key('wallet-product-g')), findsNothing);
+      expect(find.byKey(const Key('wallet-product-a')), findsOneWidget);
+      await tester.fling(find.byKey(const Key('wallet-bank-akbank')), const Offset(-200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(amount('wallet-bank-total'), total);
+      _noErrors(tester);
+    });
+
+    testWidgets('seçili bankaya kredi ekleme formu ($mode)', variant: ios, (tester) async {
+      await _seed();
+      final rows = await Finance.loadDebtMaps();
+      await Finance.saveDebtMaps([rows.first]);
+      await _open(tester, const BankaScreen(), dark: dark);
+      await tester.tap(find.byKey(const Key('wallet-add-here')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-Kredi')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsWidgets);
+      _noErrors(tester);
+    });
+
     testWidgets('analiz ($mode)', variant: ios, (tester) async {
       await _seed();
       await _open(tester, const AnalysisScreen(), dark: dark);
@@ -370,7 +411,9 @@ void main() {
   testWidgets('ek hesap ve kredi ayrıntısı korunuyor', variant: ios, (tester) async {
     await _seed();
     await _open(tester, const BankaScreen());
-    await tester.tap(find.text('Ek hesap'));
+    await tester.tap(find.byKey(const Key('wallet-browse')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pick-teb')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TEB'));
     await tester.pumpAndSettle();
@@ -380,12 +423,45 @@ void main() {
     await _capture(tester, '13_ek_hesap');
     await tester.tap(find.bySemanticsLabel('Geri'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Krediler'));
+    await tester.tap(find.text('İş Bankası'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('İş Bankası'));
     await tester.pumpAndSettle();
     expect(find.text('Taksitler'), findsWidgets);
     await _capture(tester, '14_kredi');
+  });
+
+  testWidgets('cüzdan küçük ekran ve ana sayfa kısayolu', variant: ios, (tester) async {
+    await _seed();
+    BankaScreen.segmentRequest.value = DebtType.overdraft;
+    await _open(tester, const BankaScreen(), size: const Size(320, 667), lang: 'en', textScale: 1.3);
+    expect(find.byKey(const Key('wallet-product-t')), findsOneWidget);
+    await _capture(tester, 'wallet_narrow');
+  });
+
+  testWidgets('boş cüzdan bütün ürün türlerini sunar', variant: ios, (tester) async {
+    await _seed(empty: true);
+    await _open(tester, const BankaScreen());
+    expect(find.byType(BankWallet), findsNothing);
+    await tester.tap(find.byKey(const Key('wallet-add')));
+    await tester.pumpAndSettle();
+    for (final type in [DebtType.creditCard, DebtType.loan, DebtType.overdraft]) {
+      expect(find.byKey(Key('add-$type')), findsOneWidget);
+    }
+    _noErrors(tester);
+  });
+
+  test('cüzdan kapanmış krediyi, limiti ve negatif bakiyeyi borca katmaz', () {
+    Debt debt(String name, double balance, {bool closed = false}) => Debt(
+      bankName: name, amount: balance, payDay: 3, limit: 9999,
+      type: closed ? DebtType.loan : DebtType.creditCard, extra: {'closedLoan': closed},
+    );
+    final banks = WalletBank.group([debt('QNB', 4.12), debt(' qnb ', 5.05),
+      debt('QNB', -100), debt('QNB', 60, closed: true), debt('QNB Özel', 300)]);
+    expect(banks, hasLength(2));
+    expect(banks.first.total, 9.17);
+    expect(banks.first.products, hasLength(3));
+    expect(banks.last.total, 300);
   });
 
   testWidgets('küçük ekranda İngilizce taşma yok', variant: ios, (tester) async {
