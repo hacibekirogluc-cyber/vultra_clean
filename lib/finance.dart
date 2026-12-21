@@ -52,18 +52,59 @@ abstract final class Finance {
     debtsRevision.value++;
   }
 
+  // Freeze each opening balance before resetting paidAmount. Store integer
+  // minor units, scoped by currency. Overrides never rewrite prior months.
+  static String _openingKey(DateTime date) =>
+      'opening.${MarketSettings.instance.currencyCode}.${date.year * 100 + date.month}';
+
+  static double opening(DateTime date) =>
+      (Hive.box('settings').get(_openingKey(date), defaultValue: 0) as int) / 100;
+
+  static Future<void> setOpening(DateTime date, double amount) =>
+      Hive.box('settings').put(_openingKey(date), (amount * 100).round());
+
+  static Future<void> _carry(DateTime previous, DateTime current, List<Map<String, dynamic>> debts) async {
+    final settings = Hive.box('settings');
+    if (!settings.containsKey(_openingKey(previous))) {
+      // First upgrade: no reliable starting balance for historical months.
+      if (!settings.containsKey(_openingKey(current))) await setOpening(current, 0);
+      return;
+    }
+    for (var date = previous; date.isBefore(current); date = DateTime(date.year, date.month + 1)) {
+      final next = DateTime(date.year, date.month + 1);
+      if (settings.containsKey(_openingKey(next))) continue;
+      final income = incomeStatus(Hive.box('incomes'), date.year, date.month);
+      final spending = monthSpendingSplit(Hive.box('spending'), date.year, date.month);
+      // A missed month has no active payment flags. Payment history records
+      // the same transfers, so never add it to the monthly total again.
+      final paid = date == previous ? debts.fold<double>(0, (sum, debt) =>
+          sum + ((debt['paidAmount'] as num?)?.toDouble() ??
+              (debt['isPaidThisMonth'] == true ? monthlyOutflow(debt, date) : 0.0))) : 0.0;
+      await setOpening(next, opening(date) + income.received - spending.cash - paid);
+    }
+  }
+
   /// Yeni aya girildiyse "bu ay ödendi" işaretlerini sıfırlar.
-  static Future<void> resetMonthlyIfNeeded() async {
+  static Future<void> resetMonthlyIfNeeded({DateTime? at}) async {
     final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now();
+    final now = at ?? DateTime.now();
     final int lastMonth = prefs.getInt('last_update_month') ?? now.month;
     final int lastYear = prefs.getInt('last_update_year') ?? now.year;
+    final previous = DateTime(lastYear, lastMonth);
+    final current = DateTime(now.year, now.month);
+    if (current.isBefore(previous)) return;
     if (lastMonth == now.month && lastYear == now.year) {
+      if (Hive.isBoxOpen('settings') && !Hive.box('settings').containsKey(_openingKey(current))) {
+        await setOpening(current, 0);
+      }
       await prefs.setInt('last_update_month', now.month);
       await prefs.setInt('last_update_year', now.year);
       return;
     }
     final debts = await loadDebtMaps();
+    if (Hive.isBoxOpen('settings') && Hive.isBoxOpen('incomes') && Hive.isBoxOpen('spending')) {
+      await _carry(previous, current, debts);
+    }
     for (final d in debts) {
       d['isPaidThisMonth'] = false;
       d.remove('paidAmount');
@@ -71,9 +112,10 @@ abstract final class Finance {
       d.remove('minimumTarget');
       d.remove('interestLeft');
     }
-    await prefs.setInt('last_update_month', now.month);
-    await prefs.setInt('last_update_year', now.year);
     if (debts.isNotEmpty) await saveDebtMaps(debts);
+    await prefs.setInt('last_update_year', now.year);
+    await prefs.setInt('last_update_month', now.month);
+    if (debts.isEmpty) debtsRevision.value++;
   }
 
   // --- GELİR ---------------------------------------------------------------
@@ -302,8 +344,8 @@ abstract final class Finance {
   }
 
   /// Ay sonunda kalan: gelir − nakit harcama − bu ay cepten çıkan borç ödemeleri.
-  static double monthEnd({required double income, required double cashSpending, required Iterable<Map<String, dynamic>> debts, DateTime? now}) =>
-      income - cashSpending - debts.fold(0.0, (s, d) => s + monthlyOutflow(d, now ?? DateTime.now()));
+  static double monthEnd({double opening = 0, required double income, required double cashSpending, required Iterable<Map<String, dynamic>> debts, DateTime? now}) =>
+      opening + income - cashSpending - debts.fold(0.0, (s, d) => s + monthlyOutflow(d, now ?? DateTime.now()));
 
   // --- BORÇ ----------------------------------------------------------------
 

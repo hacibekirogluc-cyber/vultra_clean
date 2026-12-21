@@ -118,7 +118,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([incomeBox.listenable(), spendingBox.listenable()]),
+      listenable: Listenable.merge([incomeBox.listenable(), spendingBox.listenable(), Hive.box('settings').listenable()]),
       builder: (context, _) => VPage(
           editorial: true, branded: true,
         title: l.navAnalysis,
@@ -185,7 +185,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: CashPlan(
-            split: MonthSplit.of(income: inc, cashSpending: split.cash,
+            split: MonthSplit.of(opening: Finance.opening(now), income: inc, cashSpending: split.cash,
                 debts: debts, now: now),
             months: PaymentPlan.upcoming(now, debts, spendingBox.values),
           ),

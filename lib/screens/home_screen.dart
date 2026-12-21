@@ -181,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_incomes.listenable(), _investments.listenable(), _spending.listenable()]),
+      listenable: Listenable.merge([_incomes.listenable(), _investments.listenable(), _spending.listenable(), Hive.box('settings').listenable()]),
       builder: (context, _) => _build(context),
     );
   }
@@ -195,8 +195,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final status = Finance.incomeStatus(_incomes, now.year, now.month);
     final income = status.planned;
     final split = Finance.monthSpendingSplit(_spending, now.year, now.month);
-    final double remaining = Finance.monthEnd(income: income, cashSpending: split.cash, debts: _budgetDebts.map((d) => d.toJson()), now: now);
-    final double payments = income - split.cash - remaining;
+    final budget = MonthSplit.of(opening: Finance.opening(now), income: income,
+        cashSpending: split.cash, debts: _budgetDebts, now: now);
+    final remaining = budget.left;
+    final payments = budget.paid + budget.due;
+    final hasBudget = income > 0 || budget.opening != 0;
     final double assets = Finance.assetsValue(_investments, now.year, now.month, _quotes);
     final double dueNow = _debts.where((d) => d.isDueThisMonth(now)).fold(0.0, (s, d) => s + d.due);
 
@@ -232,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         CupertinoSliverRefreshControl(onRefresh: _refresh),
                         _moving(
                           up: true,
-                          child: _hero(l, now, top: top, received: status.received, income: income, cash: split.cash, remaining: remaining, due: dueNow),
+                          child: _hero(l, now, top: top, received: status.received, budget: budget, due: dueNow),
                         ),
                         if (cards.isEmpty)
                           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
@@ -263,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top),
+              _scrollBar(l, hasBudget ? l.homeRemaining : l.homeDueThisMonth, hasBudget ? remaining : dueNow, top),
               if (open != null) ..._openCardLayers(open, top),
               if (open != null) Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
             ],
@@ -411,10 +414,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- BAŞLIK --------------------------------------------------------------
 
-  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double received, required double income, required double cash, required double remaining, required double due}) {
+  Widget _hero(AppLocalizations l, DateTime now, {required double top, required double received, required MonthSplit budget, required double due}) {
     final h = context.vc;
-    final hasIncome = income > 0;
-    final budget = MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now);
+    final hasBudget = budget.income > 0 || budget.opening != 0;
     final available = budget.available(received);
     final tr = context.dateLocale == 'tr';
     final days = DateUtils.getDaysInMonth(now.year, now.month);
@@ -441,10 +443,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         const SizedBox(width: 5), Icon(VIconsLine.caretDown, size: 12, color: h.text),
       ])),
       const SizedBox(height: 9),
-      Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
+      Text(hasBudget ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
       const SizedBox(height: 6),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: MoneyFocus(hasIncome ? remaining : due)),
-      if (hasIncome)
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: MoneyFocus(hasBudget ? budget.left : due)),
+      if (hasBudget)
         Padding(padding: const EdgeInsets.fromLTRB(18, 5, 18, 0),
           child: Text("${tr ? 'Bugün kullanılabilir' : 'Available today'}  ${ledgerMoney(available)}",
             key: const Key('income-available'), textAlign: TextAlign.center, style: VText.label(h, color: h.text))),
@@ -455,12 +457,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         action(VIconsLine.calendarBlank, tr ? 'Takvim' : 'Calendar', _showCalendar),
       ]),
       const SizedBox(height: 15),
-      if (hasIncome)
+      if (hasBudget)
         MonthSummary(split: budget, received: received, month: now, onTap: _showCalendar)
       else ...[
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
-        TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16), label: Text(l.homeAddIncomeHint)),
+        TextButton.icon(key: const Key('opening-empty'), onPressed: () => MonthSummary.editOpening(context, now),
+            icon: const Icon(VIconsLine.wallet), label: Text(tr ? 'Devreden bakiye ekle' : 'Add opening balance')),
       ],
+      if (budget.income <= 0)
+        TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16), label: Text(l.homeAddIncomeHint)),
       if (pending.isNotEmpty) ...[
         VSectionHeader(tr ? 'Yaklaşan ödemeler' : 'Upcoming payments', padding: const EdgeInsets.fromLTRB(20, 16, 16, 5), action: l.seeAll, onAction: _showCalendar),
         for (final d in pending)
@@ -472,7 +477,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             title: debtTypeLabel(l, d.type), subtitle: "${d.bankName}  ·  ${DateFormat('d MMM', context.dateLocale).format(d.nextDue(now))}",
             amount: ledgerMoney(d.due), onTap: () => openDebtDetail(context, d)),
       ],
-      if (hasIncome) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
+      if (hasBudget) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
         l.homeSpendTodayPill(_m.moneyWhole((available / (days - now.day + 1)).floorToDouble())), style: VText.label(h))),
       const SizedBox(height: 16),
     ]));

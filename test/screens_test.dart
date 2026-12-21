@@ -570,6 +570,68 @@ void main() {
     await _capture(tester, 'wallet_narrow');
   });
 
+  test('Yıl geçişinde yalnız gerçekleşen hareketler bir defa devreder', () async {
+    await _seed(empty: true);
+    final dec = DateTime(2026, 12);
+    final jan = DateTime(2027, 1);
+    await Finance.resetMonthlyIfNeeded(at: dec);
+    await Finance.setOpening(dec, 2000.50);
+    await Hive.box('incomes').addAll([
+      {'date': '2026-12-01', 'isRecurring': true, 'amount': 1000, 'receivedMonths': [202612]},
+      {'date': '2026-12-02', 'amount': 7000},
+    ]);
+    await Hive.box('spending').addAll([
+      {'date': '2026-12-03', 'amount': 400},
+      {'date': '2026-12-04', 'amount': -10},
+      {'date': '2026-12-05', 'amount': 500, 'card': 'card'},
+      {'date': '2027-01-03', 'amount': 5000},
+    ]);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(Finance.debtsKey, jsonEncode([
+      {'id': 'card', 'type': 'Kredi Kartı', 'paidAmount': 150.25, 'amount': 350,
+        'paymentHistory': [{'date': '2026-12-07', 'amount': 150.25}]},
+      {'id': 'loan', 'type': 'Kredi', 'amount': 10000, 'monthlyInstallment': 200},
+      {'id': 'paid', 'isPaidThisMonth': true, 'paidAmount': 100, 'amount': 0},
+    ]));
+    await Finance.resetMonthlyIfNeeded(at: jan);
+    expect(Finance.opening(jan), 2360.25);
+    expect((await Finance.loadDebtMaps()).first.containsKey('paidAmount'), isFalse);
+    await Finance.resetMonthlyIfNeeded(at: jan);
+    expect(Finance.opening(jan), 2360.25);
+    await Finance.resetMonthlyIfNeeded(at: DateTime(2027, 3));
+    expect(Finance.opening(DateTime(2027, 3)), -2639.75);
+  });
+
+  testWidgets('Devreden bakiye düzeltmesi ve net nakit', variant: ios, (tester) async {
+    await _seed();
+    await _open(tester, Stack(fit: StackFit.expand, children: [
+      const HomeScreen(),
+      Align(alignment: Alignment.bottomCenter, child: VultraNav(index: 0, select: (_) {})),
+    ]));
+    await tester.tap(find.byType(MonthSummary));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('opening-edit')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('opening-field'));
+    await tester.enterText(field, '3,1,2');
+    await tester.tap(find.byKey(const Key('opening-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Geçerli bir tutar gir.'), findsOneWidget);
+    await tester.enterText(field, '35.000,50');
+    await tester.tap(find.byKey(const Key('opening-save')));
+    await tester.pumpAndSettle();
+    expect(Finance.opening(DateTime.now()), 35000.50);
+    expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, 57609.25);
+    expect(find.text('Bugün kullanılabilir  5.609,25 ₺'), findsOneWidget);
+    await _capture(tester, 'vultra_opening');
+    await tester.tap(find.byType(MonthSummary));
+    await tester.pumpAndSettle();
+    expect(find.text('25.925,50 ₺'), findsOneWidget);
+    await _capture(tester, 'vultra_cashflow');
+    await Finance.setOpening(DateTime.now(), 100);
+    expect(Finance.opening(DateTime.now()), 100);
+  });
+
   testWidgets('gelirsiz hesap yalnız bu ayın ödeme hedefini öne alır', variant: ios, (tester) async {
     await _seed();
     await Hive.box('incomes').clear();

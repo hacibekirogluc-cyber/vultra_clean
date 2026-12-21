@@ -51,6 +51,7 @@ class _CashPlanState extends State<CashPlan> {
           FittedBox(fit: BoxFit.scaleDown, child: Text(money(split.left), key: const Key('budget-left'),
               style: VText.display(c, size: 36).copyWith(color: split.left < 0 ? const Color(0xFFFFADB2) : lime))),
           const SizedBox(height: 12),
+          if (split.opening != 0) line(tr ? 'Devreden bakiye' : 'Opening balance', split.opening, dark: true),
           line(l.income, split.income, dark: true),
           line(tr ? 'Nakit harcama' : 'Cash spending', split.spent, dark: true),
           line(tr ? 'Ödenen borç' : 'Debt paid', split.paid, dark: true),
