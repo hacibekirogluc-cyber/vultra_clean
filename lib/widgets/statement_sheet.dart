@@ -56,6 +56,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
 
   /// Kategorisi sorulan harcamalar; cevaplanınca da ekranda kalır.
   List<PlannedSpending> _asked = const [];
+  bool _reviewExceptions = false;
   final Map<String, String> _answers = {};
 
   final TextEditingController _password = TextEditingController();
@@ -120,6 +121,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
           if (seen.add(merchantKey(s.entry.title))) s,
       ];
       _answers.clear();
+      _reviewExceptions = false;
       _step = _Step.reading;
     });
     if (!MediaQuery.disableAnimationsOf(context)) await _scan.forward(from: 0);
@@ -344,6 +346,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
     final plan = _plan!;
     final st = plan.statement;
     final duplicates = plan.spending.where((s) => s.duplicate != null).toList();
+    final int uncategorized = plan.unanswered.length;
     String money(int cents) => _m.money(cents / 100);
     final int others = st.sum(EntryKind.payment).abs() + st.sum(EntryKind.refund).abs() + st.sum(EntryKind.cash).abs() + st.sum(EntryKind.carried).abs() + st.sum(EntryKind.adjustment).abs();
 
@@ -378,13 +381,37 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
               VCard(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Column(children: [
-                  _line(c, l.stDue, DateFormat('d MMMM', context.dateLocale).format(st.due), divider: false),
+                  _line(c, l.statementDay, DateFormat('d MMMM', context.dateLocale).format(st.cut), divider: false),
+                  _line(c, l.stDue, DateFormat('d MMMM', context.dateLocale).format(st.due)),
+                  if (st.limit != null) _line(c, l.cardLimit, money(st.limit!)),
                   if (st.minimum != null) _line(c, l.stMinimum, money(st.minimum!)),
                   if (st.rate != null) _line(c, l.stRate, '%${NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: 2).format(st.rate)}'),
                 ]),
               ),
               for (final s in duplicates) ...[const SizedBox(height: 12), _duplicateCard(l, c, s)],
-              for (final s in _asked) ...[const SizedBox(height: 12), _categoryCard(l, c, s)],
+              const SizedBox(height: 12),
+              VCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.stCategoryProgress(plan.spending.length - uncategorized, plan.spending.length),
+                        style: VText.heading(c)),
+                    if (uncategorized > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(l.stOptionalOther(uncategorized), style: VText.body(c, color: c.textMuted)),
+                    ],
+                    if (_asked.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: () => setState(() => _reviewExceptions = !_reviewExceptions),
+                        icon: Icon(_reviewExceptions ? Icons.expand_less : Icons.expand_more),
+                        label: Text(_reviewExceptions ? l.stHideReview : l.stReviewOptional),
+                      ),
+                  ],
+                ),
+              ),
+              if (_reviewExceptions)
+                for (final s in _asked) ...[const SizedBox(height: 12), _categoryCard(l, c, s)],
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 24, 6, 2),
                 child: Text(l.stAllSpending, style: VText.title(c)),

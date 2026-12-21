@@ -593,6 +593,27 @@
     }
   },
   "stAskBody": "Which category? We won't ask again.",
+  "stCategoryProgress": "{categorized} of {total} purchases categorized.",
+  "@stCategoryProgress": {
+    "placeholders": {
+      "categorized": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stOptionalOther": "{count} uncategorized purchases will be saved as Other. Reviewing them is optional.",
+  "@stOptionalOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stReviewOptional": "Review categories (optional)",
+  "stHideReview": "Hide category review",
   "stAllSpending": "Purchases found",
   "stTapToChange": "Tap to change the category.",
   "stAdd": "Add to ledger",

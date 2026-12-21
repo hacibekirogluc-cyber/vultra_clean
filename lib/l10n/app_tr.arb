@@ -929,6 +929,27 @@
     }
   },
   "stAskBody": "Kategorisi ne olsun? Bir daha sormayız.",
+  "stCategoryProgress": "{total} harcamanın {categorized} tanesi kategorilendirildi.",
+  "@stCategoryProgress": {
+    "placeholders": {
+      "categorized": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stOptionalOther": "{count} kategorisiz harcama Diğer olarak kaydedilecek. Kontrol etmek zorunlu değil.",
+  "@stOptionalOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stReviewOptional": "Kategorileri isteğe bağlı kontrol et",
+  "stHideReview": "Kategori kontrolünü kapat",
   "stAllSpending": "Bulunan harcamalar",
   "stTapToChange": "Kategoriyi değiştirmek için dokun.",
   "stAdd": "Deftere ekle",
