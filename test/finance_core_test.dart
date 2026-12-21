@@ -41,6 +41,16 @@ void main() {
     expect(Finance.monthlyOutflow(debt.toJson(), now), 24500);
   });
 
+  test('Hedef yoksa asgari iki ödemeyle tamamlanabilir', () {
+    final debt = card()..paymentTarget = null;
+    final minimum = debt.minimumPayment;
+    debt.applyPayment(1000);
+    expect(debt.isPaidThisMonth, isFalse);
+    debt.applyPayment(minimum - 1000);
+    expect(debt.isPaidThisMonth, isTrue);
+    expect(Finance.monthlyOutflow(debt.toJson(), now), minimum);
+  });
+
   test('Faizsiz kredide eşit taksit', () {
     expect(Finance.installmentFor(12000, 0, 12), 1000);
   });

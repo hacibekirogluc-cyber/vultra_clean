@@ -24,8 +24,9 @@ Future<void> recordPayment(BuildContext context, Debt debt, double amount, {bool
   if (amount <= 0) return;
   final l = context.l10n;
   final messenger = ScaffoldMessenger.of(context);
-  HapticFeedback.mediumImpact();
   final before = await DebtStore.pay(debt.id, amount, installment: installment, interestOnly: interestOnly);
+  if (before.isEmpty || !messenger.mounted) return;
+  HapticFeedback.mediumImpact();
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(

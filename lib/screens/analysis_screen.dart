@@ -225,7 +225,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               VLedgerRow(
                 leading: VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color),
                 title: categoryLabel(l, e.key),
-                subtitle: pct.format(spend > 0 ? e.value / spend : 0),
+                subtitle: pct.format(exp > 0 ? e.value / exp : 0),
                 amount: _m.money(e.value),
               ),
           ]),

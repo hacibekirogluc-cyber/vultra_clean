@@ -195,7 +195,9 @@ class Debt {
       }
       return closedLoan;
     }
-    isPaidThisMonth = interestOnly || amount == 0 || (isCard && due == 0);
+    final minimumMet = isCard && paymentTarget == null &&
+        ((_extra['minimumTarget'] as num?) ?? 0) > 0 && minimumPayment == 0;
+    isPaidThisMonth = interestOnly || amount == 0 || minimumMet || (isCard && due == 0);
     return false;
   }
 }
@@ -261,7 +263,9 @@ abstract final class DebtStore {
     final debts = before.map(Debt.fromJson).toList();
     final int i = debts.indexWhere((d) => d.id == id);
     if (i < 0 || debts[i].closedLoan || debts[i].isPaidThisMonth) return [];
+    final previousPaid = debts[i].paidAmount;
     debts[i].applyPayment(value, installment: installment, interestOnly: interestOnly);
+    if (debts[i].paidAmount == previousPaid) return [];
     final updated = debts.map((d) => d.toJson()).toList();
     await Finance.saveDebtMaps(updated);
     return [{'previous': before[i], 'expected': updated[i]}];
