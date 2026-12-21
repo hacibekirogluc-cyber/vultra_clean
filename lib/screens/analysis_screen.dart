@@ -118,6 +118,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([incomeBox.listenable(), spendingBox.listenable()]),
       builder: (context, _) => VPage(
+          editorial: true,
         title: l.navAnalysis,
         overline: l.analysisOverline,
         header: Column(children: [
@@ -128,7 +129,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             onChanged: (v) => setState(() => _mainTab = v),
           ),
           // Ay seçici renkli bölümde, beyaz yazıyla.
-          if (_mainTab == 0) ...[const SizedBox(height: 8), _monthNavigator(on: VColors.hero)],
+          if (_mainTab == 0) ...[const SizedBox(height: 8), _monthNavigator(on: context.vc)],
         ]),
         slivers: _mainTab == 0 ? _summarySlivers() : _reportSlivers(),
       ),

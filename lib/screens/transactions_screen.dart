@@ -88,6 +88,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final double prevTotal = Finance.monthSpending(box, prev.year, prev.month);
 
         return VPage(
+          editorial: true,
           title: l.mySpending,
           overline: l.periodLabel,
           trailing: VGlassIconButton(icon: VIcons.plus, onTap: () => showExpenseSheet(context)),
@@ -127,7 +128,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget _hero(AppLocalizations l, double total, double prevTotal, int count) {
     final String month = capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), context.dateLocale);
     final double change = prevTotal > 0 ? (total - prevTotal) / prevTotal : 0;
-    const c = VColors.hero;
+    final c = context.vc;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

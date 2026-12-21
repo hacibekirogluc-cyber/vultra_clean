@@ -404,8 +404,9 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
                     if (_asked.isNotEmpty)
                       TextButton.icon(
                         onPressed: () => setState(() => _reviewExceptions = !_reviewExceptions),
-                        icon: Icon(_reviewExceptions ? Icons.expand_less : Icons.expand_more),
-                        label: Text(_reviewExceptions ? l.stHideReview : l.stReviewOptional),
+                        icon: Icon(_reviewExceptions ? VIconsLine.caretUp : VIconsLine.caretDown, size: 16, color: c.text),
+                        label: Text(_reviewExceptions ? l.stHideReview : l.stReviewOptional, style: VText.label(c, color: c.text).copyWith(fontWeight: FontWeight.w600)),
+                        style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                       ),
                   ],
                 ),

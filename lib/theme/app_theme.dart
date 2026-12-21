@@ -573,6 +573,7 @@ class VPage extends StatefulWidget {
     this.bottomPadding = 120,
     this.glow = VGlow.brand,
     this.glowTail = 240,
+    this.editorial = false,
   });
 
   final String title;
@@ -601,6 +602,8 @@ class VPage extends StatefulWidget {
   /// Rengin, başlığın altında zemine aktığı yükseklik. İlk içerik yazıysa
   /// kısa tutulur.
   final double glowTail;
+  /// Neutral editorial header; legacy feature-specific colored stages remain available.
+  final bool editorial;
 
   @override
   State<VPage> createState() => _VPageState();
@@ -625,18 +628,19 @@ class _VPageState extends State<VPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.vc;
-    const h = VColors.hero;
+    final h = widget.editorial ? c : VColors.hero;
     final double top = MediaQuery.paddingOf(context).top;
 
-    final Widget heading = VHeroBand(
-      padding: EdgeInsets.fromLTRB(20, top + 10, 16, 0),
+    final Widget heading = Theme(
+      data: Theme.of(context).copyWith(extensions: [h]),
+      child: Padding(padding: EdgeInsets.fromLTRB(20, top + 10, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.showBack)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: VGlassIconButton(icon: VIconsLine.caretLeft, onTap: () => Navigator.maybePop(context)),
+              child: VGlassIconButton(icon: VIconsLine.caretLeft, label: MaterialLocalizations.of(context).backButtonTooltip, onTap: () => Navigator.maybePop(context)),
             ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -652,14 +656,14 @@ class _VPageState extends State<VPage> {
                           widget.overline!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.1, color: h.textMuted),
+                          style: VText.caption(h),
                         ),
                       ),
                     Text(
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 34, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: h.text),
+                      style: VText.title(h, size: widget.editorial ? 30 : 34),
                     ),
                   ],
                 ),
@@ -668,13 +672,13 @@ class _VPageState extends State<VPage> {
             ],
           ),
           if (widget.header != null) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             // Sağ kenarı başlıkla aynı hizada biter.
             Padding(padding: const EdgeInsets.only(right: 4), child: widget.header!),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
         ],
-      ),
+      )),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -683,8 +687,8 @@ class _VPageState extends State<VPage> {
         color: c.bg,
         child: Stack(
           children: [
-            // Başlığın arkasındaki renk; içerikle birlikte kayar.
-            AnimatedBuilder(
+            // Legacy feature stages retain their original color.
+            if (!widget.editorial) AnimatedBuilder(
               animation: Listenable.merge([_offset, _heroH]),
               builder: (context, _) {
                 final double solid = math.max(top + 120, _heroH.value - 24);
@@ -728,7 +732,7 @@ class _VPageState extends State<VPage> {
                   right: 0,
                   child: Opacity(
                     opacity: t,
-                    child: _FrostedBar(title: widget.title, top: top, showBack: widget.showBack, color: widget.glow),
+                    child: _FrostedBar(title: widget.title, top: top, showBack: widget.showBack, color: widget.glow, editorial: widget.editorial),
                   ),
                 );
               },
@@ -741,16 +745,17 @@ class _VPageState extends State<VPage> {
 }
 
 class _FrostedBar extends StatelessWidget {
-  const _FrostedBar({required this.title, required this.top, required this.showBack, required this.color});
+  const _FrostedBar({required this.title, required this.top, required this.showBack, required this.color, required this.editorial});
 
   final String title;
   final double top;
   final bool showBack;
   final Color color;
+  final bool editorial;
 
   @override
   Widget build(BuildContext context) {
-    const c = VColors.hero;
+    final c = editorial ? context.vc : VColors.hero;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -758,17 +763,18 @@ class _FrostedBar extends StatelessWidget {
           height: top + 46,
           padding: EdgeInsets.only(top: top),
           decoration: BoxDecoration(
-            color: VGlow.deepOf(color).withValues(alpha: 0.88),
+            color: (editorial ? c.bg : VGlow.deepOf(color)).withValues(alpha: 0.94),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: c.text)),
+              Text(title, style: VText.heading(c)),
               if (showBack)
                 Positioned(
                   left: 8,
                   child: IconButton(
                     onPressed: () => Navigator.maybePop(context),
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     icon: Icon(VIconsLine.caretLeft, color: c.text, size: 22),
                   ),
                 ),

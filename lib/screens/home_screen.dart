@@ -236,12 +236,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _board(l, c, now),
+                              VSectionHeader(l.homeActivity, action: _spending.isEmpty ? null : l.seeAll, onAction: () => RootShell.goTo(2)),
+                              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ledger(l, c)),
+                              _categoryBoard(l, c, now),
                               ValueListenableBuilder<bool>(
                                 valueListenable: QuickSetupCard.visible,
                                 builder: (context, show, _) => show ? _quickSetupCard(l, c) : const SizedBox.shrink(),
                               ),
-                              VSectionHeader(l.homeActivity, action: _spending.isEmpty ? null : l.seeAll, onAction: () => RootShell.goTo(2)),
-                              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ledger(l, c)),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                                 child: _budget(l, c, now, income: income, cash: split.cash, card: split.card, payments: payments, assets: assets),
@@ -628,10 +629,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: Row(children: [
                       Expanded(flex: 3, child: Text(title, maxLines: 2, style: VText.body(c, weight: FontWeight.w500))),
                       Expanded(flex: 2, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
-                          child: Text(_m.moneyWhole(remaining), style: VText.amount(c, weight: FontWeight.w600)))),
+                          child: Text(_m.moneyWhole(remaining), key: ValueKey('home-debt-$key-remaining'), style: VText.amount(c, weight: FontWeight.w600)))),
                       const SizedBox(width: 8),
                       Expanded(flex: 2, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
-                          child: Text(_m.moneyWhole(due), style: VText.amount(c, color: due > 0 ? c.warning : c.textMuted)))),
+                          child: Text(_m.moneyWhole(due), key: ValueKey('home-debt-$key-due'), style: VText.amount(c, color: due > 0 ? c.warning : c.textMuted)))),
                     ]),
                   ),
                 )),
@@ -646,11 +647,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Widget _board(AppLocalizations l, VColors c, DateTime now) {
     final upcoming = _byDue(now).where((d) => d.due > 0 && !d.isPaidThisMonth).firstOrNull;
-    final month = _spending.values.where((i) {
-      final d = i is Map ? Finance.dateOf(i) : null;
-      return d != null && d.year == now.year && d.month == now.month;
-    });
-    final categories = spendByCategory(month);
     final small = [
       if (_spending.isNotEmpty) _weekTile(l, now),
       if (upcoming != null) _dueTile(l, upcoming, now),
@@ -662,18 +658,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           Row(children: [
             for (final (i, tile) in small.indexed) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: tile)],
           ]),
-        if (categories.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          VBoldTile(
-            color: c.surface,
-            height: null,
-            padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
-            onTap: () => RootShell.goTo(4),
-            child: SpendRing(categories),
-          ),
-        ],
       ]),
     );
+  }
+
+  Widget _categoryBoard(AppLocalizations l, VColors c, DateTime now) {
+    final month = _spending.values.where((i) {
+      final d = i is Map ? Finance.dateOf(i) : null;
+      return d != null && d.year == now.year && d.month == now.month;
+    });
+    final categories = spendByCategory(month);
+    if (categories.isEmpty) return const SizedBox.shrink();
+    return Column(children: [
+      VSectionHeader(l.byCategory, action: l.seeAll, onAction: () => RootShell.goTo(4)),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: VBoldTile(
+        color: c.surface,
+        height: null,
+        padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
+        onTap: () => RootShell.goTo(4),
+        child: SpendRing(categories),
+      )),
+    ]);
   }
 
   /// Son yedi günün harcaması; sağdaki çubuk bugün.

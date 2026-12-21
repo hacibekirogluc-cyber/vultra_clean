@@ -201,9 +201,10 @@ void main() {
       expect(find.text('Ekstre yükle'), findsOneWidget);
       for (final (key, type, amount) in [('card', 'Kredi Kartı', 14250), ('overdraft', 'Ek Hesap', 5000), ('loan', 'Kredi', 127380)]) {
         final row = find.byKey(ValueKey('home-debt-$key'));
+        expect(row, findsOneWidget);
         final due = (await DebtStore.load()).where((d) => d.type == type && d.isDueThisMonth(DateTime.now())).fold<double>(0, (sum, d) => sum + d.due);
-        expect(find.descendant(of: row, matching: find.text(MarketSettings.instance.moneyWhole(amount))), findsOneWidget);
-        expect(find.descendant(of: row, matching: find.text(MarketSettings.instance.moneyWhole(due))), findsWidgets);
+        expect(tester.widget<Text>(find.byKey(ValueKey('home-debt-$key-remaining'))).data, MarketSettings.instance.moneyWhole(amount));
+        expect(tester.widget<Text>(find.byKey(ValueKey('home-debt-$key-due'))).data, MarketSettings.instance.moneyWhole(due));
       }
       await _capture(tester, '1_ana_sayfa_$mode');
 
@@ -217,6 +218,10 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Geri'));
       await tester.pumpAndSettle();
       expect(find.byType(BankCardFace), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Hareketler'), 240, scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(tester.element(find.text('Hareketler')), alignment: 0.2);
+      await tester.pumpAndSettle();
+      await _capture(tester, '1b_hareketler_$mode');
       _noErrors(tester);
     });
 
@@ -282,6 +287,7 @@ void main() {
       expect(find.text('2 harcama, toplam tutuyor'), findsOneWidget);
       expect(Hive.box('spending').length, 0);
       expect(await DebtStore.load(), isEmpty);
+      await _capture(tester, '8_ekstre_ilk_kontrol_$mode');
       final review = find.text('Kategorileri isteğe bağlı kontrol et');
       final hide = find.text('Kategori kontrolünü kapat');
       await tester.ensureVisible(review);
@@ -293,6 +299,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(hide, findsOneWidget);
       expect(find.text('Kategorisi ne olsun? Bir daha sormayız.'), findsOneWidget);
+      await _capture(tester, '8b_ekstre_istege_bagli_$mode');
       await tester.tap(hide);
       await tester.pumpAndSettle();
       expect(find.text('Kategorisi ne olsun? Bir daha sormayız.'), findsNothing);

@@ -260,6 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final MarketSettings market = MarketSettings.instance;
 
     return VPage(
+          editorial: true,
       glowTail: 150,
       title: l.profileTitle,
       showBack: true,
@@ -391,7 +392,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildHeader() {
-    const c = VColors.hero;
+    final c = context.vc;
     final String name = _nameController.text.isNotEmpty ? _nameController.text : context.l10n.defaultUserName;
     return Column(
       children: [

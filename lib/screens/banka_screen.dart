@@ -148,6 +148,7 @@ class _BankaScreenState extends State<BankaScreen> {
     final items = myDebts.where((d) => d.type == _segment).toList();
 
     return VPage(
+          editorial: true,
       title: l.navAccounts,
       glow: items.isEmpty ? VGlow.brand : cardInk(items.first.bankName),
       overline: l.debtsOverline,
