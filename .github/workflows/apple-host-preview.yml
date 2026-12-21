@@ -1,0 +1,57 @@
+name: Apple host synthetic preview (no release)
+on:
+  push:
+    branches:
+      - studio/vultra-dime-ios-preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.repository == 'hacibekirogluc-cyber/vultra_clean'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Apple host PDFKit smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          swiftc -framework AppKit -framework PDFKit ios/Runner/StatementReader.swift test/native/AppleStatementPreview.swift -o "$RUNNER_TEMP/statement-preview"
+          "$RUNNER_TEMP/statement-preview"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: false
+      - name: Render synthetic Flutter widget fixtures on Apple host
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter test --reporter expanded test/dime_theme_test.dart test/statement_test.dart test/screens_test.dart
+      - name: Keep small synthetic preview artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apple-host-synthetic-preview
+          path: |
+            build/ekranlar/1_ana_sayfa_acik.png
+            build/ekranlar/1_ana_sayfa_koyu.png
+            build/ekranlar/1b_hareketler_acik.png
+            build/ekranlar/1b_hareketler_koyu.png
+            build/ekranlar/8_ekstre_ilk_kontrol_acik.png
+            build/ekranlar/8_ekstre_ilk_kontrol_koyu.png
+            build/ekranlar/8b_ekstre_istege_bagli_acik.png
+            build/ekranlar/10_defter_en_buyuk_yazi.png
+          retention-days: 1
+          if-no-files-found: ignore

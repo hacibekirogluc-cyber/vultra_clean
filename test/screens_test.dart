@@ -50,7 +50,12 @@ Future<void> _loadFonts() async {
   Future<ByteData> read(String path) async => ByteData.sublistView(await File(path).readAsBytes());
   final dir = '$root/bin/cache/artifacts/material_fonts';
   if (File('$dir/Roboto-Regular.ttf').existsSync()) {
-    for (final family in ['Roboto', 'CupertinoSystemText', 'CupertinoSystemDisplay', '.SF UI Text', '.SF UI Display', 'FlutterTest']) {
+    // Apple-host previews must leave CupertinoSystem* to the Apple font resolver.
+    // Linux intentionally maps those aliases to deterministic Roboto fixtures.
+    final families = Platform.isMacOS
+        ? ['Roboto', 'FlutterTest']
+        : ['Roboto', 'CupertinoSystemText', 'CupertinoSystemDisplay', '.SF UI Text', '.SF UI Display', 'FlutterTest'];
+    for (final family in families) {
       final loader = FontLoader(family);
       for (final weight in ['Regular', 'Medium', 'Bold']) {
         loader.addFont(read('$dir/Roboto-$weight.ttf'));
@@ -138,6 +143,7 @@ Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(3
 
 /// Düğme yazıları telefonda sistem yazı tipini alır; testte kutu çıkmasın.
 ThemeData _withFont(ThemeData t) {
+  if (Platform.isMacOS) return t; // Do not override the Apple preview's system typography.
   ButtonStyle? font(ButtonStyle? s) => s?.copyWith(textStyle: WidgetStatePropertyAll(s.textStyle?.resolve({})?.copyWith(fontFamily: 'Roboto')));
   return t.copyWith(
     elevatedButtonTheme: ElevatedButtonThemeData(style: font(t.elevatedButtonTheme.style)),
