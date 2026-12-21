@@ -215,6 +215,10 @@ void main() {
           Align(alignment: Alignment.bottomCenter, child: VultraNav(index: i, select: (v) => tapped = v)),
         ]), dark: dark);
         expect(find.byType(Wordmark), findsOneWidget);
+        final surface = find.byKey(const Key('nav-surface'));
+        expect(tester.getRect(surface).bottom, 844);
+        expect(tester.getRect(surface).width, 390);
+        expect(tester.widget<ColoredBox>(surface).color.a, 1);
         if (i == 0) {
           expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, closeTo(22608.75, .001));
           expect(find.byKey(const Key('upcoming-i')), findsOneWidget);
@@ -228,6 +232,18 @@ void main() {
               lessThan(tester.getTopLeft(find.byType(VultraNav)).dy));
         }
         await _capture(tester, 'vultra_${i}_$mode');
+        if (i == 0) {
+          expect(find.text('9.075 ₺'), findsOneWidget);
+          expect(find.text('20.316,25 ₺'), findsOneWidget);
+          expect(find.text('22.608,75 ₺'), findsOneWidget);
+          await tester.tap(find.byType(MonthSummary));
+          await tester.pumpAndSettle();
+          expect(find.text('Net nakit harcama'), findsOneWidget);
+          expect(find.text('8.910 ₺'), findsOneWidget);
+          await _capture(tester, 'vultra_budget_$mode');
+          Navigator.of(tester.element(find.text('Net nakit harcama'))).pop();
+          await tester.pumpAndSettle();
+        }
         await tester.tap(find.descendant(of: find.byType(VultraNav), matching: find.text('Bankalar')));
         expect(tapped, 3);
         if (i == 2) {

@@ -35,6 +35,7 @@ void main() {
     final d = loan()..applyPayment(35);
     final split = MonthSplit.of(income: 300, cashSpending: 25, debts: [d], now: now);
     expect(split.left, 175);
+    expect(split.segments, [6000, 6500, 17500]);
     expect(split.paid, 35);
     expect(split.due, 65);
     expect(PaymentPlan.upcoming(now, [d], []).map((m) => m.loans), [100, 100, 0]);
@@ -58,5 +59,17 @@ void main() {
     expect(PaymentPlan.upcoming(now, [d], []).every((m) => m.total == 0), isTrue);
     expect(PaymentPlan.lastLoanMonth([d], now), isNull);
     expect(MonthSplit.of(income: 150, cashSpending: 30, debts: [d], now: now).left, 20);
+  });
+
+  test('Bütçe açığı bekleyen ödemeyi gizlemez', () {
+    const split = MonthSplit(income: 100, spent: 35, paid: 50, due: 40);
+    expect(split.left, -25);
+    expect(split.segments, [8500, 4000, 0]);
+  });
+
+  test('Net iade kalan tutarı artırır, çubuk negatif olmaz', () {
+    const split = MonthSplit(income: 200, spent: -30.25, paid: 10, due: 20);
+    expect(split.left, 200.25);
+    expect(split.segments, [0, 2000, 20025]);
   });
 }

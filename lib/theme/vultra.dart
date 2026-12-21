@@ -85,10 +85,24 @@ class VultraNav extends StatelessWidget {
     const icons = [VIconsLine.house, VIconsLine.chartPieSlice, VIconsLine.listBullets, VIconsLine.bank, VIconsLine.chartBar];
     const filled = [VIcons.house, VIcons.chartPieSlice, VIcons.listBullets, VIcons.bank, VIcons.chartBar];
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 230);
-    return SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+    // Cover the safe area and the margins too, including while lists scroll.
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned(top: -14, left: 0, right: 0, height: 14, child: IgnorePointer(
+        child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [c.bg.withValues(alpha: 0), c.bg],
+        ))))),
+      ColoredBox(key: const Key('nav-surface'), color: c.bg,
+        child: SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460),
-        child: VGlass(radius: 38, height: 70, padding: const EdgeInsets.all(5), blur: 24,
-          color: c.isDark ? const Color(0xD41D1F24) : const Color(0xEFFFFFFF),
+        child: Container(height: 70, padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: c.isDark ? const Color(0xFF1D1F24) : Colors.white,
+            border: Border.all(color: c.glassEdge, width: .7),
+            borderRadius: BorderRadius.circular(38),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .25 : .07),
+              blurRadius: 18, offset: const Offset(0, 5))],
+          ),
           child: Stack(fit: StackFit.expand, children: [
             AnimatedAlign(duration: duration, curve: Curves.easeOutCubic, alignment: Alignment(index / 2 - 1, 0),
               child: FractionallySizedBox(widthFactor: .2, heightFactor: 1, child: DecoratedBox(
@@ -108,7 +122,8 @@ class VultraNav extends StatelessWidget {
                       color: index == i ? c.text : c.textMuted).copyWith(fontSize: 11.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500))),
                   ])))),
             ]),
-          ])))));
+          ])))))),
+    ]);
   }
 }
 
@@ -133,15 +148,15 @@ class BudgetBand extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 440),
             curve: Curves.easeOutCubic, builder: (context, value, child) => SizedBox(height: 21, width: double.infinity,
               child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: value,
-                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: CustomPaint(painter: const _Stripe(), child: const SizedBox.expand())))))))),
+                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: CustomPaint(painter: const BudgetStripe(), child: const SizedBox.expand())))))))),
         const SizedBox(height: 8),
         Row(children: [Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(left, style: text))),
           const SizedBox(width: 6), Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(right, style: text)))]),
       ]));
   }
 }
-class _Stripe extends CustomPainter {
-  const _Stripe();
+class BudgetStripe extends CustomPainter {
+  const BudgetStripe();
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..shader = const LinearGradient(colors: [Color(0xFFA6F46B), Color(0xFF86E442)]).createShader(Offset.zero & size));
@@ -151,7 +166,7 @@ class _Stripe extends CustomPainter {
     }
   }
   @override
-  bool shouldRepaint(_Stripe old) => false;
+  bool shouldRepaint(BudgetStripe old) => false;
 }
 
 class LedgerIcon extends StatelessWidget {
