@@ -81,8 +81,8 @@ class BankWallet extends StatelessWidget {
                       if (front)
                         const Icon(VIcons.checkCircle, color: lime, size: 21)
                       else
-                        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.moneyWhole(bank.total),
-                            style: VText.amount(context.vc, size: 14, color: Colors.white)))),
+                        Flexible(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.moneyWhole(bank.total),
+                            style: VText.amount(context.vc, size: 14, color: Colors.white))))),
                     ])),
                     if (front) ...[
                       const SizedBox(height: 8),
@@ -94,8 +94,8 @@ class BankWallet extends StatelessWidget {
                         Expanded(child: Text(l.homeDueThisMonth, maxLines: 2, overflow: TextOverflow.ellipsis,
                             style: VText.label(context.vc, color: Colors.white))),
                         const SizedBox(width: 8),
-                        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(due),
-                            style: VText.amount(context.vc, size: 15, color: Colors.white)))),
+                        Flexible(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(due),
+                            style: VText.amount(context.vc, size: 15, color: Colors.white))))),
                       ]),
                       const SizedBox(height: 17),
                     ] else const SizedBox(height: 24),

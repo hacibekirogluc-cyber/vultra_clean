@@ -248,14 +248,15 @@ void main() {
     testWidgets('aynı bankada üç ürün, sabit toplam ($mode)', variant: ios, (tester) async {
       await _seed();
       final rows = await Finance.loadDebtMaps();
+      rows[2]['amount'] = 3600.25;
       rows[1]['bankName'] = 'Garanti BBVA';
       rows[3]['bankName'] = 'Garanti BBVA';
       await Finance.saveDebtMaps(rows);
       await _open(tester, const BankaScreen(), dark: dark);
       String amount(String id) => tester.widget<Text>(find.byKey(Key(id))).data!;
       final total = amount('wallet-total');
-      expect(total, MarketSettings.instance.money(146630));
-      expect(amount('wallet-bank-total'), total);
+      expect(total, MarketSettings.instance.money(150230.25));
+      expect(amount('wallet-bank-total'), MarketSettings.instance.money(146630));
       for (final id in ['g', 'i', 't']) {
         expect(find.byKey(Key('wallet-product-$id')), findsOneWidget);
       }
@@ -263,12 +264,12 @@ void main() {
       await tester.tap(find.text('Akbank'));
       await tester.pumpAndSettle();
       expect(amount('wallet-total'), total);
-      expect(amount('wallet-bank-total'), MarketSettings.instance.money(0));
+      expect(amount('wallet-bank-total'), MarketSettings.instance.money(3600.25));
       expect(find.byKey(const Key('wallet-product-g')), findsNothing);
       expect(find.byKey(const Key('wallet-product-a')), findsOneWidget);
       await tester.fling(find.byKey(const Key('wallet-bank-akbank')), const Offset(-200, 0), 800);
       await tester.pumpAndSettle();
-      expect(amount('wallet-bank-total'), total);
+      expect(amount('wallet-bank-total'), MarketSettings.instance.money(146630));
       _noErrors(tester);
     });
 

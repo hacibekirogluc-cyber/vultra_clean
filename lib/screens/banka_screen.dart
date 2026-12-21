@@ -235,13 +235,30 @@ class _BankaScreenState extends State<BankaScreen> {
     final l = context.l10n;
     final name = debt.isLoan && debt.loanKind.isNotEmpty ? loanKindLabel(l, debt.loanKind) : debtTypeLabel(l, debt.type);
     final suffix = debt.isCard && debt.last4 != null ? '  •• ${debt.last4}' : count > 1 ? '  ·  $number' : '';
+    final subtitle = debt.amount > 0 || debt.isPaidThisMonth ? dueLine(context, debt) : null;
+    final narrow = MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(16) > 18;
     return GestureDetector(
       key: ValueKey('wallet-product-${debt.id}'),
       onLongPress: () => _editDebt(debt),
-      child: VLedgerRow(
+      child: narrow ? InkWell(
+        onTap: () => openDebtDetail(context, debt),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            _tile(debt.type),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$name$suffix', style: VText.body(c, weight: FontWeight.w600)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(debt.amount), style: VText.amount(c))),
+              if (subtitle != null) Text(subtitle, style: VText.caption(c)),
+            ])),
+            Icon(VIconsLine.caretRight, size: 15, color: c.textSubtle),
+          ]),
+        ),
+      ) : VLedgerRow(
         leading: _tile(debt.type),
         title: '$name$suffix',
-        subtitle: debt.amount > 0 || debt.isPaidThisMonth ? dueLine(context, debt) : null,
+        subtitle: subtitle,
         amount: _m.money(debt.amount),
         trailing: Icon(VIconsLine.caretRight, size: 15, color: c.textSubtle),
         onTap: () => openDebtDetail(context, debt),
