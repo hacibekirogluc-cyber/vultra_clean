@@ -623,6 +623,8 @@ void main() {
     expect(Finance.opening(DateTime.now()), 35000.50);
     expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, 57609.25);
     expect(find.text('Bugün kullanılabilir  5.609,25 ₺'), findsOneWidget);
+    expect(tester.getBottomLeft(find.byKey(const Key('upcoming-g'))).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(VultraNav)).dy));
     await _capture(tester, 'vultra_opening');
     await tester.tap(find.byType(MonthSummary));
     await tester.pumpAndSettle();

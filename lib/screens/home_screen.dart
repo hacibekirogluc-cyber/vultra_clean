@@ -421,6 +421,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final tr = context.dateLocale == 'tr';
     final days = DateUtils.getDaysInMonth(now.year, now.month);
     final pending = _byDue(now).where((d) => !d.isPaidThisMonth && d.due > 0).take(3);
+    final inlineMonth = MediaQuery.sizeOf(context).width >= 370 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 16 && MediaQuery.sizeOf(context).height < 890;
+    final monthButton = TextButton(onPressed: _showCalendar, child: VChip(children: [
+        Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.label(h, color: h.text)),
+        const SizedBox(width: 5), Icon(VIconsLine.caretDown, size: 12, color: h.text),
+      ]));
     Widget action(IconData icon, String label, VoidCallback onTap) => Flexible(child: Semantics(
       label: label, button: true, onTap: onTap, excludeSemantics: true,
       child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: SizedBox(width: 99,
@@ -436,12 +442,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         Expanded(child: Align(alignment: Alignment.centerLeft, child: Semantics(button: true, label: l.profileTitle,
           child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
             child: const SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Wordmark())))))),
+        if (inlineMonth) monthButton,
         VGlassIconButton(icon: VIconsLine.bell, label: l.homePaymentCalendar, onTap: _showCalendar),
       ])),
-      TextButton(onPressed: _showCalendar, child: VChip(children: [
-        Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.label(h, color: h.text)),
-        const SizedBox(width: 5), Icon(VIconsLine.caretDown, size: 12, color: h.text),
-      ])),
+      if (!inlineMonth) monthButton,
       const SizedBox(height: 9),
       Text(hasBudget ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
       const SizedBox(height: 6),

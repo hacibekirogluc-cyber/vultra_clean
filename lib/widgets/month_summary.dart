@@ -123,9 +123,12 @@ class MonthSummary extends StatelessWidget {
           const SizedBox(height: 12),
           InkWell(key: const Key('opening-edit'), onTap: () => Navigator.pop(sheet, false),
             child: SizedBox(height: 48, child: Row(children: [
-              Expanded(child: Text(tr ? 'Devreden bakiye' : 'Opening balance', style: VText.body(c))),
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(split.opening), style: VText.amount(c, size: 18)))),
-              const SizedBox(width: 8), Icon(VIconsLine.pencilSimple, color: c.accent, size: 19),
+              Expanded(child: Row(children: [
+                Flexible(child: Text(tr ? 'Devreden bakiye' : 'Opening balance', style: VText.body(c))),
+                const SizedBox(width: 6), Icon(VIconsLine.pencilSimple, color: c.accent, size: 17),
+              ])),
+              Expanded(child: FittedBox(alignment: Alignment.centerRight, fit: BoxFit.scaleDown,
+                  child: Text(ledgerMoney(split.opening), style: VText.amount(c, size: 18)))),
             ]))),
           for (final (label, value) in [
             (tr ? 'Planlanan gelir' : 'Expected income', split.income),
@@ -141,7 +144,7 @@ class MonthSummary extends StatelessWidget {
             Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
               Expanded(child: Text(label, style: VText.body(c))),
               const SizedBox(width: 8),
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(ledgerMoney(value), style: VText.amount(c, size: 18)))),
+              Expanded(child: FittedBox(alignment: Alignment.centerRight, fit: BoxFit.scaleDown, child: Text(ledgerMoney(value), style: VText.amount(c, size: 18)))),
             ])),
           const SizedBox(height: 12),
           Text(tr ? 'Güncel nakit, devreden bakiye ve hesaba geçen gelirden gerçekleşen giderler düşülerek hesaplanır. Bekleyen ödemeler için para ayrılır.'
