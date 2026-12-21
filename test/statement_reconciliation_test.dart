@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vultra_clean/debt.dart';
 import 'package:vultra_clean/finance.dart';
+import 'package:vultra_clean/statement/issuers.dart';
 import 'package:vultra_clean/statement/statement.dart';
 import 'package:vultra_clean/statement/statement_import.dart';
 
@@ -117,5 +118,23 @@ void main() {
 
   test('Bilinmeyen işlem türü harcama sayılmaz', () {
     expect(() => StatementEntry.fromJson({'title': 'X', 'kind': 'other', 'cents': 100}), throwsStateError);
+  });
+
+  test('Banka adı tam sözcükle eşleşir, benzer adla yanlış kart seçilmez', () {
+    expect(StatementIssuers.same('Garanti BBVA', 'Garanti • Bonus'), isTrue);
+    expect(StatementIssuers.same('Garanti BBVA', 'Garantili Kart'), isFalse);
+    expect(StatementIssuers.same('Türkiye A', 'Türkiye B'), isFalse);
+    expect(StatementIssuers.supports('Tanımsız Banka'), isFalse);
+  });
+
+  test('Elle girilmiş ve iade edilmiş harcama kullanıcı onayıyla dengelenir', () async {
+    final key = await box().add({'date': '2026-12-01', 'amount': 100, 'note': 'Test'});
+    final plan = await StatementPlan.prepare(bill([purchase(), refund(10000)]));
+    plan.spending.singleWhere((s) => s.duplicateKey == key).merge = true;
+    final undo = await save(plan);
+    expect(Finance.monthSpending(box(), 2026, 12), 0);
+    expect(await undo.run(), isTrue);
+    expect(box().length, 1);
+    expect(box().get(key)['note'], 'Test');
   });
 }

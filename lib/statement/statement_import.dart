@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../debt.dart';
 import '../finance.dart';
 import '../l10n/labels.dart' show DebtType;
+import 'issuers.dart';
 import 'merchants.dart';
 import 'statement.dart';
 
@@ -46,7 +47,7 @@ class ImportUndo {
 
   Future<void> _append(Box box, Map data) async {
     final key = await box.add(data);
-    _written[key] = data;
+    _written[key] = Map.of(data);
   }
 
   Future<bool> run() async {
@@ -147,10 +148,10 @@ class StatementPlan {
 
     final manual = <dynamic, Map>{
       for (final e in existing.entries)
-        if (e.value is Map && (e.value as Map)['source'] != 'statement') e.key: e.value as Map,
+        if (e.value is Map && (e.value as Map)['source'] != 'statement') e.key: Map.of(e.value as Map),
     };
     final spending = <PlannedSpending>[];
-    for (final entry in _withoutCancelled(statement.entries)) {
+    for (final entry in _withoutCancelled(statement.entries, manual, card?.id)) {
       final dynamic key = _findDuplicate(entry, manual, card?.id);
       final Map? duplicate = key == null ? null : manual.remove(key);
       spending.add(PlannedSpending(
@@ -167,7 +168,7 @@ class StatementPlan {
 
   // Yalnızca aynı ayda, tek bir kesin eşleşme varsa iki satırı kapat.
   // Diğer iadeleri kendi tarihinde eksi tutarla kaydet.
-  static List<StatementEntry> _withoutCancelled(List<StatementEntry> entries) {
+  static List<StatementEntry> _withoutCancelled(List<StatementEntry> entries, Map<dynamic, Map> manual, String? cardId) {
     final purchases = entries.where((e) => e.kind == EntryKind.purchase).toList();
     final credits = <StatementEntry>[];
     for (final refund in entries.where((e) => e.kind == EntryKind.refund)) {
@@ -177,7 +178,7 @@ class StatementPlan {
           p.date!.year == date.year && p.date!.month == date.month && !p.date!.isAfter(date) &&
           p.installmentNo == null && refund.installmentNo == null &&
           p.cents == -refund.cents && name.isNotEmpty && fold(p.title).trim() == name).toList();
-      if (matches.length == 1) {
+      if (matches.length == 1 && _findDuplicate(matches.single, manual, cardId) == null) {
         purchases.remove(matches.single);
       } else {
         credits.add(refund);
@@ -204,8 +205,7 @@ class StatementPlan {
   }
 
   static List<Debt> _cardCandidates(Statement statement, List<Debt> debts) {
-    final String bank = fold(statement.bank.split(' ').first);
-    final cards = debts.where((d) => d.isCard && fold(d.bankName).contains(bank));
+    final cards = debts.where((d) => d.isCard && StatementIssuers.same(statement.bank, d.bankName));
     final exact = cards.where((d) => d.last4 != null && d.last4 == statement.last4).toList();
     return exact.isNotEmpty ? exact : cards.where((d) => d.last4 == null).toList();
   }
@@ -271,7 +271,7 @@ class StatementPlan {
         if (s.willMerge) {
           undo._replaced[s.duplicateKey] = s.duplicate!;
           await box.put(s.duplicateKey, data);
-          undo._written[s.duplicateKey] = data;
+          undo._written[s.duplicateKey] = Map.of(data);
         } else {
           await undo._append(box, data);
         }

@@ -43,7 +43,7 @@ class SpendRing extends StatelessWidget {
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 900),
               curve: Curves.easeOutCubic,
               builder: (context, t, child) => CustomPaint(
-                painter: RingPainter([for (final e in categories) (total > 0 ? math.max(0.0, e.value) / total : 0.0, SpendCategories.of(e.key).color, SpendCategories.of(e.key).icon)], t),
+                painter: RingPainter([for (final e in categories) if (e.value > 0) (e.value / total, SpendCategories.of(e.key).color, SpendCategories.of(e.key).icon)], t),
                 child: child,
               ),
               child: Padding(

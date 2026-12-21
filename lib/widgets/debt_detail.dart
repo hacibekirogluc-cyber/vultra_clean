@@ -11,7 +11,7 @@ import '../l10n/labels.dart';
 import '../main.dart' show RootShell;
 import '../market.dart';
 import '../screens/banka_screen.dart' show BankaScreen;
-import '../statement/merchants.dart' show fold;
+import '../statement/issuers.dart';
 import '../statement/statement_import.dart' show futureInstallments;
 import '../statement/statement_reader.dart';
 import '../theme/app_theme.dart';
@@ -356,7 +356,7 @@ class _DebtDetailViewState extends State<DebtDetailView> {
 
   List<Widget> _cardSpending(AppLocalizations l, VColors c) {
     final items = _periodItems();
-    final bool canUpload = StatementReader.isAvailable && fold(d.bankName).contains('GARANTI');
+    final bool canUpload = StatementReader.isAvailable && StatementIssuers.supports(d.bankName);
     if (items.isEmpty) {
       return [
         _title(c, l.periodSpending),
@@ -383,7 +383,7 @@ class _DebtDetailViewState extends State<DebtDetailView> {
       groups.putIfAbsent((e.value['category'] ?? 'Diğer').toString(), () => []).add(e);
     }
     double total(Iterable<MapEntry<dynamic, Map>> list) => list.fold(0.0, (s, e) => s + ((e.value['amount'] ?? 0) as num).toDouble());
-    final double all = total(items);
+    final positive = groups.values.map(total).where((v) => v > 0).fold<double>(0, (s, v) => s + v);
     final order = groups.keys.toList()..sort((a, b) => total(groups[b]!).compareTo(total(groups[a]!)));
     final future = d.statement == null ? const <(DateTime, double)>[] : futureInstallments(items.map((e) => e.value), d.statement!.cut);
 
@@ -402,7 +402,7 @@ class _DebtDetailViewState extends State<DebtDetailView> {
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) => VMeter(
                   height: 10,
-                  parts: [for (final id in order) (all > 0 ? total(groups[id]!) / all * t : 0.0, SpendCategories.of(id).color)],
+                  parts: [for (final id in order) if (total(groups[id]!) > 0) (total(groups[id]!) / positive * t, SpendCategories.of(id).color)],
                 ),
               ),
             ),
