@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 
@@ -238,69 +239,83 @@ abstract final class VSpace {
 abstract final class VText {
   static const _tnum = [FontFeature.tabularFigures()];
 
+  /// Flutter's documented Apple system family proxies; non-Apple keeps its native fallback.
+  static String? systemFamily(double size) =>
+      defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS
+          ? (size >= 20 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText')
+          : null;
+
   /// Büyük tutar / sayfa başlığı.
   static TextStyle display(VColors c, {double size = 32}) => TextStyle(
+        fontFamily: systemFamily(size),
         fontSize: size,
         height: 1.08,
-        letterSpacing: -size * 0.03,
+        letterSpacing: -size * 0.018,
         fontWeight: FontWeight.w600,
         color: c.text,
         fontFeatures: _tnum,
       );
 
   static TextStyle title(VColors c, {double size = 22}) => TextStyle(
+        fontFamily: systemFamily(size),
         fontSize: size,
         height: 1.2,
-        letterSpacing: -0.3,
+        letterSpacing: -0.15,
         fontWeight: FontWeight.w600,
         color: c.text,
       );
 
   static TextStyle heading(VColors c) => TextStyle(
+        fontFamily: systemFamily(17),
         fontSize: 17,
-        height: 1.3,
-        letterSpacing: -0.43,
+        height: 1.25,
+        letterSpacing: -0.22,
         fontWeight: FontWeight.w600,
         color: c.text,
       );
 
   static TextStyle body(VColors c, {Color? color, FontWeight weight = FontWeight.w400}) => TextStyle(
+        fontFamily: systemFamily(16),
         fontSize: 16,
         height: 1.32,
-        letterSpacing: -0.32,
+        letterSpacing: -0.14,
         fontWeight: weight,
         color: color ?? c.text,
       );
 
   static TextStyle label(VColors c, {Color? color}) => TextStyle(
+        fontFamily: systemFamily(13.5),
         fontSize: 13.5,
         height: 1.3,
-        letterSpacing: -0.1,
+        letterSpacing: 0,
         fontWeight: FontWeight.w400,
         color: color ?? c.textMuted,
       );
 
   static TextStyle caption(VColors c, {Color? color}) => TextStyle(
+        fontFamily: systemFamily(13),
         fontSize: 13,
         height: 1.3,
-        letterSpacing: -0.08,
+        letterSpacing: 0,
         fontWeight: FontWeight.w400,
         color: color ?? c.textMuted,
       );
 
   /// Küçük bölüm başlığı ("Bugün").
   static TextStyle overline(VColors c) => TextStyle(
+        fontFamily: systemFamily(13.5),
         fontSize: 13.5,
-        letterSpacing: -0.1,
+        letterSpacing: 0,
         fontWeight: FontWeight.w600,
         color: c.textMuted,
       );
 
   /// Para/sayı: eşit genişlikli rakamlar.
   static TextStyle amount(VColors c, {double size = 16, Color? color, FontWeight? weight}) => TextStyle(
+        fontFamily: systemFamily(size),
         fontSize: size,
         height: 1.2,
-        letterSpacing: -size * 0.012,
+        letterSpacing: -size * 0.008,
         fontWeight: weight ?? FontWeight.w500,
         color: color ?? c.text,
         fontFeatures: _tnum,
@@ -348,7 +363,7 @@ abstract final class VTheme {
       borderRadius: BorderRadius.circular(VRadius.sm),
       borderSide: BorderSide.none,
     );
-    const btnText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2);
+    final btnText = TextStyle(fontFamily: VText.systemFamily(16), fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.1);
 
     return base.copyWith(
       colorScheme: scheme,
@@ -424,7 +439,7 @@ abstract final class VTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: c.accent,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: TextStyle(fontFamily: VText.systemFamily(15), fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -938,12 +953,13 @@ class VBoldTile extends StatelessWidget {
   /// Zeminin üstünde okunan yazı rengi.
   static Color inkOn(Color color) => color.computeLuminance() > 0.4 ? Colors.black : Colors.white;
 
-  static TextStyle title(Color ink) => TextStyle(fontSize: 15, height: 1.25, letterSpacing: -0.2, fontWeight: FontWeight.w600, color: ink);
+  static TextStyle title(Color ink) => TextStyle(fontFamily: VText.systemFamily(15), fontSize: 15, height: 1.25, letterSpacing: -0.1, fontWeight: FontWeight.w600, color: ink);
 
   static TextStyle figure(Color ink, {double size = 30}) => TextStyle(
+        fontFamily: VText.systemFamily(size),
         fontSize: size,
         height: 1.12,
-        letterSpacing: -size * 0.032,
+        letterSpacing: -size * 0.018,
         fontWeight: FontWeight.w600,
         color: ink,
         fontFeatures: const [FontFeature.tabularFigures()],

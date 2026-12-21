@@ -150,7 +150,6 @@ class BankCardFace extends StatelessWidget {
   /// Mat, okunur hesap özeti; kart ayrıntısı açıldığında tam yüz korunur.
   Widget _summary(BuildContext context, double amount) {
     final c = context.vc;
-    final l = context.l10n;
     final m = MarketSettings.instance;
     final suffix = debt.last4 == null ? '' : ' •••• ${debt.last4}';
     final String due = dueLine(context, debt);

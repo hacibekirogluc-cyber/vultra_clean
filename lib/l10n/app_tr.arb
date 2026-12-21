@@ -583,6 +583,12 @@
     }
   },
   "homeLedgerTitle": "Defterim",
+  "homeDebtSummary": "Borçlarım",
+  "homeDebtCards": "Kredi kartları",
+  "homeDebtOverdrafts": "Ek hesaplar",
+  "homeDebtLoans": "Krediler",
+  "homeDebtRemaining": "Kalan borç",
+  "homeDebtDue": "Bu ay ödenecek",
   "homeRemaining": "Ay sonunda kalan",
   "homeTitle": "Defterim",
   "inDays": "{days} gün sonra",

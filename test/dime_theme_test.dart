@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
 
@@ -19,6 +20,15 @@ void main() {
       }
       expect(contrast(c.onAction, c.action), greaterThanOrEqualTo(4.5));
     }
+  });
+
+  test('Apple typography uses documented text and display families', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      expect(VText.body(VColors.light).fontFamily, 'CupertinoSystemText');
+      expect(VText.display(VColors.dark, size: 40).fontFamily, 'CupertinoSystemDisplay');
+      expect(VText.amount(VColors.dark, size: 16).fontFamily, 'CupertinoSystemText');
+    } finally { debugDefaultTargetPlatformOverride = null; }
   });
 
   test('light and dark retain identical structure tokens', () {

@@ -526,7 +526,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
           child: Row(children: [
-            Expanded(child: Text(l.homeMyCards, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.title(c))),
+            Expanded(child: Text(l.homeDebtSummary, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.title(c))),
             TextButton.icon(
               onPressed: canUpload ? _upload : () => RootShell.goTo(3),
               icon: Icon(canUpload ? VIconsLine.filePdf : VIconsLine.plus, size: 18, color: c.text),
@@ -535,6 +535,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ]),
         ),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: _debtOverview(l, c, cards)),
         SizedBox(
           key: _walletKey,
           height: BankCardFace.summaryHeight,
@@ -586,6 +587,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
         ),
       ],
+    );
+  }
+
+  /// Gerçek borç bakiyeleri ve bu ay henüz bekleyen ödemeler;
+  /// kredi limiti, kalan borç veya ödeme gibi gösterilmez.
+  Widget _debtOverview(AppLocalizations l, VColors c, List<Debt> debts) {
+    final now = DateTime.now();
+    final groups = [
+      ('card', l.homeDebtCards, debts.where((d) => d.isCard).toList()),
+      ('overdraft', l.homeDebtOverdrafts, debts.where((d) => d.isOverdraft).toList()),
+      ('loan', l.homeDebtLoans, debts.where((d) => d.isLoan).toList()),
+    ];
+    return VCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Column(children: [
+        Row(children: [
+          const Expanded(flex: 3, child: SizedBox.shrink()),
+          Expanded(flex: 2, child: Text(l.homeDebtRemaining, textAlign: TextAlign.right, style: VText.caption(c))),
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: Text(l.homeDebtDue, textAlign: TextAlign.right, maxLines: 2, style: VText.caption(c))),
+        ]),
+        for (final (key, title, accounts) in groups)
+          if (accounts.isNotEmpty) ...[
+            Divider(height: 1, thickness: 0.5, color: c.border),
+            Builder(builder: (context) {
+              final remaining = accounts.fold<double>(0, (sum, d) => sum + math.max(0.0, d.amount));
+              final due = accounts.where((d) => d.isDueThisMonth(now)).fold<double>(0, (sum, d) => sum + d.due);
+              void go() => RootShell.goTo(3);
+              return Semantics(
+                key: ValueKey('home-debt-$key'),
+                button: true,
+                label: '$title, ${l.homeDebtRemaining} ${_m.moneyWhole(remaining)}, ${l.homeDebtDue} ${_m.moneyWhole(due)}',
+                onTap: go,
+                excludeSemantics: true,
+                child: InkWell(onTap: go, child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      Expanded(flex: 3, child: Text(title, maxLines: 2, style: VText.body(c, weight: FontWeight.w500))),
+                      Expanded(flex: 2, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                          child: Text(_m.moneyWhole(remaining), style: VText.amount(c, weight: FontWeight.w600)))),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 2, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                          child: Text(_m.moneyWhole(due), style: VText.amount(c, color: due > 0 ? c.warning : c.textMuted)))),
+                    ]),
+                  ),
+                )),
+              );
+            }),
+          ],
+      ]),
     );
   }
 

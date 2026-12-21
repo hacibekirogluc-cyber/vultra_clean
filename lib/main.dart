@@ -381,7 +381,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
                 const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: color)),
+                  child: Text(label, maxLines: 1, style: TextStyle(fontFamily: VText.systemFamily(11), fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: color)),
                 ),
               ],
             ),

@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:vultra_clean/debt.dart';
 import 'package:vultra_clean/finance.dart';
+import 'package:vultra_clean/market.dart';
 import 'package:vultra_clean/l10n/labels.dart';
 import 'package:vultra_clean/screens/analysis_screen.dart';
 import 'package:vultra_clean/screens/banka_screen.dart';
@@ -196,11 +197,18 @@ void main() {
       expect(tester.widget<BankCardFace>(find.byType(BankCardFace).first).compact, isTrue);
       expect(find.text('Defterim'), findsOneWidget);
       expect(find.byType(MonthSummary), findsOneWidget);
+      expect(find.text('Borçlarım'), findsOneWidget);
       expect(find.text('Ekstre yükle'), findsOneWidget);
+      for (final (key, type, amount) in [('card', 'Kredi Kartı', 14250), ('overdraft', 'Ek Hesap', 5000), ('loan', 'Kredi', 127380)]) {
+        final row = find.byKey(ValueKey('home-debt-$key'));
+        final due = (await DebtStore.load()).where((d) => d.type == type && d.isDueThisMonth(DateTime.now())).fold<double>(0, (sum, d) => sum + d.due);
+        expect(find.descendant(of: row, matching: find.text(MarketSettings.instance.moneyWhole(amount))), findsOneWidget);
+        expect(find.descendant(of: row, matching: find.text(MarketSettings.instance.moneyWhole(due))), findsWidgets);
+      }
       await _capture(tester, '1_ana_sayfa_$mode');
 
       // İlk kart: son ödemesi en yakın olan.
-      await tester.ensureVisible(find.byType(BankCardFace).first);
+      await Scrollable.ensureVisible(tester.element(find.byType(BankCardFace).first), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(find.byType(BankCardFace).first);
       await tester.pumpAndSettle();
