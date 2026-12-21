@@ -12,6 +12,9 @@ import '../l10n/labels.dart';
 import '../market.dart';
 import '../premium.dart';
 import '../theme/app_theme.dart';
+import '../theme/vultra.dart';
+import '../statement/statement_reader.dart';
+import '../widgets/statement_sheet.dart';
 import '../widgets/bank_card.dart';
 import '../widgets/bank_wallet.dart';
 import '../widgets/debt_detail.dart';
@@ -279,7 +282,7 @@ class _BankaScreenState extends State<BankaScreen> {
       for (final t in _types) if (active != null) active.products.where((d) => d.type == t).toList(),
     ];
     return VPage(
-      editorial: true,
+      editorial: true, branded: true,
       title: tr ? 'Bankalar' : 'Banks',
       onRefresh: _loadFromDisk,
       trailing: IconButton(
@@ -287,16 +290,15 @@ class _BankaScreenState extends State<BankaScreen> {
         style: IconButton.styleFrom(backgroundColor: BankWallet.lime, foregroundColor: const Color(0xFF132510)),
         icon: const Icon(VIconsLine.plus), onPressed: () => _startAddAccount(),
       ),
-      header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l.homeTotalDebt, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
+      header: Column(children: [
+        Text(tr ? 'Toplam borç · Tüm bankalar' : 'Total debt · All banks', style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
         const SizedBox(height: 4),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(_m.money(total), key: const Key('wallet-total'),
-            style: VText.display(c, size: 40))),
+        MoneyFocus(total, key: const Key('wallet-total')),
         if (active != null) ...[
           const SizedBox(height: 6),
           Wrap(spacing: 6, children: [
             Text(l.homeDueThisMonth, style: VText.label(c)),
-            Text(_m.money(due), key: const Key('wallet-due'), style: VText.label(c, color: c.text)),
+            Text(_m.money(due), key: const Key('wallet-due'), style: VText.amount(c, size: 15, color: c.accent)),
           ]),
           const SizedBox(height: 18),
           BankWallet(banks: banks, active: active, onSelect: _select,
@@ -321,15 +323,22 @@ class _BankaScreenState extends State<BankaScreen> {
         else
           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
             Row(children: [
-              Expanded(child: Text(tr ? 'Hesaplarım' : 'My accounts', style: VText.title(c, size: 19))),
+              Expanded(child: Text(tr ? '${active.name} hesapları' : '${active.name} accounts', style: VText.title(c, size: 18))),
               TextButton(key: const Key('wallet-add-here'), onPressed: () => _startAddAccount(active),
                   child: Text('+ ${l.addAction}', style: VText.body(c, color: c.text, weight: FontWeight.w500))),
             ]),
             const SizedBox(height: 4),
-            VGroup(children: [
-              for (final group in groups)
-                for (final (i, d) in group.indexed) _product(d, i + 1, group.length),
-            ]),
+            for (final group in groups)
+              for (final (i, d) in group.indexed) _product(d, i + 1, group.length),
+            if (StatementReader.isAvailable)
+              TextButton.icon(onPressed: () async {
+                final id = await uploadStatement(context);
+                if (!mounted || id == null) return;
+                await _loadFromDisk();
+                if (!mounted) return;
+                final match = myDebts.where((d) => d.id == id);
+                if (match.isNotEmpty) setState(() => _bankKey = WalletBank.keyOf(match.first.bankName));
+              }, icon: const Icon(VIconsLine.filePdf), label: Text(l.statementUpload)),
           ])),
       ],
     );

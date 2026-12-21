@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 
 import 'vicons.dart';
+import 'vultra.dart' show Wordmark, VultraSky;
 
 export 'vicons.dart';
 
@@ -107,8 +108,8 @@ class VColors extends ThemeExtension<VColors> {
     text: Color(0xFF121212),
     textMuted: Color(0xFF62676D),
     textSubtle: Color(0xFF676C72),
-    accent: Color(0xFF0068DA),
-    accentSoft: Color(0x1F0068DA),
+    accent: Color(0xFF336509),
+    accentSoft: Color(0x299FE870),
     onAccent: Color(0xFFFFFFFF),
     action: Color(0xFF121212),
     onAction: Color(0xFFFFFFFF),
@@ -127,7 +128,7 @@ class VColors extends ThemeExtension<VColors> {
 
   static const dark = VColors(
     isDark: true,
-    bg: Color(0xFF101113),
+    bg: Color(0xFF090B10),
     surface: Color(0xFF1B1D20),
     surfaceAlt: Color(0xFF292B2E),
     raised: Color(0xFF202225),
@@ -136,13 +137,13 @@ class VColors extends ThemeExtension<VColors> {
     text: Color(0xFFF1F1F2),
     textMuted: Color(0xFFA7A9AE),
     textSubtle: Color(0xFF95989D),
-    accent: Color(0xFF409CFF),
-    accentSoft: Color(0x33409CFF),
+    accent: Color(0xFF9FE870),
+    accentSoft: Color(0x339FE870),
     onAccent: Color(0xFF000000),
     action: Color(0xFFF1F1F2),
     onAction: Color(0xFF000000),
     success: Color(0xFF30D158),
-    successSoft: Color(0x2430D158),
+    successSoft: Color(0x249FE870),
     warning: Color(0xFFFF9F0A),
     warningSoft: Color(0x24FF9F0A),
     danger: Color(0xFFFF6961),
@@ -574,6 +575,7 @@ class VPage extends StatefulWidget {
     this.glow = VGlow.brand,
     this.glowTail = 240,
     this.editorial = false,
+    this.branded = false,
   });
 
   final String title;
@@ -604,6 +606,7 @@ class VPage extends StatefulWidget {
   final double glowTail;
   /// Neutral editorial header; legacy feature-specific colored stages remain available.
   final bool editorial;
+  final bool branded;
 
   @override
   State<VPage> createState() => _VPageState();
@@ -642,7 +645,12 @@ class _VPageState extends State<VPage> {
               padding: const EdgeInsets.only(bottom: 14),
               child: VGlassIconButton(icon: VIconsLine.caretLeft, label: MaterialLocalizations.of(context).backButtonTooltip, onTap: () => Navigator.maybePop(context)),
             ),
-          Row(
+          if (widget.branded)
+            SizedBox(height: 44, child: Row(children: [
+              const Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: Wordmark()))),
+              if (widget.trailing != null) widget.trailing!,
+            ]))
+          else Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
@@ -687,6 +695,7 @@ class _VPageState extends State<VPage> {
         color: c.bg,
         child: Stack(
           children: [
+            if (widget.branded) const Positioned(top: 0, left: 0, right: 0, height: 460, child: VultraSky()),
             // Legacy feature stages retain their original color.
             if (!widget.editorial) AnimatedBuilder(
               animation: Listenable.merge([_offset, _heroH]),

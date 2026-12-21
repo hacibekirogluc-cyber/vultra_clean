@@ -70,7 +70,7 @@ class BankWallet extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: CustomPaint(
-                painter: CardArt.of(name),
+                painter: front ? const CardArt(Color(0xFF29313E), 2) : CardArt.of(name),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -86,16 +86,18 @@ class BankWallet extends StatelessWidget {
                     ])),
                     if (front) ...[
                       const SizedBox(height: 8),
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(active.total),
-                          key: const Key('wallet-bank-total'),
-                          style: VText.display(context.vc, size: 31).copyWith(color: Colors.white))),
-                      const SizedBox(height: 12),
                       Row(children: [
-                        Expanded(child: Text(l.homeDueThisMonth, maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: VText.label(context.vc, color: Colors.white))),
-                        const SizedBox(width: 8),
-                        Flexible(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(due),
-                            style: VText.amount(context.vc, size: 15, color: Colors.white))))),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr ? 'Banka borcu' : 'Bank total', style: VText.caption(context.vc, color: Colors.white70)),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(active.total), key: const Key('wallet-bank-total'),
+                              style: VText.amount(context.vc, size: 23, color: Colors.white))),
+                        ])),
+                        Container(width: 1, height: 38, color: Colors.white30, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr ? 'Bu ay' : 'This month', style: VText.caption(context.vc, color: Colors.white70)),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(m.money(due),
+                              style: VText.amount(context.vc, size: 23, color: lime))),
+                        ])),
                       ]),
                       const SizedBox(height: 17),
                     ] else const SizedBox(height: 24),

@@ -25,6 +25,7 @@ import 'package:vultra_clean/screens/onboarding_screen.dart';
 import 'package:vultra_clean/screens/quick_setup_screen.dart';
 import 'package:vultra_clean/screens/transactions_screen.dart';
 import 'package:vultra_clean/theme/app_theme.dart';
+import 'package:vultra_clean/theme/vultra.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
 import 'package:vultra_clean/widgets/bank_wallet.dart';
 import 'package:vultra_clean/widgets/month_summary.dart';
@@ -189,6 +190,33 @@ void main() {
   tearDown(Hive.close);
 
   for (final dark in [false, true]) {
+    testWidgets('beş sekme, bütçe ve vade ($dark)', variant: ios, (tester) async {
+      await _seed();
+      final mode = dark ? 'koyu' : 'acik';
+      final screens = <Widget>[const HomeScreen(), const DashboardScreen(), const TransactionsScreen(), const BankaScreen(), const AnalysisScreen()];
+      for (final (i, screen) in screens.indexed) {
+        int tapped = -1;
+        await _open(tester, Stack(fit: StackFit.expand, children: [
+          screen,
+          Align(alignment: Alignment.bottomCenter, child: VultraNav(index: i, select: (v) => tapped = v)),
+        ]), dark: dark);
+        expect(find.byType(Wordmark), findsOneWidget);
+        if (i == 0) {
+          expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, closeTo(22608.75, .001));
+          expect(find.byKey(const Key('upcoming-i')), findsOneWidget);
+        }
+        await _capture(tester, 'vultra_${i}_$mode');
+        await tester.tap(find.descendant(of: find.byType(VultraNav), matching: find.text('Bankalar')));
+        expect(tapped, 3);
+        if (i == 2) {
+          await tester.enterText(find.byKey(const Key('entry-search')), 'migros');
+          await tester.pumpAndSettle();
+          expect(find.text('Migros'), findsWidgets);
+          expect(find.text('Örnek Lokanta'), findsNothing);
+        }
+      }
+    });
+
     final String mode = dark ? 'koyu' : 'acik';
 
     testWidgets('cüzdan ve açık kart ($mode)', variant: ios, (tester) async {
@@ -196,7 +224,7 @@ void main() {
       await _open(tester, const HomeScreen(), dark: dark);
       expect(find.byType(BankCardFace), findsWidgets);
       expect(tester.widget<BankCardFace>(find.byType(BankCardFace).first).compact, isTrue);
-      expect(find.text('Defterim'), findsOneWidget);
+      expect(find.byType(Wordmark), findsOneWidget);
       expect(find.byType(MonthSummary), findsOneWidget);
       expect(find.text('Borçlarım'), findsOneWidget);
       expect(find.text('Ekstre yükle'), findsOneWidget);
@@ -253,7 +281,9 @@ void main() {
       rows[3]['bankName'] = 'Garanti BBVA';
       await Finance.saveDebtMaps(rows);
       await _open(tester, const BankaScreen(), dark: dark);
-      String amount(String id) => tester.widget<Text>(find.byKey(Key(id))).data!;
+      String amount(String id) => id == 'wallet-total'
+          ? MarketSettings.instance.money(tester.widget<MoneyFocus>(find.byKey(Key(id))).value)
+          : tester.widget<Text>(find.byKey(Key(id))).data!;
       final total = amount('wallet-total');
       expect(total, MarketSettings.instance.money(150230.25));
       expect(amount('wallet-bank-total'), MarketSettings.instance.money(146630));
@@ -448,6 +478,15 @@ void main() {
     await _capture(tester, 'wallet_narrow');
   });
 
+  testWidgets('gelirsiz hesap yalnız bu ayın ödeme hedefini öne alır', variant: ios, (tester) async {
+    await _seed();
+    await Hive.box('incomes').clear();
+    await _open(tester, const HomeScreen());
+    expect(tester.widget<MoneyFocus>(find.byType(MoneyFocus).first).value, closeTo(20316.25, .001));
+    expect(find.byType(MonthSummary), findsNothing);
+    await _capture(tester, 'vultra_no_income');
+  });
+
   testWidgets('boş cüzdan bütün ürün türlerini sunar', variant: ios, (tester) async {
     await _seed(empty: true);
     await _open(tester, const BankaScreen());
@@ -482,7 +521,7 @@ void main() {
   testWidgets('editorial ledger narrow screen larger type', variant: ios, (tester) async {
     await _seed();
     await _open(tester, const HomeScreen(), size: const Size(320, 667), dark: true, lang: 'en', textScale: 1.3);
-    expect(find.text('My ledger'), findsOneWidget);
+    expect(find.byType(Wordmark), findsOneWidget);
     expect(find.byType(BankCardFace), findsWidgets);
     await _capture(tester, '10_defter_en_buyuk_yazi');
   });

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'theme/vultra.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -20,7 +20,7 @@ import 'widgets/keyboard_kit.dart';
 import 'theme/app_theme.dart';
 import 'update_notice.dart';
 import 'theme/theme_settings.dart';
-import 'widgets/expense_sheet.dart';
+
 
 export 'debt.dart' show Debt;
 
@@ -299,96 +299,5 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   }
 
   /// Buzlu cam menü ve yanında harcama ekleme düğmesi.
-  Widget _buildBottomNavBar() {
-    final l = context.l10n;
-    final c = context.vc;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.1,
-        child: Row(
-          children: [
-            Expanded(
-              child: VGlass(
-                radius: 26,
-                height: 60,
-                blur: 20,
-                padding: const EdgeInsets.all(5),
-                child: Row(
-                  children: [
-                    _navItem(0, VIcons.house, VIconsLine.house, l.navHome),
-                    _navItem(1, VIcons.wallet, VIconsLine.wallet, l.navPlan),
-                    _navItem(2, VIcons.listBullets, VIconsLine.listBullets, l.navSpending),
-                    _navItem(3, VIcons.creditCard, VIconsLine.creditCard, l.navAccounts),
-                    _navItem(4, VIcons.chartPieSlice, VIconsLine.chartPieSlice, l.navAnalysis),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Semantics(
-              button: true,
-              label: l.homeAddExpense,
-              child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  showExpenseSheet(context);
-                },
-                child: VGlass(
-                  radius: 28,
-                  width: 56,
-                  height: 56,
-                  blur: 20,
-                  child: Icon(VIconsLine.plus, size: 26, color: c.text),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem(int i, IconData selectedIcon, IconData icon, String label) {
-    final c = context.vc;
-    final bool isSelected = _index == i;
-    final Color color = isSelected ? c.text : c.textMuted;
-    void select() {
-      if (_index != i) HapticFeedback.selectionClick();
-      RootShell.goTo(i);
-    }
-    return Expanded(
-      child: Semantics(
-        selected: isSelected,
-        button: true,
-        label: label,
-        onTap: select,
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: select,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: c.text.withValues(alpha: isSelected ? 0.08 : 0),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(isSelected ? selectedIcon : icon, size: 21, color: color),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: TextStyle(fontFamily: VText.systemFamily(11), fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w600, color: color)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildBottomNavBar() => VultraNav(index: _index, select: RootShell.goTo);
 }

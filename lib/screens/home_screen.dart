@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import '../theme/vultra.dart';
+
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -215,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Stack(
             key: _stackKey,
             children: [
+              const Positioned(left: 0, right: 0, top: 0, height: 490, child: VultraSky()),
               IgnorePointer(
                 ignoring: _openId != null,
                 child: ExcludeSemantics(
@@ -263,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
               _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top),
               if (open != null) ..._openCardLayers(open, top),
-              Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
+              if (open != null) Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
             ],
           ),
         ),
@@ -374,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       },
       child: Container(
         height: top + 60,
-        padding: EdgeInsets.fromLTRB(72, top, 72, 0),
+        padding: EdgeInsets.fromLTRB(14, top, 14, 0),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -409,89 +410,66 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- BAŞLIK --------------------------------------------------------------
 
-  String _greeting(AppLocalizations l) {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return l.greetingMorning;
-    if (hour < 18) return l.greetingAfternoon;
-    return l.greetingEvening;
-  }
-
   Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double cash, required double remaining, required double due}) {
     final h = context.vc;
-    final bool hasIncome = income > 0;
-    final double figure = hasIncome ? remaining : due;
-    // Yuvarlama kuruşu 100'e taşımasın diye tutar önce tam kuruşa çevrilir.
-    final int cents = (figure * 100).round();
-    final String whole = _m.moneyWhole(cents ~/ 100);
-    final String fraction = NumberFormat('00').format(cents.abs() % 100);
-    final int days = DateUtils.getDaysInMonth(now.year, now.month);
-    final double perDay = math.max(0.0, remaining) / (days - now.day + 1);
-    final String name = Firebase.apps.isEmpty ? '' : (FirebaseAuth.instance.currentUser?.displayName?.split(' ').first ?? '');
-    final Color ink = figure < 0 ? h.danger : h.text;
-
-    return Padding(
-      padding: EdgeInsets.only(top: top + 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 72),
-            alignment: Alignment.center,
-            child: Text(l.homeLedgerTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.title(h, size: 21)),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Semantics(
-              button: true,
-              label: l.homePaymentCalendar,
-              child: TextButton.icon(
-                onPressed: _showCalendar,
-                icon: Icon(VIconsLine.calendarBlank, size: 18, color: h.text),
-                label: Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.body(h, weight: FontWeight.w600)),
-                style: TextButton.styleFrom(backgroundColor: h.surfaceAlt, minimumSize: const Size(44, 44), shape: const StadiumBorder()),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (name.isNotEmpty)
-                  Text('${_greeting(l)}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(h)),
-                Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
-                const SizedBox(height: 5),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(cents < 0 && cents > -100 ? '-$whole' : whole, style: VText.display(h, size: 41).copyWith(color: ink)),
-                      Text('${_m.isTR ? ',' : '.'}$fraction', style: VText.amount(h, size: 28, color: ink, weight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (hasIncome)
-                  Text(l.homeSpendTodayPill(_m.moneyWhole(perDay.floorToDouble())), style: VText.body(h, color: h.textMuted))
-                else
-                  TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16),
-                    label: Text(l.homeAddIncomeHint)),
-              ],
-            ),
-          ),
-          if (hasIncome) ...[
-            const SizedBox(height: 20),
-            MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now), month: now, onTap: _showCalendar),
-            const SizedBox(height: 18),
-          ] else
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
-        ],
-      ),
-    );
+    final hasIncome = income > 0;
+    final tr = context.dateLocale == 'tr';
+    final days = DateUtils.getDaysInMonth(now.year, now.month);
+    final pending = _byDue(now).where((d) => !d.isPaidThisMonth && d.due > 0).take(3);
+    Widget action(IconData icon, String label, VoidCallback onTap) => Flexible(child: Semantics(
+      label: label, button: true, onTap: onTap, excludeSemantics: true,
+      child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: SizedBox(width: 86,
+        child: Column(children: [
+          Container(width: 54, height: 54, decoration: BoxDecoration(shape: BoxShape.circle,
+              color: h.text.withValues(alpha: h.isDark ? .065 : .038), border: Border.all(color: h.glassEdge)),
+              child: Icon(icon, size: 23, color: h.text)),
+          const SizedBox(height: 7),
+          Text(label, style: VText.caption(h, color: h.text), textAlign: TextAlign.center),
+        ])))));
+    return Padding(padding: EdgeInsets.only(top: top + 8), child: Column(children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: Semantics(button: true, label: l.profileTitle,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+            child: const SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Wordmark())))))),
+        VGlassIconButton(icon: VIconsLine.bell, label: l.homePaymentCalendar, onTap: _showCalendar),
+      ])),
+      TextButton(onPressed: _showCalendar, child: VChip(children: [
+        Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.label(h, color: h.text)),
+        const SizedBox(width: 5), Icon(VIconsLine.caretDown, size: 12, color: h.text),
+      ])),
+      const SizedBox(height: 9),
+      Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
+      const SizedBox(height: 6),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: MoneyFocus(hasIncome ? remaining : due)),
+      const SizedBox(height: 20),
+      Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (StatementReader.isAvailable) action(VIconsLine.filePdf, l.statementUpload, _upload),
+        action(VIconsLine.plus, tr ? 'İşlem ekle' : 'Add entry', () => showExpenseSheet(context)),
+        action(VIconsLine.calendarBlank, tr ? 'Takvim' : 'Calendar', _showCalendar),
+      ]),
+      const SizedBox(height: 22),
+      if (hasIncome)
+        MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _budgetDebts, now: now), month: now, onTap: _showCalendar)
+      else ...[
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
+        TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16), label: Text(l.homeAddIncomeHint)),
+      ],
+      if (pending.isNotEmpty) ...[
+        VSectionHeader(tr ? 'Yaklaşan ödemeler' : 'Upcoming payments', action: l.seeAll, onAction: _showCalendar),
+        for (final d in pending)
+          VLedgerRow(
+            key: ValueKey('upcoming-${d.id}'),
+            leading: Container(width: 42, height: 42, alignment: Alignment.center, decoration: BoxDecoration(
+              shape: BoxShape.circle, color: (d.isCard ? const Color(0xFF8974FF) : d.isLoan ? const Color(0xFF32CC81) : lime).withValues(alpha: .19)),
+              child: Icon(d.isCard ? VIconsLine.creditCard : d.isLoan ? VIconsLine.bank : VIconsLine.wallet, size: 21,
+                color: d.isCard ? (h.isDark ? const Color(0xFFCABEFF) : const Color(0xFF5342DA)) : h.accent)),
+            title: debtTypeLabel(l, d.type), subtitle: "${d.bankName}  ·  ${DateFormat('d MMM', context.dateLocale).format(d.nextDue(now))}",
+            amount: _m.money(d.due), onTap: () => openDebtDetail(context, d)),
+      ],
+      if (hasIncome) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
+        l.homeSpendTodayPill(_m.moneyWhole((math.max(0.0, remaining) / (days - now.day + 1)).floorToDouble())), style: VText.label(h))),
+      const SizedBox(height: 16),
+    ]));
   }
 
   /// Gelir girilmemişken ay tek çizgi: geçen günler dolu, ödeme günleri nokta.
@@ -525,7 +503,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Yana kayan kartlar; ilk kart, son ödemesi en yakın olan.
   Widget _wallet(AppLocalizations l, VColors c, List<Debt> cards) {
-    final bool canUpload = StatementReader.isAvailable;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -533,12 +510,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
           child: Row(children: [
             Expanded(child: Text(l.homeDebtSummary, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.title(c))),
-            TextButton.icon(
-              onPressed: canUpload ? _upload : () => RootShell.goTo(3),
-              icon: Icon(canUpload ? VIconsLine.filePdf : VIconsLine.plus, size: 18, color: c.text),
-              label: Text(canUpload ? l.statementUpload : l.addAction, style: VText.body(c, weight: FontWeight.w600)),
-              style: TextButton.styleFrom(backgroundColor: c.surfaceAlt, minimumSize: const Size(44, 44), shape: const StadiumBorder()),
-            ),
+            TextButton(onPressed: () => RootShell.goTo(3), child: Text(l.seeAll)),
           ]),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: _debtOverview(l, c, cards)),
@@ -792,10 +764,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           Text(canUpload ? l.walletEmptyBodyTR : l.walletEmptyBodyUS, textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
           const SizedBox(height: 18),
           if (canUpload) ...[
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(onPressed: _upload, child: Text(l.statementUpload)),
-            ),
+
             TextButton(onPressed: () => RootShell.goTo(3), child: Text(l.walletAddManual)),
           ] else
             Padding(

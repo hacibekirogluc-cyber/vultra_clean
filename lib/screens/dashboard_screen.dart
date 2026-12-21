@@ -10,6 +10,7 @@ import '../l10n/labels.dart';
 import '../main.dart' show RootShell;
 import '../market.dart';
 import '../theme/app_theme.dart';
+import '../theme/vultra.dart';
 
 enum _EntryKind { income, investment }
 
@@ -77,7 +78,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final double inv = Finance.assetsValue(investmentBox, _selectedYear, _selectedMonth, _quotes);
 
         return VPage(
-          editorial: true,
+          editorial: true, branded: true,
           title: l.planMyAssets,
           overline: l.planMarketLive,
           onRefresh: _fetchLiveRates,
@@ -106,35 +107,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l = context.l10n;
     final c = context.vc;
     final double ratio = (inv / ((inc + inv) > 0 ? (inc + inv) : 1)).clamp(0.0, 1.0);
-    Widget fig(String label, double value) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: VText.label(c)),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(_m.moneyWhole(value), style: VText.display(c, size: 30)),
-              ),
-            ],
+    final tr = context.dateLocale == 'tr';
+    return Column(children: [
+      Text(l.planTotalAssets, style: VText.body(c, color: c.textMuted)),
+      const SizedBox(height: 6),
+      MoneyFocus(inv),
+      const SizedBox(height: 16),
+      Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
+        for (final kind in _EntryKind.values)
+          TextButton.icon(
+            onPressed: () => _showEditorModal(kind: kind),
+            icon: Icon(kind == _EntryKind.income ? VIconsLine.wallet : VIconsLine.chartBar, size: 19),
+            label: Text(kind == _EntryKind.income ? (tr ? 'Gelir ekle' : 'Add income') : (tr ? 'Varlık ekle' : 'Add asset')),
           ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [fig(l.planMonthlyNetIncome, inc), const SizedBox(width: 16), fig(l.planTotalAssets, inv)]),
-        const SizedBox(height: 16),
-        Row(children: [
-          Text(l.planInvestmentRatio, style: VText.label(c)),
-          const Spacer(),
-          Text(NumberFormat.percentPattern(context.dateLocale).format(ratio),
-              style: VText.label(c, color: c.text)),
-        ]),
-        const SizedBox(height: 8),
-        VProgress(value: ratio, color: c.accent, height: 6),
-      ],
-    );
+      ]),
+      const SizedBox(height: 12),
+      BudgetBand(label: l.planInvestmentRatio, ratio: ratio,
+          left: '${l.planTotalAssets}  ${_m.moneyWhole(inv)}',
+          right: '${l.planMonthlyNetIncome}  ${_m.moneyWhole(inc)}'),
+    ]);
   }
 
   Widget _buildYearPicker() {

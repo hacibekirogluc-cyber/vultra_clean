@@ -14,6 +14,7 @@ import '../payment_plan.dart';
 import '../widgets/cash_plan.dart';
 import '../widgets/month_summary.dart';
 import '../theme/app_theme.dart';
+import '../theme/vultra.dart';
 import '../widgets/premium_gate.dart';
 import '../widgets/spend_ring.dart';
 
@@ -119,7 +120,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([incomeBox.listenable(), spendingBox.listenable()]),
       builder: (context, _) => VPage(
-          editorial: true,
+          editorial: true, branded: true,
         title: l.navAnalysis,
         overline: l.analysisOverline,
         header: Column(children: [
@@ -148,6 +149,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final now = DateTime.now();
     final current = now.month == _selectedDate.month && now.year == _selectedDate.year;
     final debts = _allDebts.map(Debt.fromJson).toList();
+    final split = Finance.monthSpendingSplit(spendingBox, _selectedDate.year, _selectedDate.month);
     final tr = context.dateLocale == 'tr';
 
     // Kategori dağılımı
@@ -163,11 +165,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final pct = NumberFormat.percentPattern(context.dateLocale);
 
     return [
+      VSliverBox(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Column(children: [
+        Text(l.totalSpending, style: VText.body(c, color: c.textMuted)),
+        const SizedBox(height: 4),
+        MoneyFocus(exp),
+        const SizedBox(height: 18),
+        BudgetBand(label: tr ? 'Nakit payı' : 'Cash share', ratio: exp > 0 ? (split.cash / exp).clamp(0.0, 1.0).toDouble() : 0,
+          left: "${tr ? 'Nakit' : 'Cash'}  ${_m.money(split.cash)}",
+          right: "${tr ? 'Kart' : 'Card'}  ${_m.money(split.card)}"),
+      ])),
       if (current)
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: CashPlan(
-            split: MonthSplit.of(income: inc, cashSpending: Finance.monthSpendingSplit(spendingBox, now.year, now.month).cash,
+            split: MonthSplit.of(income: inc, cashSpending: split.cash,
                 debts: debts, now: now),
             months: PaymentPlan.upcoming(now, debts, spendingBox.values),
           ),

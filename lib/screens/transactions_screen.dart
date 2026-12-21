@@ -4,10 +4,14 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../categories.dart';
+import '../statement/statement_reader.dart';
+import '../statement/merchants.dart' show fold;
+import '../widgets/statement_sheet.dart';
 import '../finance.dart';
 import '../l10n/labels.dart';
 import '../market.dart';
 import '../theme/app_theme.dart';
+import '../theme/vultra.dart';
 import '../widgets/expense_sheet.dart';
 import '../widgets/spend_ring.dart';
 import 'quick_setup_screen.dart';
@@ -22,6 +26,7 @@ class TransactionsScreen extends StatefulWidget {
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
   final Box spendingBox = Hive.box('spending');
+  String _query = '';
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
 
@@ -83,18 +88,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         entries.sort((a, b) => Finance.dateOf(b.value)!.compareTo(Finance.dateOf(a.value)!));
         final double total = entries.fold(0.0, (s, e) => s + ((e.value['amount'] ?? 0) as num).toDouble());
 
+        final matches = entries.where((e) => fold('${spendTitle(l, e.value)} ${e.value["note"]} ${e.value["category"]} ${e.value["amount"]}').contains(_query)).toList();
         // Önceki ay karşılaştırması
         final prev = DateTime(_selectedYear, _selectedMonth - 1);
         final double prevTotal = Finance.monthSpending(box, prev.year, prev.month);
 
         return VPage(
-          editorial: true,
+          editorial: true, branded: true,
           title: l.mySpending,
           overline: l.periodLabel,
           trailing: VGlassIconButton(icon: VIcons.plus, onTap: () => showExpenseSheet(context)),
           header: _hero(l, total, prevTotal, entries.length),
           slivers: [
-            if (entries.isNotEmpty) VSliverBox(child: _breakdown(l, entries, total)),
+
             SliverToBoxAdapter(child: VSectionHeader(l.transactionsHeader)),
             if (entries.isEmpty)
               VSliverBox(
@@ -118,7 +124,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
               )
             else
-              ..._ledger(l, entries),
+              ..._ledger(l, matches),
+            if (entries.isNotEmpty && matches.isEmpty)
+              VSliverBox(child: Center(child: Text(context.dateLocale == 'tr' ? 'İşlem bulunamadı' : 'No matches'))),
+            if (matches.isNotEmpty) VSliverBox(child: _breakdown(l, matches, total)),
           ],
         );
       },
@@ -130,7 +139,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final double change = prevTotal > 0 ? (total - prevTotal) / prevTotal : 0;
     final c = context.vc;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         GestureDetector(
           onTap: _showMonthPicker,
@@ -145,11 +154,24 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         const SizedBox(height: 16),
         Text(l.totalSpending, style: VText.body(c, color: c.textMuted, weight: FontWeight.w500)),
         const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(_m.money(total), style: VText.display(c, size: 44)),
-        ),
+        MoneyFocus(total),
+        const SizedBox(height: 16),
+        TextField(key: const Key('entry-search'), onChanged: (v) => setState(() => _query = fold(v.trim())),
+          decoration: InputDecoration(
+            hintText: context.dateLocale == 'tr' ? 'İşlem ara' : 'Search transactions',
+            filled: true, fillColor: c.surface.withValues(alpha: .67), isDense: true,
+            prefixIcon: Icon(VIconsLine.magnifyingGlass, color: c.textMuted, size: 19),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none))),
+        if (StatementReader.isAvailable) ...[
+          const SizedBox(height: 12),
+          Material(color: charcoal, borderRadius: BorderRadius.circular(17), child: InkWell(
+            borderRadius: BorderRadius.circular(17), onTap: () => uploadStatement(context),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(children: [
+              const Icon(VIconsLine.filePdf, color: lime), const SizedBox(width: 10),
+              Expanded(child: Text(l.statementUpload, style: VText.body(c, color: Colors.white, weight: FontWeight.w600))),
+              const Icon(VIconsLine.arrowRight, color: lime),
+            ])))),
+        ],
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           VChip(children: [Text(l.transactionCount(count), style: VText.label(c, color: c.text))]),
