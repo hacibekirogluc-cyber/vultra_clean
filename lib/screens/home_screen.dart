@@ -68,7 +68,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Sayfanın kaydırılma miktarı (üst çubuk için).
   final ValueNotifier<double> _offset = ValueNotifier(0);
-  final ValueNotifier<double> _heroH = ValueNotifier(0);
 
   /// Açık kart ve uçuşun başladığı yükseklik.
   String? _openId;
@@ -89,7 +88,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Finance.debtsRevision.removeListener(_loadDebts);
     _cards.dispose();
     _offset.dispose();
-    _heroH.dispose();
     _flight.dispose();
     _open.dispose();
     super.dispose();
@@ -206,24 +204,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (!didPop) _closeCard();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: VTheme.overlay(VColors.hero),
+        value: VTheme.overlay(open == null ? c : VColors.hero),
         child: Material(
           color: c.bg,
           child: Stack(
             key: _stackKey,
             children: [
-              // Kart ışığı: öndeki kartın rengi, kartların altında zemine akar.
-              AnimatedBuilder(
-                animation: Listenable.merge([_offset, _heroH, _cards]),
-                builder: (context, _) {
-                  final bool wallet = cards.isNotEmpty;
-                  final double solid = math.max(top + 200, _heroH.value + (wallet ? _walletHead + BankCardFace.height * 0.4 : -24));
-                  final double tail = wallet ? BankCardFace.height * 0.6 + 150 : 240;
-                  final double off = _offset.value;
-                  if (off > solid + tail) return const SizedBox.shrink();
-                  return Positioned(top: -off - VGlow.lead, left: 0, right: 0, child: VGlow(color: _glowColor(cards), solid: solid, tail: tail));
-                },
-              ),
               IgnorePointer(
                 ignoring: _openId != null,
                 child: ExcludeSemantics(
@@ -239,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         CupertinoSliverRefreshControl(onRefresh: _refresh),
                         _moving(
                           up: true,
-                          child: VMeasure(onHeight: (v) => _heroH.value = v, child: _hero(l, now, top: top, income: income, cash: split.cash, remaining: remaining, due: dueNow)),
+                          child: _hero(l, now, top: top, income: income, cash: split.cash, remaining: remaining, due: dueNow),
                         ),
                         if (cards.isEmpty)
                           VSliverBox(padding: const EdgeInsets.symmetric(horizontal: 16), child: _emptyWallet(l, c))
@@ -269,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top, cards),
+              _scrollBar(l, income > 0 ? l.homeRemaining : l.homeDueThisMonth, income > 0 ? remaining : dueNow, top),
               if (open != null) ..._openCardLayers(open, top),
               Positioned(top: top + 8, left: 16, right: 16, child: _topBar(l, open)),
             ],
@@ -335,7 +321,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         builder: (context, child) {
           final double t = _flight.value;
           final double side = math.max(0.0, inset + (16 - inset) * t);
-          return Positioned(top: _from + (target - _from) * t, left: side, right: side, child: child!);
+          final double progress = t.clamp(0.0, 1.0);
+          final double height = BankCardFace.summaryHeight + (BankCardFace.height - BankCardFace.summaryHeight) * progress;
+          return Positioned(top: _from + (target - _from) * t, left: side, right: side,
+            child: GestureDetector(onTap: _closeCard, child: ClipRect(child: SizedBox(height: height,
+              child: Stack(children: [
+                Positioned(top: 0, left: 0, right: 0, height: BankCardFace.summaryHeight,
+                  child: Opacity(opacity: 1 - progress, child: BankCardFace(open, compact: true))),
+                Positioned(top: 0, left: 0, right: 0, height: BankCardFace.height,
+                  child: Opacity(opacity: progress, child: child!)),
+              ]),
+            ))));
         },
         child: GestureDetector(
           onTap: _closeCard,
@@ -347,22 +343,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- ÜST DÜĞMELER --------------------------------------------------------
 
-  /// Öndeki kartın rengi; kaydırırken iki kartın arasında yumuşakça geçer.
-  Color _glowColor(List<Debt> cards) {
-    if (cards.isEmpty) return VGlow.brand;
-    final double page = _cards.hasClients && _cards.position.haveDimensions ? (_cards.page ?? 0) : 0;
-    final int a = page.floor().clamp(0, cards.length - 1), b = page.ceil().clamp(0, cards.length - 1);
-    return Color.lerp(cardInk(cards[a].bankName), cardInk(cards[b].bankName), (page - a).clamp(0.0, 1.0))!;
-  }
-
-  /// "Kartlarım" satırının yüksekliği (kart ışığının bittiği yeri bulmak için).
-  static const double _walletHead = 50;
-
   /// Kaydırınca beliren, kartın koyu tonunda çubuk: ay sonunda kalan hep görünür.
-  Widget _scrollBar(AppLocalizations l, String label, double value, double top, List<Debt> cards) {
-    const h = VColors.hero;
+  Widget _scrollBar(AppLocalizations l, String label, double value, double top) {
+    final h = context.vc;
     return AnimatedBuilder(
-      animation: Listenable.merge([_offset, _flight, _cards]),
+      animation: Listenable.merge([_offset, _flight]),
       builder: (context, child) {
         final double t = ((_offset.value - 70) / 40).clamp(0.0, 1.0) * (1 - _flight.value).clamp(0.0, 1.0);
         if (t == 0) return const SizedBox.shrink();
@@ -375,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             child: ClipRect(
               child: BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                child: ColoredBox(color: VGlow.deepOf(_glowColor(cards)).withValues(alpha: 0.9), child: child),
+                child: ColoredBox(color: h.bg.withValues(alpha: 0.94), child: child),
               ),
             ),
           ),
@@ -397,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Widget _topBar(AppLocalizations l, Debt? open) {
     return Theme(
-      data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
+      data: Theme.of(context).copyWith(extensions: [open == null ? context.vc : VColors.hero]),
       child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -426,7 +411,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _hero(AppLocalizations l, DateTime now, {required double top, required double income, required double cash, required double remaining, required double due}) {
-    const h = VColors.hero;
+    final h = context.vc;
     final bool hasIncome = income > 0;
     final double figure = hasIncome ? remaining : due;
     // Yuvarlama kuruşu 100'e taşımasın diye tutar önce tam kuruşa çevrilir.
@@ -438,51 +423,64 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final String name = Firebase.apps.isEmpty ? '' : (FirebaseAuth.instance.currentUser?.displayName?.split(' ').first ?? '');
     final Color ink = figure < 0 ? h.danger : h.text;
 
-    return VHeroBand(
+    return Padding(
       padding: EdgeInsets.only(top: top + 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Üst düğmelerin arasında; sayfayla birlikte kayar.
           Container(
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 72),
             alignment: Alignment.center,
-            child: name.isEmpty ? null : Text('${_greeting(l)}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(h)),
+            child: Text(l.homeLedgerTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.title(h, size: 21)),
           ),
-          const SizedBox(height: 4),
-          Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(cents < 0 && cents > -100 ? '-$whole' : whole, style: VBoldTile.figure(ink, size: 54)),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 2, top: 8),
-                    child: Text('${_m.isTR ? ',' : '.'}$fraction', style: VBoldTile.figure(ink, size: 24)),
-                  ),
-                ],
+          const SizedBox(height: 8),
+          Center(
+            child: Semantics(
+              button: true,
+              label: l.homePaymentCalendar,
+              child: TextButton.icon(
+                onPressed: _showCalendar,
+                icon: Icon(VIconsLine.calendarBlank, size: 18, color: h.text),
+                label: Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.body(h, weight: FontWeight.w600)),
+                style: TextButton.styleFrom(backgroundColor: h.surfaceAlt, minimumSize: const Size(44, 44), shape: const StadiumBorder()),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          if (hasIncome)
-            VChip(children: [Text(l.homeSpendTodayPill(_m.moneyWhole(perDay.floorToDouble())), style: VText.body(h).copyWith(fontSize: 15))])
-          else
-            GestureDetector(
-              onTap: () => RootShell.goTo(1),
-              child: VChip(children: [
-                Icon(VIcons.plus, size: 14, color: h.accent),
-                const SizedBox(width: 6),
-                Text(l.homeAddIncomeHint, style: VText.body(h).copyWith(fontSize: 15)),
-              ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (name.isNotEmpty)
+                  Text('${_greeting(l)}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(h)),
+                Text(hasIncome ? l.homeRemaining : l.homeDueThisMonth, style: VText.body(h, color: h.textMuted)),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(cents < 0 && cents > -100 ? '-$whole' : whole, style: VText.display(h, size: 41).copyWith(color: ink)),
+                      Text('${_m.isTR ? ',' : '.'}$fraction', style: VText.amount(h, size: 28, color: ink, weight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (hasIncome)
+                  Text(l.homeSpendTodayPill(_m.moneyWhole(perDay.floorToDouble())), style: VText.body(h, color: h.textMuted))
+                else
+                  TextButton.icon(onPressed: () => RootShell.goTo(1), icon: const Icon(VIcons.plus, size: 16),
+                    label: Text(l.homeAddIncomeHint)),
+              ],
             ),
+          ),
           if (hasIncome) ...[
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
             MonthSummary(split: MonthSplit.of(income: income, cashSpending: cash, debts: _debts, now: now), month: now, onTap: _showCalendar),
-            const SizedBox(height: 26),
+            const SizedBox(height: 18),
           ] else
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _monthLine(l, now, days)),
         ],
@@ -509,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 for (final d in _debts)
                   if (d.isDueThisMonth(now)) ((d.nextDue(now).day - 0.5) / days, cardInk(d.bankName)),
               ],
-              colors: VColors.hero,
+              colors: context.vc,
             ),
           ),
         ),
@@ -525,39 +523,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Kart ışığının üstünde: beyaz yazı, buzlu düğme.
-        Theme(
-          data: Theme.of(context).copyWith(extensions: const [VColors.hero]),
-          child: SizedBox(
-            height: _walletHead,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 2, 16, 12),
-              child: Row(children: [
-                Expanded(child: Text(l.homeMyCards, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(VColors.hero))),
-                Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    onTap: canUpload ? _upload : () => RootShell.goTo(3),
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: VColors.hero.glass,
-                        borderRadius: BorderRadius.circular(17),
-                        border: Border.all(color: VColors.hero.glassEdge, width: 0.5),
-                      ),
-                      child: Text(canUpload ? l.statementUpload : l.addAction, style: VText.body(VColors.hero).copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ),
-              ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
+          child: Row(children: [
+            Expanded(child: Text(l.homeMyCards, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.title(c))),
+            TextButton.icon(
+              onPressed: canUpload ? _upload : () => RootShell.goTo(3),
+              icon: Icon(canUpload ? VIconsLine.filePdf : VIconsLine.plus, size: 18, color: c.text),
+              label: Text(canUpload ? l.statementUpload : l.addAction, style: VText.body(c, weight: FontWeight.w600)),
+              style: TextButton.styleFrom(backgroundColor: c.surfaceAlt, minimumSize: const Size(44, 44), shape: const StadiumBorder()),
             ),
-          ),
+          ]),
         ),
         SizedBox(
           key: _walletKey,
-          height: BankCardFace.height,
+          height: BankCardFace.summaryHeight,
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.15,
             child: PageView.builder(
@@ -574,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: Opacity(
                     opacity: cards[i].id == _openId ? 0 : 1,
-                    child: GestureDetector(onTap: () => _openCard(cards[i], i), child: BankCardFace(cards[i])),
+                    child: GestureDetector(onTap: () => _openCard(cards[i], i), child: BankCardFace(cards[i], compact: true)),
                   ),
                 ),
               ),
@@ -582,7 +562,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ),
         SizedBox(
-          height: 34,
+          height: 24,
           child: cards.length < 2 || cards.length > 9
               ? null
               : AnimatedBuilder(
@@ -658,6 +638,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return VBoldTile(
       color: c.surface,
       onTap: () => RootShell.goTo(2),
+      height: 126,
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -672,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 Column(children: [
                   Container(
                     width: 12,
-                    height: 6 + (top > 0 ? 42 * math.max(0.0, sum) / top : 0),
+                    height: 6 + (top > 0 ? 26 * math.max(0.0, sum) / top : 0),
                     decoration: BoxDecoration(color: c.accent.withValues(alpha: i == 6 ? 1 : 0.24), borderRadius: BorderRadius.circular(5)),
                   ),
                   const SizedBox(height: 3),
@@ -694,6 +676,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return VBoldTile(
       color: c.surface,
       onTap: () => openDebtDetail(context, d),
+      height: 126,
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -715,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text('$left', style: VBoldTile.figure(ink, size: 60)),
+                        Text('$left', style: VBoldTile.figure(ink, size: 34)),
                         const SizedBox(width: 5),
                         Text(l.daysLeftUnit, style: VBoldTile.title(c.textMuted)),
                       ],
@@ -732,32 +716,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _emptyWallet(AppLocalizations l, VColors c) {
     final bool canUpload = StatementReader.isAvailable;
     return VCard(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Column(
         children: [
-          SizedBox(
-            height: 164,
-            width: 216,
-            child: Stack(children: [
-              for (final (i, color) in const [Color(0xFFC01722), Color(0xFF1D4C9E), Color(0xFF006B45)].indexed)
-                Positioned(
-                  top: i * 24.0,
-                  left: (2 - i) * 8.0,
-                  right: (2 - i) * 8.0,
-                  height: 112,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: const [BoxShadow(color: Color(0x3D000000), blurRadius: 10, offset: Offset(0, -1))],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: CustomPaint(painter: CardArt(color, i * 2.0), size: Size.infinite),
-                    ),
-                  ),
-                ),
-            ]),
-          ),
+          VIconBox(VIconsLine.creditCard, color: c.textMuted, size: 48),
           const SizedBox(height: 12),
           Text(l.walletEmptyTitle, textAlign: TextAlign.center, style: VText.title(c)),
           const SizedBox(height: 8),
@@ -899,31 +861,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     entries.sort((a, b) => Finance.dateOf(b.value)!.compareTo(Finance.dateOf(a.value)!));
 
     final Map<String, String> banks = {for (final d in _debts) d.id: d.bankName};
-    return VGroup(children: [
-      for (final e in entries.take(5))
-        VLedgerRow(
-          leading: SpendTile(categoryId: e.value['category']?.toString(), note: e.value['note']?.toString(), size: 36),
-          title: spendTitle(l, e.value),
-          subtitle: _activityLine(l, e.value, banks[Finance.cardOf(e.value)]),
-          amount: _m.money(e.value['amount'] as num),
-          onTap: () => showExpenseSheet(context, existingKey: e.key, existing: e.value),
-        ),
-    ]);
+    final groups = <DateTime, List<MapEntry<dynamic, Map>>>{};
+    for (final e in entries.take(5)) {
+      final date = Finance.dateOf(e.value)!;
+      (groups[DateTime(date.year, date.month, date.day)] ??= []).add(e);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups.entries) ...[
+          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 5),
+              child: Text(_dayLabel(l, group.key), style: VText.overline(c))),
+          VGroup(children: [
+            for (final e in group.value)
+              VLedgerRow(
+                leading: SpendTile(categoryId: e.value['category']?.toString(), note: e.value['note']?.toString(), size: 36),
+                title: spendTitle(l, e.value),
+                subtitle: banks[Finance.cardOf(e.value)] ?? categoryLabel(l, (e.value['category'] ?? 'Diğer').toString()),
+                amount: _m.money(-(e.value['amount'] as num)),
+                onTap: () => showExpenseSheet(context, existingKey: e.key, existing: e.value),
+              ),
+          ]),
+        ],
+      ],
+    );
   }
 
-  /// "Bugün, Garanti BBVA"; nakit harcamada kartın yerine kategori.
-  String _activityLine(AppLocalizations l, Map item, String? bank) {
+  String _dayLabel(AppLocalizations l, DateTime day) {
     final now = DateTime.now();
-    final date = Finance.dateOf(item)!;
-    final day = DateTime(date.year, date.month, date.day);
-    final String when = day == DateTime(now.year, now.month, now.day)
-        ? l.today
-        : day == DateTime(now.year, now.month, now.day - 1)
-            ? l.yesterday
-            : DateFormat('d MMMM', context.dateLocale).format(day);
-    final String category = categoryLabel(l, (item['category'] ?? 'Diğer').toString());
-    final String? detail = bank ?? (spendTitle(l, item) == category ? null : category);
-    return detail == null ? when : l.dateAndWhen(when, detail);
+    if (day == DateTime(now.year, now.month, now.day)) return l.today;
+    if (day == DateTime(now.year, now.month, now.day - 1)) return l.yesterday;
+    return DateFormat('d MMMM', context.dateLocale).format(day);
   }
 
   // --- ÖDEME TAKVİMİ -------------------------------------------------------

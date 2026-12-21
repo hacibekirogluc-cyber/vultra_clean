@@ -109,7 +109,7 @@ Future<void> _seed({bool empty = false}) async {
   });
 }
 
-Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(390, 844), bool dark = false, String lang = 'tr', bool settle = true}) async {
+Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(390, 844), bool dark = false, String lang = 'tr', bool settle = true, double textScale = 1.0}) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   tester.view.padding = const FakeViewPadding(top: 94, bottom: 68);
@@ -127,6 +127,7 @@ Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(3
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: _withFont(dark ? VTheme.dark() : VTheme.light()),
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
       home: Scaffold(body: screen),
     ),
   ));
@@ -192,15 +193,18 @@ void main() {
       await _seed();
       await _open(tester, const HomeScreen(), dark: dark);
       expect(find.byType(BankCardFace), findsWidgets);
+      expect(tester.widget<BankCardFace>(find.byType(BankCardFace).first).compact, isTrue);
+      expect(find.text('Defterim'), findsOneWidget);
       expect(find.byType(MonthSummary), findsOneWidget);
       expect(find.text('Ekstre yükle'), findsOneWidget);
       await _capture(tester, '1_ana_sayfa_$mode');
 
       // İlk kart: son ödemesi en yakın olan.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -160));
+      await tester.ensureVisible(find.byType(BankCardFace).first);
       await tester.pumpAndSettle();
       await tester.tap(find.byType(BankCardFace).first);
       await tester.pumpAndSettle();
+      expect(find.byType(BankCardFace).evaluate().any((e) => !(e.widget as BankCardFace).compact), isTrue);
       await _capture(tester, '2_kart_acik_$mode');
       await tester.tap(find.bySemanticsLabel('Geri'));
       await tester.pumpAndSettle();
@@ -373,5 +377,13 @@ void main() {
     await _seed();
     await _open(tester, const HomeScreen(), size: const Size(375, 667), lang: 'en');
     await _capture(tester, '9_kucuk_ekran_en');
+  });
+
+  testWidgets('editorial ledger narrow screen larger type', variant: ios, (tester) async {
+    await _seed();
+    await _open(tester, const HomeScreen(), size: const Size(320, 667), dark: true, lang: 'en', textScale: 1.3);
+    expect(find.text('My ledger'), findsOneWidget);
+    expect(find.byType(BankCardFace), findsWidgets);
+    await _capture(tester, '10_defter_en_buyuk_yazi');
   });
 }

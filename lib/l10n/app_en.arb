@@ -318,6 +318,7 @@
   "homeNoActivityBody": "Add your first expense, or assign it to your iPhone's Action button.",
   "homeNoDebtsHint": "Add your cards and loans so you never miss a due date.",
   "homePaidPercent": "{percent} paid",
+  "homeLedgerTitle": "My ledger",
   "homeRemaining": "Left at month end",
   "homeTitle": "My Ledger",
   "inDays": "In {days} days",

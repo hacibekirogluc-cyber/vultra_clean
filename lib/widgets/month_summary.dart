@@ -51,17 +51,15 @@ class MonthSummary extends StatelessWidget {
   final DateTime month;
   final VoidCallback? onTap;
 
-  /// Harcanan, ödenen, ödenecek: aynı beyazın üç tonu, her kart renginde okunur.
-  static const List<double> tones = [1, 0.62, 0.36];
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    const h = VColors.hero;
+    final h = context.vc;
     final m = MarketSettings.instance;
     final String name = capFirst(DateFormat('MMMM', context.dateLocale).format(month), context.dateLocale);
     final values = [split.spent, split.paid, split.due].map((v) => math.max(0.0, v)).toList();
     final labels = [l.spentLabel, l.homePaid, l.summaryDue];
+    final colors = [h.textMuted, h.success, h.warning];
     final double whole = math.max(split.income, values.fold(0.0, (s, v) => s + v));
     final bool still = MediaQuery.disableAnimationsOf(context);
 
@@ -91,7 +89,7 @@ class MonthSummary extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) => CustomPaint(
                   size: const Size.fromHeight(6),
-                  painter: _BarPainter(parts: [for (final v in values) whole > 0 ? v / whole : 0], progress: t),
+                  painter: _BarPainter(parts: [for (final v in values) whole > 0 ? v / whole : 0], progress: t, colors: colors, track: h.track),
                 ),
               ),
               const SizedBox(height: 14),
@@ -100,7 +98,7 @@ class MonthSummary extends StatelessWidget {
                 children: [
                   for (int i = 0; i < 3; i++) ...[
                     if (i > 0) const SizedBox(width: 12),
-                    Expanded(child: _item(h, tones[i], labels[i], m.moneyWhole(values[i]))),
+                    Expanded(child: _item(h, colors[i], labels[i], m.moneyWhole(values[i]))),
                   ],
                 ],
               ),
@@ -111,7 +109,7 @@ class MonthSummary extends StatelessWidget {
     );
   }
 
-  Widget _item(VColors h, double tone, String label, String value) {
+  Widget _item(VColors h, Color color, String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -119,7 +117,7 @@ class MonthSummary extends StatelessWidget {
           Container(
             width: 8,
             height: 8,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: tone), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.label(h))),
@@ -137,7 +135,9 @@ class MonthSummary extends StatelessWidget {
 
 /// Parçalar arasında 2 pt boşluk; boşluktan arkadaki ışık görünür.
 class _BarPainter extends CustomPainter {
-  _BarPainter({required this.parts, required this.progress});
+  _BarPainter({required this.parts, required this.progress, required this.colors, required this.track});
+  final List<Color> colors;
+  final Color track;
 
   final List<double> parts;
   final double progress;
@@ -153,16 +153,16 @@ class _BarPainter extends CustomPainter {
       if (parts[i] <= 0) continue;
       final double w = math.min(size.width - x, math.max(_min, parts[i] * size.width) * progress);
       if (w <= 0) break;
-      canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), Paint()..color = Colors.white.withValues(alpha: MonthSummary.tones[i]));
+      canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), Paint()..color = colors[i]);
       x += w + _gap;
     }
     if (x < size.width) {
-      canvas.drawRect(Rect.fromLTRB(x, 0, size.width, size.height), Paint()..color = Colors.white.withValues(alpha: 0.16));
+      canvas.drawRect(Rect.fromLTRB(x, 0, size.width, size.height), Paint()..color = track);
     }
   }
 
   @override
-  bool shouldRepaint(_BarPainter old) => old.progress != progress || !_same(old.parts, parts);
+  bool shouldRepaint(_BarPainter old) => old.progress != progress || old.track != track || old.colors.toString() != colors.toString() || !_same(old.parts, parts);
 
   static bool _same(List<double> a, List<double> b) {
     if (a.length != b.length) return false;

@@ -32,9 +32,11 @@ String dueLine(BuildContext context, Debt d) {
 /// Gerçek kart görünümü: bankanın renginde metal yüzey, ince dalga deseni, çip.
 /// Kredide ve ek hesapta çip yerine ilerleme çubuğu durur.
 class BankCardFace extends StatelessWidget {
-  const BankCardFace(this.debt, {super.key, this.detail = 1});
+  const BankCardFace(this.debt, {super.key, this.detail = 1, this.compact = false});
 
   static const double height = 212;
+  static const double summaryHeight = 108;
+  final bool compact;
 
   /// Cüzdanda kapalıyken görünen üst şerit.
   static const double strip = 62;
@@ -54,6 +56,7 @@ class BankCardFace extends StatelessWidget {
     final l = context.l10n;
     final m = MarketSettings.instance;
     final double amount = debt.isLoan ? debt.due : debt.amount;
+    if (compact) return _summary(context, amount);
     final String available = m.moneyWhole((debt.limit - debt.amount).clamp(0, double.infinity));
     final List<(String, String)> facts;
     if (debt.isLoan) {
@@ -144,6 +147,49 @@ class BankCardFace extends StatelessWidget {
   }
 
   /// Kredide ödenen taksit, ek hesapta kullanılan limit.
+  /// Mat, okunur hesap özeti; kart ayrıntısı açıldığında tam yüz korunur.
+  Widget _summary(BuildContext context, double amount) {
+    final c = context.vc;
+    final l = context.l10n;
+    final m = MarketSettings.instance;
+    final suffix = debt.last4 == null ? '' : ' •••• ${debt.last4}';
+    final String due = dueLine(context, debt);
+    return Semantics(
+      button: true,
+      label: '${debt.bankName}$suffix, ${m.moneyWhole(amount)}, $due',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: summaryHeight,
+        child: VCard(
+          color: c.surfaceAlt,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              VTile(icon: debt.isLoan ? VIconsLine.bank : (debt.isOverdraft ? VIcons.percent : VIconsLine.creditCard),
+                  color: cardInk(debt.bankName), size: 36),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('${debt.bankName}$suffix', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.heading(c)),
+                    const SizedBox(height: 3),
+                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                        child: Text(m.moneyWhole(amount), style: VText.display(c, size: 26))),
+                    const SizedBox(height: 3),
+                    Text(due, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c)),
+                  ],
+                ),
+              ),
+              Icon(VIconsLine.caretRight, color: c.textMuted, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _bar() {
     final double value = debt.isLoan ? (debt.totalMonths > 0 ? debt.paidMonths / debt.totalMonths : 0) : (debt.limit > 0 ? debt.amount / debt.limit : 0);
     return ClipRRect(
