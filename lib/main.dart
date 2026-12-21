@@ -310,9 +310,9 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
           children: [
             Expanded(
               child: VGlass(
-                radius: 32,
-                height: 64,
-                blur: 26,
+                radius: 26,
+                height: 60,
+                blur: 20,
                 padding: const EdgeInsets.all(5),
                 child: Row(
                   children: [
@@ -335,10 +335,10 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
                   showExpenseSheet(context);
                 },
                 child: VGlass(
-                  radius: 32,
-                  width: 64,
-                  height: 64,
-                  blur: 26,
+                  radius: 28,
+                  width: 56,
+                  height: 56,
+                  blur: 20,
                   child: Icon(VIconsLine.plus, size: 26, color: c.text),
                 ),
               ),
@@ -352,28 +352,32 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   Widget _navItem(int i, IconData selectedIcon, IconData icon, String label) {
     final c = context.vc;
     final bool isSelected = _index == i;
-    final Color color = isSelected ? c.accent : c.text;
+    final Color color = isSelected ? c.text : c.textMuted;
+    void select() {
+      if (_index != i) HapticFeedback.selectionClick();
+      RootShell.goTo(i);
+    }
     return Expanded(
       child: Semantics(
         selected: isSelected,
         button: true,
+        label: label,
+        onTap: select,
+        excludeSemantics: true,
         child: GestureDetector(
-          onTap: () {
-            if (_index != i) HapticFeedback.selectionClick();
-            RootShell.goTo(i);
-          },
+          onTap: select,
           behavior: HitTestBehavior.opaque,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
               color: c.text.withValues(alpha: isSelected ? 0.08 : 0),
-              borderRadius: BorderRadius.circular(27),
+              borderRadius: BorderRadius.circular(22),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(isSelected ? selectedIcon : icon, size: 23, color: color),
+                Icon(isSelected ? selectedIcon : icon, size: 21, color: color),
                 const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,

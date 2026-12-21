@@ -10,7 +10,7 @@ import 'vicons.dart';
 
 export 'vicons.dart';
 
-/// Vultra tasarım sistemi: "Cüzdan", açık ve koyu görünüm.
+/// Vultra tasarım sistemi: sade finans defteri, eş geometrili açık ve koyu görünüm.
 ///
 /// Her sayfa renkli bir üst bölümle ([VHeroBand], arkasında [VGlow]) açılır; renk açık zemine çizgisiz akar,
 /// renkli kutular ([VBoldTile]) ve gerçek kart görünümünde hesaplar durur.
@@ -97,19 +97,19 @@ class VColors extends ThemeExtension<VColors> {
 
   static const light = VColors(
     isDark: false,
-    bg: Color(0xFFF2F2F7),
+    bg: Color(0xFFFAFAFA),
     surface: Color(0xFFFFFFFF),
-    surfaceAlt: Color(0xFFE9E9EE),
-    raised: Color(0xFFF2F2F7),
-    border: Color(0x293C3C43),
-    borderStrong: Color(0x4A3C3C43),
-    text: Color(0xFF000000),
-    textMuted: Color(0xFF66666C),
-    textSubtle: Color(0xFF707076),
+    surfaceAlt: Color(0xFFF4F4F5),
+    raised: Color(0xFFFFFFFF),
+    border: Color(0xFFE7E7E9),
+    borderStrong: Color(0xFFC8CACC),
+    text: Color(0xFF121212),
+    textMuted: Color(0xFF62676D),
+    textSubtle: Color(0xFF676C72),
     accent: Color(0xFF0068DA),
     accentSoft: Color(0x1F0068DA),
     onAccent: Color(0xFFFFFFFF),
-    action: Color(0xFF000000),
+    action: Color(0xFF121212),
     onAction: Color(0xFFFFFFFF),
     success: Color(0xFF1F7D36),
     successSoft: Color(0x1F1F7D36),
@@ -118,27 +118,27 @@ class VColors extends ThemeExtension<VColors> {
     danger: Color(0xFFD70015),
     dangerSoft: Color(0x1FD70015),
     shadow: [],
-    buttonRadius: 26,
-    glass: Color(0xC4FFFFFF),
-    glassEdge: Color(0x12000000),
-    track: Color(0xFFDCDCE1),
+    buttonRadius: 16,
+    glass: Color(0xEBFFFFFF),
+    glassEdge: Color(0x16000000),
+    track: Color(0xFFE4E5E7),
   );
 
   static const dark = VColors(
     isDark: true,
-    bg: Color(0xFF000000),
-    surface: Color(0xFF1C1C1E),
-    surfaceAlt: Color(0xFF2C2C2E),
-    raised: Color(0xFF121214),
-    border: Color(0x99545458),
-    borderStrong: Color(0xFF545458),
-    text: Color(0xFFFFFFFF),
-    textMuted: Color(0xFFA1A1A8),
-    textSubtle: Color(0xFF8E8E93),
+    bg: Color(0xFF101113),
+    surface: Color(0xFF1B1D20),
+    surfaceAlt: Color(0xFF292B2E),
+    raised: Color(0xFF202225),
+    border: Color(0xFF303236),
+    borderStrong: Color(0xFF4B4E52),
+    text: Color(0xFFF1F1F2),
+    textMuted: Color(0xFFA7A9AE),
+    textSubtle: Color(0xFF95989D),
     accent: Color(0xFF409CFF),
     accentSoft: Color(0x33409CFF),
     onAccent: Color(0xFF000000),
-    action: Color(0xFFFFFFFF),
+    action: Color(0xFFF1F1F2),
     onAction: Color(0xFF000000),
     success: Color(0xFF30D158),
     successSoft: Color(0x2430D158),
@@ -147,10 +147,10 @@ class VColors extends ThemeExtension<VColors> {
     danger: Color(0xFFFF6961),
     dangerSoft: Color(0x24FF6961),
     shadow: [],
-    buttonRadius: 26,
-    glass: Color(0xC42C2C2E),
+    buttonRadius: 16,
+    glass: Color(0xEB1B1D20),
     glassEdge: Color(0x1FFFFFFF),
-    track: Color(0xFF3A3A3C),
+    track: Color(0xFF35373B),
   );
 
   /// Renkli üst bölüm (kart ışığı): iki görünümde de aynı, üstünde her şey beyaz.
@@ -192,6 +192,7 @@ class VColors extends ThemeExtension<VColors> {
   BoxDecoration card({double radius = VRadius.card, Color? color}) => BoxDecoration(
         color: color ?? surface,
         borderRadius: BorderRadius.circular(radius),
+        border: color == null || color == surface ? Border.all(color: border, width: 0.5) : null,
         boxShadow: shadow,
       );
 
@@ -219,7 +220,7 @@ abstract final class VRadius {
   static const double xs = 8;
   static const double sm = 12;
   static const double md = 14;
-  static const double card = 22;
+  static const double card = 16;
   static const double sheet = 36;
 }
 
@@ -251,7 +252,7 @@ abstract final class VText {
         fontSize: size,
         height: 1.2,
         letterSpacing: -0.3,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: c.text,
       );
 
@@ -943,7 +944,7 @@ class VBoldTile extends StatelessWidget {
         fontSize: size,
         height: 1.12,
         letterSpacing: -size * 0.032,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: ink,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
@@ -954,7 +955,7 @@ class VBoldTile extends StatelessWidget {
       maxScaleFactor: 1.15,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(VRadius.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -1279,8 +1280,8 @@ class VLedgerRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: LayoutBuilder(builder: (context, constraints) => Row(
           children: [
             leading,
             const SizedBox(width: 12),
@@ -1288,7 +1289,7 @@ class VLedgerRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w500)),
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.body(c, weight: FontWeight.w600)),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.caption(c)),
@@ -1298,20 +1299,23 @@ class VLedgerRow extends StatelessWidget {
             ),
             if (amount != null) ...[
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(amount!, style: VText.amount(c, color: amountColor)),
-                  if (amountSub != null) ...[
-                    const SizedBox(height: 2),
-                    Text(amountSub!, style: VText.caption(c, color: c.textSubtle).copyWith(fontSize: 11)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.hasBoundedWidth ? constraints.maxWidth * 0.46 : 180),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(amount!, style: VText.amount(c, color: amountColor))),
+                    if (amountSub != null) ...[
+                      const SizedBox(height: 2),
+                      Text(amountSub!, style: VText.caption(c, color: c.textSubtle).copyWith(fontSize: 11)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
             if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ],
-        ),
+        )),
       ),
     );
   }
