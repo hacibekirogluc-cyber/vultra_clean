@@ -877,7 +877,7 @@
     }
   },
   "stUnbalanced": "Toplam tutmuyor",
-  "stUnbalancedBody": "Satırların toplamı ile dönem borcu arasında {amount} fark var. Eklemeden önce harcamalara göz at.",
+  "stUnbalancedBody": "Satırların toplamı ile dönem borcu arasında {amount} fark var. Finansal kayıtların korunması için bu ekstre eklenemez.",
   "@stUnbalancedBody": {
     "placeholders": {
       "amount": {
@@ -940,7 +940,8 @@
       }
     }
   },
-  "stAlready": "Bu ekstre daha önce yüklendi. Devam edersen eskisinin yerine geçer.",
+  "stAmbiguousCard": "Aynı bankadan birden fazla eşleşen kart bulundu. Yanlış karta işlememek için önce kart bilgilerini kontrol et.",
+  "stAlready": "Bu ekstre daha önce yüklendi. Eski kayıtların korunması için yeniden eklenmez.",
   "stInstallment": "{no}/{of} taksit",
   "@stInstallment": {
     "placeholders": {

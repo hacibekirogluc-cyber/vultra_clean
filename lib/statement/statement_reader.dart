@@ -33,8 +33,8 @@ abstract final class StatementReader {
       final status = ReadStatus.values.firstWhere((s) => s.name == reply?['status'], orElse: () => ReadStatus.unreadable);
       if (status != ReadStatus.ok) return (status, null);
       return (status, Statement.fromJson(jsonDecode(reply!['json'] as String) as Map<String, dynamic>));
-    } catch (e) {
-      debugPrint('Ekstre okunamadı: $e');
+    } catch (_) {
+      // PDF içeriği veya kullanıcı finans bilgisi loglara yazılmaz.
       return (ReadStatus.unreadable, null);
     }
   }

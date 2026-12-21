@@ -142,7 +142,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
 
   Future<void> _add() async {
     final plan = _plan!;
-    if (_busy) return;
+    if (_busy || !plan.canApply) return;
     setState(() => _busy = true);
     final String interestNote = context.l10n.stInterest;
     if (plan.card == null) {
@@ -154,9 +154,18 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
         return;
       }
     }
-    final undo = await plan.apply(interestNote: interestNote);
-    await plan.remember(_answers);
-    if (mounted) Navigator.pop(context, (undo: undo, count: plan.spending.length));
+    try {
+      final undo = await plan.apply(interestNote: interestNote);
+      // Kategori hafızasındaki hata finansal kaydın sonucunu değiştirmez.
+      try { await plan.remember(_answers); } catch (_) {}
+      if (mounted) Navigator.pop(context, (undo: undo, count: plan.spending.length));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.stErrTitle)),
+      );
+    }
   }
 
   // --- EKRAN ---------------------------------------------------------------
@@ -304,7 +313,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
     );
   }
 
-  Widget _mainButton(VColors c, String label, VoidCallback onTap) => SizedBox(
+  Widget _mainButton(VColors c, String label, VoidCallback? onTap) => SizedBox(
         height: 54,
         child: ElevatedButton(
           onPressed: _busy ? null : onTap,
@@ -357,6 +366,10 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
               else
                 _notice(c, VIcons.warningCircle, c.warning, l.stUnbalancedBody(money(st.difference.abs())), title: l.stUnbalanced),
               const SizedBox(height: 8),
+              if (plan.ambiguousCard) ...[
+                const SizedBox(height: 12),
+                _notice(c, VIcons.warningCircle, c.warning, l.stAmbiguousCard),
+              ],
               if (plan.alreadyImported) ...[
                 const SizedBox(height: 12),
                 _notice(c, VIcons.info, c.accent, l.stAlready),
@@ -412,7 +425,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
             ],
           ),
         ),
-        _bottom([_mainButton(c, l.stAdd, _add)]),
+        _bottom([_mainButton(c, plan.canApply ? l.stAdd : l.stRetry, plan.canApply ? _add : _pick)]),
       ],
     );
   }

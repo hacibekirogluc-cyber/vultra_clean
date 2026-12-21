@@ -541,7 +541,7 @@
     }
   },
   "stUnbalanced": "The total doesn't match",
-  "stUnbalancedBody": "The lines differ from the statement balance by {amount}. Look through the purchases before adding.",
+  "stUnbalancedBody": "The lines differ from the statement balance by {amount}. To protect your financial records, this statement cannot be added.",
   "@stUnbalancedBody": {
     "placeholders": {
       "amount": {
@@ -604,7 +604,8 @@
       }
     }
   },
-  "stAlready": "This statement was uploaded before. Continuing replaces it.",
+  "stAmbiguousCard": "Several cards from this bank match. Check your card details before importing to avoid changing the wrong card.",
+  "stAlready": "This statement was uploaded before. Your existing records are preserved and it will not be added again.",
   "stInstallment": "installment {no}/{of}",
   "@stInstallment": {
     "placeholders": {

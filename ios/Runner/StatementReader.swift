@@ -39,7 +39,7 @@ enum StatementReader {
         ("limit", #"^Kart Limiti ([\d.,]+)"#),
         ("cut", #"^Hesap Kesim Tarihi (\d+ \S+ \d{4})"#),
         ("due", #"^Son Ödeme Tarihi (\d+ \S+ \d{4})"#),
-        ("debt", #"^Dönem Borcunuz ([\d.,]+)"#),
+        ("debt", #"^Dönem Borcunuz (-?[\d.,]+[+-]?)"#),
         ("minimum", #"^Min\. Ödeme Tutarı ([\d.,]+)"#),
         ("rate", #"^Aylık güncel faiz oranları: Akdi faiz: %([\d,]+)"#),
         ("available", #"kullanılabilir limitiniz ([\d.,]+)"#),
@@ -98,10 +98,12 @@ enum StatementReader {
 
         guard let debtText = head["debt"], let debt = signedCents(debtText),
               let due = head["due"].flatMap(isoDate), let cut = head["cut"].flatMap(isoDate),
+              due >= cut, let cardNumber = head["card"],
+              String(cardNumber.suffix(4)).allSatisfy({ $0.isASCII && $0.isNumber }),
               !entries.isEmpty else { return nil }
 
         var out: [String: Any] = ["bank": "Garanti BBVA", "debt": debt, "due": due, "cut": cut, "entries": entries]
-        if let v = head["card"] { out["last4"] = String(v.suffix(4)) }
+        out["last4"] = String(cardNumber.suffix(4))
         for key in ["limit", "minimum", "available"] {
             if let v = head[key].flatMap(signedCents) { out[key] = v }
         }
@@ -151,21 +153,31 @@ enum StatementReader {
     private static let months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
                                  "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 
-    private static func isoDate(_ text: String) -> String? {
+    static func isoDate(_ text: String) -> String? {
         let p = text.split(separator: " ").map(String.init)
         guard p.count == 3, let d = Int(p[0]), let y = Int(p[2]),
               let m = months.firstIndex(where: { fold($0) == fold(p[1]) }) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let parts = DateComponents(year: y, month: m + 1, day: d)
+        guard (1900...9999).contains(y), let date = calendar.date(from: parts) else { return nil }
+        let actual = calendar.dateComponents([.year, .month, .day], from: date)
+        guard actual.year == y, actual.month == m + 1, actual.day == d else { return nil }
         return String(format: "%04d-%02d-%02d", y, m + 1, d)
     }
 
     /// "1.234,56", "1.234,56+" ya da "-1.234,56" → kuruş. Tutar değilse nil.
     static func cents(_ text: String) -> Int? {
-        guard match(#"^-?\d{1,3}(\.\d{3})*,\d{2}[+-]?$"#, text) != nil,
+        guard match(#"^-?([0-9]+|[0-9]{1,3}(\.[0-9]{3})+),[0-9]{2}[+-]?$"#, text) != nil,
+              !(text.hasPrefix("-") && (text.hasSuffix("+") || text.hasSuffix("-"))),
               let v = Int(text.filter(\.isNumber)) else { return nil }
         return (text.hasPrefix("-") || text.hasSuffix("-")) ? -v : v
     }
 
-    private static func signedCents(_ text: String) -> Int? { cents(text) }
+    private static func signedCents(_ text: String) -> Int? {
+        guard let amount = cents(text) else { return nil }
+        return text.hasSuffix("+") ? -abs(amount) : amount
+    }
 
     /// Büyük harf ve aksansız ("Süpermarket" → "SUPERMARKET").
     private static func fold(_ s: String) -> String {
@@ -221,6 +233,7 @@ final class StatementChannel: NSObject, UIDocumentPickerDelegate {
             result(["status": "cancelled"])
             return
         }
+        document = nil
         pending = result
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf], asCopy: true)
         picker.delegate = self
@@ -253,8 +266,10 @@ final class StatementChannel: NSObject, UIDocumentPickerDelegate {
         parse(pdf) { result($0) }
     }
 
+    private let parserQueue = DispatchQueue(label: "vultra.statement.parser", qos: .userInitiated)
+
     private func parse(_ pdf: PDFDocument, _ done: @escaping ([String: Any]) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        parserQueue.async {
             let out: [String: Any]
             do {
                 let json = try JSONSerialization.data(withJSONObject: StatementReader.read(pdf))

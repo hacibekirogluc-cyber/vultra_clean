@@ -100,6 +100,7 @@ void main() {
       expect(same, hasLength(1));
       expect(same.single.duplicateKey, 7);
       expect(same.single.category, 'Yemek');
+      expect(same.single.willMerge, isFalse); // Kullanıcı seçmeden mevcut kayıt değişmez.
     });
 
     test('kart, son dört haneyle ya da hanesi boş aynı banka kartıyla eşleşir', () {
@@ -107,6 +108,9 @@ void main() {
       expect(StatementPlan.findCard(sample(), [card('a', null), card('b', '0000')])?.id, 'b');
       expect(StatementPlan.findCard(sample(), [card('c', '9999'), card('a', null)])?.id, 'a');
       expect(StatementPlan.findCard(sample(), [card('c', '9999')]), isNull);
+      final ambiguous = StatementPlan.build(sample(), debts: [card('a', null), card('b', null)], existing: {});
+      expect(ambiguous.ambiguousCard, isTrue);
+      expect(ambiguous.canApply, isFalse);
     });
   });
 
@@ -124,6 +128,7 @@ void main() {
     test('harcamalar ve kart eklenir, geri alınca her şey eski haline döner', () async {
       final int manual = await box().add({'amount': 642, 'category': 'Market', 'note': 'Haftalık', 'date': '2026-11-20T18:30:00.000'});
       final plan = await StatementPlan.prepare(sample());
+      plan.spending.singleWhere((s) => s.duplicateKey == manual).merge = true;
       final undo = await plan.apply(interestNote: 'Faiz', now: now);
 
       // 4 harcama (biri elle girilenle birleşti) + faiz
@@ -159,7 +164,31 @@ void main() {
       await (await StatementPlan.prepare(sample())).apply(interestNote: 'Faiz', now: now);
       final again = await StatementPlan.prepare(sample());
       expect(again.alreadyImported, isTrue);
-      await again.apply(interestNote: 'Faiz', now: now);
+      expect(again.canApply, isFalse);
+      await expectLater(again.apply(interestNote: 'Faiz', now: now), throwsStateError);
+      expect(box().length, 5);
+      expect(await DebtStore.load(), hasLength(1));
+    });
+
+    test('toplamı tutmayan ekstre mevcut kayıtlara dokunmaz', () async {
+      final original = sample();
+      final invalid = Statement(bank: original.bank, last4: original.last4,
+          cut: original.cut, due: original.due, debt: original.debt + 1,
+          entries: original.entries);
+      final key = await box().add({'amount': 123, 'category': 'Market'});
+      final plan = await StatementPlan.prepare(invalid);
+      expect(plan.canApply, isFalse);
+      await expectLater(plan.apply(interestNote: 'Faiz', now: now), throwsStateError);
+      expect(box().length, 1);
+      expect(box().get(key)['amount'], 123);
+      expect(await DebtStore.load(), isEmpty);
+    });
+
+    test('önizleme açıkken başka yerde yapılan aktarım ikinci kez yazılmaz', () async {
+      final first = await StatementPlan.prepare(sample());
+      final stale = await StatementPlan.prepare(sample());
+      await first.apply(interestNote: 'Faiz', now: now);
+      await expectLater(stale.apply(interestNote: 'Faiz', now: now), throwsStateError);
       expect(box().length, 5);
       expect(await DebtStore.load(), hasLength(1));
     });

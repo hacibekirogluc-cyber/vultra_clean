@@ -23,7 +23,7 @@ class PlannedSpending {
   final Map? duplicate;
 
   /// true: tek kayıtta birleştir. false: ikisi de kalsın.
-  bool merge = true;
+  bool merge = false; // Belirsiz eşleşme kullanıcı açıkça seçmedikçe mevcut kaydı değiştirmez.
 
   double get amount => entry.cents / 100;
   String get title => prettyMerchant(entry.title);
@@ -52,7 +52,7 @@ class ImportUndo {
 /// Okunan ekstrenin deftere nasıl işleneceği. Kullanıcı kontrol ekranında
 /// değiştirir, [apply] kaydeder.
 class StatementPlan {
-  StatementPlan._(this.statement, this.spending, this.card, this.alreadyImported);
+  StatementPlan._(this.statement, this.spending, this.card, this.alreadyImported, this.ambiguousCard);
 
   static const String memoryKey = 'merchant_categories';
 
@@ -62,6 +62,12 @@ class StatementPlan {
   /// Ekstrenin ait olduğu kayıtlı kart; yoksa yeni kart eklenir.
   final Debt? card;
   final bool alreadyImported;
+  final bool ambiguousCard;
+
+  // Eksik okunan veya önceden işlenmiş ekstre veriyi değiştirmemeli.
+  bool get canApply => statement.difference == 0 && !alreadyImported && !ambiguousCard &&
+      RegExp(r'^\d{4}$').hasMatch(statement.last4 ?? '') &&
+      !statement.due.isBefore(statement.cut);
 
   int get interestCents => statement.sum(EntryKind.interest) + statement.sum(EntryKind.fee);
 
@@ -104,7 +110,7 @@ class StatementPlan {
       ));
     }
     spending.sort((a, b) => b.entry.cents.compareTo(a.entry.cents));
-    return StatementPlan._(statement, spending, card, already);
+    return StatementPlan._(statement, spending, card, already, _cardCandidates(statement, debts).length > 1);
   }
 
   /// Aynı dönemde alınıp iade edilen harcamalar deftere hiç girmez.
@@ -134,58 +140,69 @@ class StatementPlan {
     return null;
   }
 
-  static Debt? findCard(Statement statement, List<Debt> debts) {
+  static List<Debt> _cardCandidates(Statement statement, List<Debt> debts) {
     final String bank = fold(statement.bank.split(' ').first);
     final cards = debts.where((d) => d.isCard && fold(d.bankName).contains(bank));
-    for (final d in cards) {
-      if (d.last4 != null && d.last4 == statement.last4) return d;
-    }
-    for (final d in cards) {
-      if (d.last4 == null) return d;
-    }
-    return null;
+    final exact = cards.where((d) => d.last4 != null && d.last4 == statement.last4).toList();
+    return exact.isNotEmpty ? exact : cards.where((d) => d.last4 == null).toList();
+  }
+
+  static Debt? findCard(Statement statement, List<Debt> debts) {
+    final candidates = _cardCandidates(statement, debts);
+    return candidates.length == 1 ? candidates.single : null;
   }
 
   /// Harcamaları ve kart bilgisini kaydeder.
   Future<ImportUndo> apply({required String interestNote, DateTime? now}) async {
+    if (!canApply) throw StateError('Statement cannot be safely imported.');
     final box = Hive.box('spending');
     final undo = ImportUndo._(await Finance.loadDebtMaps());
     final debts = undo._debts.map(Debt.fromJson).toList();
 
-    // Aynı ekstre yeniden yükleniyorsa eski kayıtları yenisiyle değişir.
-    for (final key in box.keys.toList()) {
-      final v = box.get(key);
-      if (v is Map && v['statementId'] == statement.id) {
-        undo._replaced[key] = v;
-        await box.delete(key);
-      }
+    // Önizleme sırasında kart listesi değişmişse yanlış karta yazma.
+    final candidates = _cardCandidates(statement, debts);
+    if (candidates.length > 1 ||
+        (candidates.length == 1 ? candidates.single.id : null) != card?.id) {
+      throw StateError('Card match changed.');
     }
 
-    final Debt target = _updateCard(debts, now ?? DateTime.now());
-    await DebtStore.save(debts); // yeni karta kimlik burada verilir
-    final String cardId = undo.cardId = target.id;
+    // Önizleme açıkken aynı ekstre başka bir akışta kaydedilmiş olabilir.
+    if (debts.any((d) => d.statement?.id == statement.id) ||
+        box.values.any((v) => v is Map && v['statementId'] == statement.id)) {
+      throw StateError('Statement already imported.');
+    }
 
-    for (final s in spending) {
-      final data = _record(s, cardId);
-      if (s.willMerge) {
-        undo._replaced[s.duplicateKey] = s.duplicate!;
-        await box.put(s.duplicateKey, data);
-      } else {
-        undo._added.add(await box.add(data));
+    try {
+      final Debt target = _updateCard(debts, now ?? DateTime.now());
+      await DebtStore.save(debts); // yeni karta kimlik burada verilir
+      final String cardId = undo.cardId = target.id;
+
+      for (final s in spending) {
+        final data = _record(s, cardId);
+        if (s.willMerge) {
+          undo._replaced[s.duplicateKey] = s.duplicate!;
+          await box.put(s.duplicateKey, data);
+        } else {
+          undo._added.add(await box.add(data));
+        }
       }
+      if (interestCents > 0) {
+        undo._added.add(await box.add({
+          'category': 'Diğer',
+          'note': interestNote,
+          'amount': interestCents / 100,
+          'date': statement.cut.toIso8601String(),
+          'source': 'statement',
+          'statementId': statement.id,
+          'card': cardId,
+        }));
+      }
+      return undo;
+    } catch (_) {
+      // Bir yazma başarısız olursa kısmen kaydedilmiş veriyi geri al.
+      await undo.run();
+      rethrow;
     }
-    if (interestCents > 0) {
-      undo._added.add(await box.add({
-        'category': 'Diğer',
-        'note': interestNote,
-        'amount': interestCents / 100,
-        'date': statement.cut.toIso8601String(),
-        'source': 'statement',
-        'statementId': statement.id,
-        'card': cardId,
-      }));
-    }
-    return undo;
   }
 
   Map<String, dynamic> _record(PlannedSpending s, String cardId) {
