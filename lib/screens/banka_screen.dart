@@ -229,10 +229,7 @@ class _BankaScreenState extends State<BankaScreen> {
     if (choice != null && mounted) _select(choice);
   }
 
-  Widget _tile(String type) => VTile(icon: _segIcon(type), size: 36,
-      color: type == DebtType.creditCard ? BankWallet.lime :
-          type == DebtType.overdraft ? const Color(0xFFE1DBFF) : const Color(0xFFDBEBFF),
-      iconColor: const Color(0xFF172030));
+  Widget _tile(String type) => LedgerIcon(_segIcon(type), purple: type == DebtType.creditCard);
 
   Widget _product(Debt debt, int number, int count) {
     final l = context.l10n;
@@ -287,7 +284,7 @@ class _BankaScreenState extends State<BankaScreen> {
       onRefresh: _loadFromDisk,
       trailing: IconButton(
         key: const Key('wallet-add'), tooltip: l.addAction,
-        style: IconButton.styleFrom(backgroundColor: BankWallet.lime, foregroundColor: const Color(0xFF132510)),
+        style: IconButton.styleFrom(backgroundColor: c.glass, foregroundColor: c.text),
         icon: const Icon(VIconsLine.plus), onPressed: () => _startAddAccount(),
       ),
       header: Column(children: [

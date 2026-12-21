@@ -195,6 +195,13 @@ void main() {
       final mode = dark ? 'koyu' : 'acik';
       final screens = <Widget>[const HomeScreen(), const DashboardScreen(), const TransactionsScreen(), const BankaScreen(), const AnalysisScreen()];
       for (final (i, screen) in screens.indexed) {
+        if (i == 3) {
+          final rows = await Finance.loadDebtMaps();
+          rows[1]['bankName'] = 'Garanti BBVA';
+          rows[3]['bankName'] = 'Garanti BBVA';
+          rows[2]['amount'] = 3600.25;
+          await Finance.saveDebtMaps(rows);
+        }
         int tapped = -1;
         await _open(tester, Stack(fit: StackFit.expand, children: [
           screen,
@@ -321,8 +328,11 @@ void main() {
       await _open(tester, const AnalysisScreen(), dark: dark);
       // Only the coffee was paid in cash. All three card purchases are in the statement.
       const left = 52000 - 165 - 8910 - (14250 + 5790 + 276.25);
-      expect(tester.widget<Text>(find.byKey(const Key('budget-left'))).data, MarketSettings.instance.money(left));
       await _capture(tester, '5_analiz_$mode');
+      await tester.scrollUntilVisible(find.byKey(const Key('payment-month-0')), 220, scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(tester.element(find.byKey(const Key('payment-month-0'))), alignment: .45);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const Key('budget-left'))).data, MarketSettings.instance.money(left));
       await tester.tap(find.byKey(const Key('payment-month-0')));
       await tester.pumpAndSettle();
       expect(find.text('Kart taksitleri'), findsOneWidget);
@@ -425,7 +435,11 @@ void main() {
       QuickSetupCard.visible.value = true;
       addTearDown(() => QuickSetupCard.visible.value = false);
       await _open(tester, const HomeScreen(), dark: dark);
+      await tester.scrollUntilVisible(find.text('Tek tuşla harcama kur'), 250, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       expect(find.text('Tek tuşla harcama kur'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 2400));
+      await tester.pumpAndSettle();
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
       await tester.pumpAndSettle();
       await _capture(tester, '15a_ana_sayfa_orta_$mode');
@@ -522,7 +536,10 @@ void main() {
     await _seed();
     await _open(tester, const HomeScreen(), size: const Size(320, 667), dark: true, lang: 'en', textScale: 1.3);
     expect(find.byType(Wordmark), findsOneWidget);
-    expect(find.byType(BankCardFace), findsWidgets);
     await _capture(tester, '10_defter_en_buyuk_yazi');
+    await tester.scrollUntilVisible(find.byType(BankCardFace).first, 180, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(BankCardFace), findsWidgets);
+    _noErrors(tester);
   });
 }

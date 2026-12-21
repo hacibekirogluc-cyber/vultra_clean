@@ -146,3 +146,19 @@ class _Stripe extends CustomPainter {
   @override
   bool shouldRepaint(_Stripe old) => false;
 }
+
+class LedgerIcon extends StatelessWidget {
+  const LedgerIcon(this.icon, {super.key, this.purple = false});
+  final IconData icon;
+  final bool purple;
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.vc.isDark;
+    final fill = purple ? const Color(0xFFE6DEFF) : const Color(0xFFE0F7CF);
+    final foreground = purple ? const Color(0xFF5334A6) : const Color(0xFF215A16);
+    return Container(width: 41, height: 41, alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle,
+        color: dark ? (purple ? const Color(0xFF302A47) : const Color(0xFF243B1F)) : fill),
+      child: Icon(icon, size: 21, color: dark ? (purple ? fill : lime) : foreground));
+  }
+}

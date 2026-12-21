@@ -86,7 +86,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           header: _buildHeroFigures(inc, inv),
           slivers: [
             SliverToBoxAdapter(child: _buildMonthStrip()),
-            VSliverBox(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: _buildLiveCurrencyStrip()),
+
             SliverToBoxAdapter(
               child: VSectionHeader(l.planIncomes, action: l.addAction, onAction: () => _showEditorModal(kind: _EntryKind.income)),
             ),
@@ -113,15 +113,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 6),
       MoneyFocus(inv),
       const SizedBox(height: 16),
-      Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
-        for (final kind in _EntryKind.values)
-          TextButton.icon(
-            onPressed: () => _showEditorModal(kind: kind),
-            icon: Icon(kind == _EntryKind.income ? VIconsLine.wallet : VIconsLine.chartBar, size: 19),
-            label: Text(kind == _EntryKind.income ? (tr ? 'Gelir ekle' : 'Add income') : (tr ? 'Varlık ekle' : 'Add asset')),
-          ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (icon, label, run) in <(IconData, String, VoidCallback)>[
+          (VIconsLine.wallet, tr ? 'Gelir ekle' : 'Add income', () => _showEditorModal(kind: _EntryKind.income)),
+          (VIconsLine.squaresFour, tr ? 'Varlık ekle' : 'Add asset', () => _showEditorModal(kind: _EntryKind.investment)),
+          (VIconsLine.chartBar, tr ? 'Piyasalar' : 'Markets', () => showModalBottomSheet<void>(
+            context: context, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(16),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const VSheetHandle(), Text(l.planMarketLive, style: VText.title(c)), const SizedBox(height: 12),
+                _buildLiveCurrencyStrip(),
+              ]))))),
+        ])
+          Flexible(child: InkWell(onTap: run, borderRadius: BorderRadius.circular(18), child: SizedBox(width: 94,
+            child: Column(children: [
+              CircleAvatar(radius: 26, backgroundColor: c.text.withValues(alpha: .055), child: Icon(icon, color: c.text)),
+              const SizedBox(height: 7),
+              Text(label, textAlign: TextAlign.center, style: VText.caption(c, color: c.text)),
+            ])))),
       ]),
-      const SizedBox(height: 12),
+      const SizedBox(height: 22),
       BudgetBand(label: l.planInvestmentRatio, ratio: ratio,
           left: '${l.planTotalAssets}  ${_m.moneyWhole(inv)}',
           right: '${l.planMonthlyNetIncome}  ${_m.moneyWhole(inc)}'),
@@ -137,7 +147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onSelected: (y) => setState(() => _selectedYear = y),
       itemBuilder: (context) => years.map((y) => PopupMenuItem(value: y, child: Text("$y"))).toList(),
       child: VChip(children: [
-        Text("$_selectedYear", style: VText.label(c, color: c.text).copyWith(fontWeight: FontWeight.w600)),
+        Text(capFirst(DateFormat('MMM yyyy', context.dateLocale).format(DateTime(_selectedYear, _selectedMonth)), context.dateLocale), style: VText.label(c, color: c.text).copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(width: 4),
         Icon(VIcons.caretDown, size: 13, color: c.textMuted),
       ]),
@@ -185,10 +195,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? [
             _quoteCard(l.quoteUsd, _quotes.usdTry, r"$", VIcons.currencyCircleDollar, const Color(0xFF2E9E5B)),
             _quoteCard(l.quoteEur, _quotes.eurTry, "€", VIcons.coins, const Color(0xFF3478F6)),
-            _quoteCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", VIcons.sparkle, const Color(0xFFE08A1E)),
+            _quoteCard(l.quoteGoldGram, _quotes.goldGramTry, "gr", VIcons.sparkle, const Color(0xFF43721D)),
           ]
         : [
-            _quoteCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", VIcons.sparkle, const Color(0xFFE08A1E)),
+            _quoteCard(l.quoteGoldOunce, _quotes.goldOunceUsd, "oz", VIcons.sparkle, const Color(0xFF43721D)),
             _quoteCard("EUR/USD", _quotes.eurUsd, "€", VIcons.coins, const Color(0xFF3478F6), decimals: 4),
             _quoteCard(l.quoteBrent, _quotes.brentUsd, r"$", VIcons.gasPump, const Color(0xFF5A6270)),
           ];
@@ -264,7 +274,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return VGroup(
+    return Column(
       children: [
         for (final entry in entries) _entryRow(box, kind, entry),
       ],
@@ -310,16 +320,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _leadingTile(_EntryKind kind, String unit) {
-    if (kind == _EntryKind.income) {
-      return const VTile(icon: VIcons.briefcase, color: Color(0xFF2E9E5B));
-    }
-    if (unit == "XAU" || unit == "XAU_OZ") {
-      return const VTile(icon: VIcons.sparkle, color: Color(0xFFE08A1E));
-    }
-    if (unit == "USD" || unit == "EUR") {
-      return const VTile(icon: VIcons.currencyCircleDollar, color: Color(0xFF0E9384));
-    }
-    return const VTile(icon: VIcons.piggyBank, color: Color(0xFF3478F6));
+    if (kind == _EntryKind.income) return const LedgerIcon(VIconsLine.briefcase);
+    if (unit.startsWith('XAU')) return const LedgerIcon(VIconsLine.sparkle);
+    if (unit == 'USD' || unit == 'EUR') return const LedgerIcon(VIconsLine.globe);
+    return const LedgerIcon(VIconsLine.wallet);
   }
 
   // --- DÜZENLEYİCİ ---------------------------------------------------------

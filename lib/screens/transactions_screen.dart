@@ -223,7 +223,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       ));
       out.add(VSliverBox(
-        child: VGroup(children: [for (final e in items) _row(l, e)]),
+        child: Column(children: [for (final e in items) _row(l, e)]),
       ));
     });
     return out;
@@ -248,10 +248,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         messenger.showSnackBar(SnackBar(content: Text(deleted)));
       },
       child: VLedgerRow(
-        leading: SpendTile(categoryId: item['category']?.toString(), note: item['note']?.toString()),
+        leading: LedgerIcon(SpendCategories.of((item['category'] ?? 'Diğer').toString()).icon),
         title: spendTitle(l, item),
         subtitle: '${categoryLabel(l, (item['category'] ?? 'Diğer').toString())}, ${DateFormat.Hm(context.dateLocale).format(d)}',
-        amount: _m.money(item['amount'] as num),
+        amount: _m.money(-(item['amount'] as num)),
+        amountColor: (item['amount'] as num) < 0 ? c.success : null,
         onTap: () => showExpenseSheet(context, existingKey: e.key, existing: item),
       ),
     );

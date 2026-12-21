@@ -123,16 +123,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           editorial: true, branded: true,
         title: l.navAnalysis,
         overline: l.analysisOverline,
-        header: Column(children: [
-          VSegmented<int>(
-            values: const [0, 1],
-            labels: [l.tabSummary, l.tabReports],
-            selected: _mainTab,
-            onChanged: (v) => setState(() => _mainTab = v),
-          ),
-          // Ay seçici renkli bölümde, beyaz yazıyla.
-          if (_mainTab == 0) ...[const SizedBox(height: 8), _monthNavigator(on: context.vc)],
-        ]),
+        trailing: TextButton(onPressed: () => setState(() => _mainTab = 1 - _mainTab),
+            child: Text(_mainTab == 0 ? l.tabReports : l.tabSummary, style: VText.body(c, weight: FontWeight.w600))),
+        header: _mainTab == 0 ? _monthNavigator(on: context.vc) : null,
         slivers: _mainTab == 0 ? _summarySlivers() : _reportSlivers(),
       ),
     );
@@ -174,6 +167,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           left: "${tr ? 'Nakit' : 'Cash'}  ${_m.money(split.cash)}",
           right: "${tr ? 'Kart' : 'Card'}  ${_m.money(split.card)}"),
       ])),
+      if (cats.isNotEmpty) ...[
+        SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
+        VSliverBox(
+          child: Column(children: [
+            for (final e in cats)
+              VLedgerRow(
+                leading: LedgerIcon(SpendCategories.of(e.key).icon, purple: cats.indexOf(e).isOdd),
+                title: categoryLabel(l, e.key),
+                subtitle: e.value < 0 ? l.stRefunds : pct.format(positive > 0 ? e.value / positive : 0),
+                amount: _m.money(e.value),
+              ),
+          ]),
+        ),
+      ],
       if (current)
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -236,7 +243,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ]),
       ),
       if (cats.isNotEmpty) ...[
-        SliverToBoxAdapter(child: VSectionHeader(l.byCategory)),
+
         VSliverBox(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: VBoldTile(
@@ -245,17 +252,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
             child: SpendRing(cats),
           ),
-        ),
-        VSliverBox(
-          child: VGroup(children: [
-            for (final e in cats)
-              VLedgerRow(
-                leading: VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color),
-                title: categoryLabel(l, e.key),
-                subtitle: e.value < 0 ? l.stRefunds : pct.format(positive > 0 ? e.value / positive : 0),
-                amount: _m.money(e.value),
-              ),
-          ]),
         ),
       ],
     ];
@@ -455,12 +451,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         _infoGrid([
           _infoBox(VIcons.creditCard, "${cards.length}", l.activeCards, const Color(0xFF3478F6)),
           _infoBox(VIcons.trendUp, _m.money(maxDebt), l.highestDebt(maxDebtBank), const Color(0xFFE5483F)),
-          _infoBox(VIcons.coins, _m.money(minPayment), l.estimatedMinimum, const Color(0xFFE08A1E)),
+          _infoBox(VIcons.coins, _m.money(minPayment), l.estimatedMinimum, const Color(0xFF43721D)),
           _infoBox(VIcons.wallet, _m.money(totalDebt), l.homeTotalDebt, const Color(0xFF5A6270)),
         ]),
         const SizedBox(height: 12),
         _noteStrip(VIcons.calendarCheck, l.statementDays, statementDays.isEmpty ? "-" : statementDays.join(", "),
-            const Color(0xFFE08A1E)),
+            const Color(0xFF43721D)),
       ],
     );
   }
@@ -481,7 +477,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         const SizedBox(height: 12),
         _infoGrid([
           _infoBox(VIcons.bank, "${loans.length}", l.activeLoans, const Color(0xFF5856D6)),
-          _infoBox(VIcons.calendarBlank, _m.money(monthly), l.monthlyInstallment, const Color(0xFFE08A1E)),
+          _infoBox(VIcons.calendarBlank, _m.money(monthly), l.monthlyInstallment, const Color(0xFF43721D)),
           _infoBox(VIcons.checkCircle, _m.money(paidTotal), l.totalPaid, const Color(0xFF2E9E5B)),
           _infoBox(VIcons.hourglass, _m.money(total), l.remainingDebt, const Color(0xFFE5483F)),
         ]),
