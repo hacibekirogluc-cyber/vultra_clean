@@ -30,6 +30,7 @@ class SpendRing extends StatelessWidget {
     final l = context.l10n;
     final c = context.vc;
     final m = MarketSettings.instance;
+    final net = categories.fold<double>(0, (sum, e) => sum + e.value);
     final double total = categories.fold(0.0, (s, e) => s + math.max(0.0, e.value));
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
@@ -49,7 +50,7 @@ class SpendRing extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 34),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(l.spentLabel, maxLines: 1, style: VText.label(c)),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(m.moneyWhole(total), style: VBoldTile.figure(c.text, size: 24))),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(m.moneyWhole(net), style: VBoldTile.figure(c.text, size: 24))),
                 ]),
               ),
             ),

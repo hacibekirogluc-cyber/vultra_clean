@@ -32,10 +32,19 @@ class StatementEntry {
   /// Yurt dışı harcamada özgün tutar ("5,99 USD").
   final String? foreign;
 
+  bool get valid {
+    if (kind == EntryKind.refund && cents >= 0) return false;
+    if (kind == EntryKind.purchase && cents < 0) return false;
+    if (installmentNo == null && installmentOf == null && installmentEach == null) return true;
+    final no = installmentNo ?? 0;
+    final count = installmentOf ?? 0;
+    return no >= 1 && no <= count && count <= 600 && (installmentEach ?? 0) > 0;
+  }
+
   factory StatementEntry.fromJson(Map<String, dynamic> j) => StatementEntry(
         title: (j['title'] ?? '').toString(),
         cents: (j['cents'] as num).toInt(),
-        kind: EntryKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => EntryKind.purchase),
+        kind: EntryKind.values.firstWhere((k) => k.name == j['kind']),
         date: DateTime.tryParse((j['date'] ?? '').toString()),
         section: (j['section'] ?? '').toString(),
         installmentNo: (j['installmentNo'] as num?)?.toInt(),

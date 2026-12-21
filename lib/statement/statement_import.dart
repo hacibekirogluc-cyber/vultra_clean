@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,14 +39,52 @@ class ImportUndo {
 
   /// Ekstrenin işlendiği kart.
   String cardId = '';
-  final List<dynamic> _added = [];
+  final Map<dynamic, Map> _written = {};
   final Map<dynamic, Map> _replaced = {};
+  String? _expectedCard;
+  bool _finished = false;
 
-  Future<void> run() async {
+  Future<void> _append(Box box, Map data) async {
+    final key = await box.add(data);
+    _written[key] = data;
+  }
+
+  Future<bool> run() async {
+    if (_finished || StatementPlan._writing) return false;
+    StatementPlan._writing = true;
+    try {
+      return await _restore();
+    } finally {
+      StatementPlan._writing = false;
+    }
+  }
+
+  Future<bool> _restore() async {
     final box = Hive.box('spending');
-    await box.deleteAll(_added);
+    final rows = await Finance.loadDebtMaps();
+    final index = rows.indexWhere((d) => d['id'] == cardId);
+    if (_expectedCard != null && (index < 0 || jsonEncode(rows[index]) != _expectedCard)) return false;
+    for (final e in _written.entries) {
+      final current = box.get(e.key);
+      if (current is! Map || !mapEquals(current, e.value)) return false;
+    }
+    final original = _debts.where((d) => d['id'] == cardId);
+    if (_expectedCard != null && original.isEmpty && box.toMap().entries.any((e) =>
+        !_written.containsKey(e.key) && e.value is Map && Finance.cardOf(e.value) == cardId)) {
+      return false;
+    }
+    if (_expectedCard != null) {
+      if (original.isEmpty) {
+        rows.removeAt(index);
+      } else {
+        rows[index] = original.single;
+      }
+      await Finance.saveDebtMaps(rows);
+    }
     await box.putAll(_replaced);
-    await Finance.saveDebtMaps(_debts);
+    await box.deleteAll(_written.keys.where((k) => !_replaced.containsKey(k)).toList());
+    _finished = true;
+    return true;
   }
 }
 
@@ -65,14 +104,27 @@ class StatementPlan {
   final bool ambiguousCard;
 
   // Eksik okunan veya önceden işlenmiş ekstre veriyi değiştirmemeli.
-  bool get canApply => statement.difference == 0 && !alreadyImported && !ambiguousCard &&
+  bool get canApply => statement.difference == 0 && !alreadyImported && !ambiguousCard && validDetails;
+  bool get validDetails => statement.debt >= 0 && statement.entries.isNotEmpty && statement.bank.trim().isNotEmpty &&
+      statement.entries.every((e) => e.valid) &&
       RegExp(r'^\d{4}$').hasMatch(statement.last4 ?? '') &&
       !statement.due.isBefore(statement.cut);
+
+  int get netSpendingCents => spending.fold<int>(0, (sum, s) => sum + s.entry.cents) + interestCents;
+
+  List<(DateTime, double)> get forecast => futureInstallments(
+      spending.where((s) => s.entry.kind == EntryKind.purchase && s.entry.valid &&
+          s.entry.installmentNo != null).map((s) => _record(s, '')), statement.cut);
 
   int get interestCents => statement.sum(EntryKind.interest) + statement.sum(EntryKind.fee);
 
   /// Kategorisi bilinmeyen harcamalar.
   Iterable<PlannedSpending> get unanswered => spending.where((s) => s.category == null);
+
+  static bool _writing = false;
+
+  static bool _seen(Debt d, String id) =>
+      d.statement?.id == id || (d.toJson()['importedStatements'] as List?)?.contains(id) == true;
 
   static Future<StatementPlan> prepare(Statement statement) async {
     final prefs = await SharedPreferences.getInstance();
@@ -91,7 +143,7 @@ class StatementPlan {
 
   static StatementPlan build(Statement statement, {required List<Debt> debts, required Map<dynamic, dynamic> existing, Map<String, String> memory = const {}}) {
     final Debt? card = findCard(statement, debts);
-    final bool already = card?.statement?.id == statement.id || existing.values.any((v) => v is Map && v['statementId'] == statement.id);
+    final bool already = debts.any((d) => _seen(d, statement.id)) || existing.values.any((v) => v is Map && v['statementId'] == statement.id);
 
     final manual = <dynamic, Map>{
       for (final e in existing.entries)
@@ -113,21 +165,32 @@ class StatementPlan {
     return StatementPlan._(statement, spending, card, already, _cardCandidates(statement, debts).length > 1);
   }
 
-  /// Aynı dönemde alınıp iade edilen harcamalar deftere hiç girmez.
+  // Yalnızca aynı ayda, tek bir kesin eşleşme varsa iki satırı kapat.
+  // Diğer iadeleri kendi tarihinde eksi tutarla kaydet.
   static List<StatementEntry> _withoutCancelled(List<StatementEntry> entries) {
     final purchases = entries.where((e) => e.kind == EntryKind.purchase).toList();
+    final credits = <StatementEntry>[];
     for (final refund in entries.where((e) => e.kind == EntryKind.refund)) {
-      final int i = purchases.indexWhere((p) => p.cents == -refund.cents && merchantKey(p.title) == merchantKey(refund.title));
-      if (i >= 0) purchases.removeAt(i);
+      final date = refund.date;
+      final name = fold(refund.title).trim();
+      final matches = purchases.where((p) => date != null && p.date != null &&
+          p.date!.year == date.year && p.date!.month == date.month && !p.date!.isAfter(date) &&
+          p.installmentNo == null && refund.installmentNo == null &&
+          p.cents == -refund.cents && name.isNotEmpty && fold(p.title).trim() == name).toList();
+      if (matches.length == 1) {
+        purchases.remove(matches.single);
+      } else {
+        credits.add(refund);
+      }
     }
-    return purchases;
+    return [...purchases, ...credits];
   }
 
   /// Elle girilen tutarlar kuruşsuz olduğu için 1 liradan az fark ve en çok
   /// iki gün kayma aynı harcama sayılır. İlerleyen taksitler aranmaz.
   static dynamic _findDuplicate(StatementEntry entry, Map<dynamic, Map> manual, String? cardId) {
     final DateTime? date = entry.date;
-    if (date == null || (entry.installmentNo ?? 1) > 1) return null;
+    if (!entry.valid || entry.kind != EntryKind.purchase || date == null || (entry.installmentNo ?? 1) > 1) return null;
     final totals = [entry.cents / 100, if (entry.installmentEach != null) entry.installmentEach! * entry.installmentOf! / 100];
     for (final e in manual.entries) {
       final String? owner = Finance.cardOf(e.value);
@@ -154,6 +217,16 @@ class StatementPlan {
 
   /// Harcamaları ve kart bilgisini kaydeder.
   Future<ImportUndo> apply({required String interestNote, DateTime? now}) async {
+    if (_writing) throw StateError('Import already in progress.');
+    _writing = true;
+    try {
+      return await _commit(interestNote, now ?? DateTime.now());
+    } finally {
+      _writing = false;
+    }
+  }
+
+  Future<ImportUndo> _commit(String interestNote, DateTime now) async {
     if (!canApply) throw StateError('Statement cannot be safely imported.');
     final box = Hive.box('spending');
     final undo = ImportUndo._(await Finance.loadDebtMaps());
@@ -167,14 +240,30 @@ class StatementPlan {
     }
 
     // Önizleme açıkken aynı ekstre başka bir akışta kaydedilmiş olabilir.
-    if (debts.any((d) => d.statement?.id == statement.id) ||
+    if (debts.any((d) => _seen(d, statement.id)) ||
         box.values.any((v) => v is Map && v['statementId'] == statement.id)) {
       throw StateError('Statement already imported.');
     }
 
+    for (final s in spending.where((s) => s.willMerge)) {
+      final row = box.get(s.duplicateKey);
+      if (row is! Map || !mapEquals(row, s.duplicate)) throw StateError('Manual entry changed.');
+    }
     try {
-      final Debt target = _updateCard(debts, now ?? DateTime.now());
-      await DebtStore.save(debts); // yeni karta kimlik burada verilir
+      final Debt target = _updateCard(debts, now);
+      final row = target.toJson();
+      row['importedStatements'] = <String>{
+        ...?(row['importedStatements'] as List?)?.whereType<String>(),
+        if (card?.statement != null) card!.statement!.id,
+        statement.id,
+      }.toList();
+      final next = [...undo._debts];
+      final index = next.indexWhere((d) => d['id'] == target.id);
+      if (index < 0) {
+        next.add(row);
+      } else {
+        next[index] = row;
+      }
       final String cardId = undo.cardId = target.id;
 
       for (final s in spending) {
@@ -182,12 +271,13 @@ class StatementPlan {
         if (s.willMerge) {
           undo._replaced[s.duplicateKey] = s.duplicate!;
           await box.put(s.duplicateKey, data);
+          undo._written[s.duplicateKey] = data;
         } else {
-          undo._added.add(await box.add(data));
+          await undo._append(box, data);
         }
       }
       if (interestCents > 0) {
-        undo._added.add(await box.add({
+        await undo._append(box, {
           'category': 'Diğer',
           'note': interestNote,
           'amount': interestCents / 100,
@@ -195,12 +285,16 @@ class StatementPlan {
           'source': 'statement',
           'statementId': statement.id,
           'card': cardId,
-        }));
+        });
       }
+      final latest = await Finance.loadDebtMaps();
+      if (jsonEncode(latest) != jsonEncode(undo._debts)) throw StateError('Accounts changed.');
+      await Finance.saveDebtMaps(next);
+      undo._expectedCard = jsonEncode(row);
       return undo;
     } catch (_) {
       // Bir yazma başarısız olursa kısmen kaydedilmiş veriyi geri al.
-      await undo.run();
+      await undo._restore();
       rethrow;
     }
   }
@@ -209,16 +303,17 @@ class StatementPlan {
     final e = s.entry;
     final String manualNote = s.willMerge ? (s.duplicate!['note'] ?? '').toString() : '';
     // Süren taksit, alışverişin eski tarihine değil bu döneme yazılır.
-    final DateTime date = (e.installmentNo ?? 1) > 1 ? statement.cut : (e.date ?? statement.cut);
+    final DateTime date = e.kind == EntryKind.purchase && (e.installmentNo ?? 1) > 1 ? statement.cut : (e.date ?? statement.cut);
     return {
       'category': s.category ?? 'Diğer',
       'note': manualNote.isNotEmpty ? manualNote : s.title,
       'amount': s.amount,
+      if (e.kind == EntryKind.refund) 'refund': true,
       'date': date.toIso8601String(),
       'source': 'statement',
       'statementId': statement.id,
       'card': cardId,
-      if (e.installmentNo != null) ...{
+      if (e.kind == EntryKind.purchase && e.installmentNo != null) ...{
         'installmentNo': e.installmentNo,
         'installmentOf': e.installmentOf,
         'installmentEach': e.installmentEach! / 100,
@@ -287,9 +382,9 @@ List<(DateTime, double)> futureInstallments(Iterable<Map> items, DateTime cut) {
     final int no = ((item['installmentNo'] ?? 0) as num).toInt();
     final int of = ((item['installmentOf'] ?? 0) as num).toInt();
     final double each = ((item['installmentEach'] ?? 0) as num).toDouble();
-    if (no <= 0) continue;
+    if (no <= 0 || no >= of || of > 600 || each <= 0 || !each.isFinite || item['refund'] == true) continue;
     for (int k = 1; k <= of - no; k++) {
-      byOffset[k] = (byOffset[k] ?? 0) + each;
+      byOffset[k] = Finance.cents((byOffset[k] ?? 0) + each);
     }
   }
   final offsets = byOffset.keys.toList()..sort();

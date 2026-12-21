@@ -33,7 +33,13 @@ Future<String?> uploadStatement(BuildContext context) async {
       content: Text(l.stAdded(result.count)),
       persist: false,
       duration: const Duration(seconds: 7),
-      action: SnackBarAction(label: l.undo, onPressed: () => result.undo.run()),
+      action: SnackBarAction(label: l.undo, onPressed: () async {
+        if (!await result.undo.run() && messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(l.localeName.startsWith('tr')
+              ? 'Kayıtlar değiştiği için aktarım geri alınamadı.'
+              : 'The records changed. Import could not be undone.')));
+        }
+      }),
     ));
   return result.undo.cardId;
 }
@@ -148,7 +154,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
     setState(() => _busy = true);
     final String interestNote = context.l10n.stInterest;
     if (plan.card == null) {
-      final int count = (await Finance.loadDebtMaps()).length;
+      final int count = (await Finance.loadDebtMaps()).where((d) => d['closedLoan'] != true).length;
       if (!mounted) return;
       if (!FreeLimits.canAddAccount(count)) {
         setState(() => _busy = false);
@@ -348,7 +354,9 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
     final duplicates = plan.spending.where((s) => s.duplicate != null).toList();
     final int uncategorized = plan.unanswered.length;
     String money(int cents) => _m.money(cents / 100);
-    final int others = st.sum(EntryKind.payment).abs() + st.sum(EntryKind.refund).abs() + st.sum(EntryKind.cash).abs() + st.sum(EntryKind.carried).abs() + st.sum(EntryKind.adjustment).abs();
+    final tr = l.localeName.startsWith('tr');
+    final forecast = plan.forecast;
+    final int others = st.sum(EntryKind.payment).abs() + st.sum(EntryKind.cash).abs() + st.sum(EntryKind.carried).abs() + st.sum(EntryKind.adjustment).abs();
 
     return Column(
       children: [
@@ -360,7 +368,11 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
               Text(st.last4 == null ? st.bank : '${st.bank} •••• ${st.last4}', textAlign: TextAlign.center, style: VText.body(c, color: c.textMuted)),
               FittedBox(fit: BoxFit.scaleDown, child: Text(money(st.debt), style: VText.display(c, size: 48))),
               const SizedBox(height: 6),
-              if (st.difference == 0)
+              if (!plan.validDetails)
+                _notice(c, VIcons.warningCircle, c.warning, tr
+                    ? 'Kart, tutar veya taksit bilgileri doğrulanamadı. Kayıt yapılmadı.'
+                    : 'Card, amount or installment data could not be verified. Nothing saved.')
+              else if (st.difference == 0)
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(VIcons.checkCircle, size: 18, color: c.success),
                   const SizedBox(width: 6),
@@ -388,6 +400,27 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
                   if (st.rate != null) _line(c, l.stRate, '%${NumberFormat.decimalPatternDigits(locale: _m.numberLocale, decimalDigits: 2).format(st.rate)}'),
                 ]),
               ),
+              if (plan.canApply) ...[
+                const SizedBox(height: 12),
+                VCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Column(children: [
+                    _line(c, tr ? 'Net harcama' : 'Net spending', money(plan.netSpendingCents), divider: false),
+                    if (st.sum(EntryKind.refund) < 0)
+                      _line(c, l.stRefunds, money(st.sum(EntryKind.refund))),
+                    if (forecast.isNotEmpty)
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(l.futureInstallments, style: VText.body(c)),
+                        trailing: Text(_m.money(forecast.fold<double>(0, (sum, f) => sum + f.$2)), style: VText.amount(c)),
+                        children: [
+                          for (final f in forecast)
+                            _line(c, DateFormat('MMMM yyyy', context.dateLocale).format(f.$1), _m.money(f.$2)),
+                        ],
+                      ),
+                  ]),
+                ),
+              ],
               for (final s in duplicates) ...[const SizedBox(height: 12), _duplicateCard(l, c, s)],
               const SizedBox(height: 12),
               VCard(
@@ -442,7 +475,6 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
                     for (final (i, (label, cents)) in [
                       (l.stCarried, st.sum(EntryKind.carried)),
                       (l.stPayments, st.sum(EntryKind.payment)),
-                      (l.stRefunds, st.sum(EntryKind.refund)),
                       (l.stCash, st.sum(EntryKind.cash)),
                       (l.stAdjustment, st.sum(EntryKind.adjustment)),
                     ].where((e) => e.$2 != 0).indexed)
@@ -546,7 +578,7 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
   Widget _spendingRow(AppLocalizations l, VColors c, PlannedSpending s) {
     final e = s.entry;
     final String category = categoryLabel(l, s.category ?? 'Diğer');
-    final String detail = e.installmentNo != null && e.installmentOf != null
+    final String detail = e.kind == EntryKind.refund ? l.stRefunds : e.installmentNo != null && e.installmentOf != null
         ? l.stInstallment(e.installmentNo!, e.installmentOf!)
         : (e.foreign ?? (e.date == null ? '' : DateFormat('d MMMM', context.dateLocale).format(e.date!)));
     return VLedgerRow(

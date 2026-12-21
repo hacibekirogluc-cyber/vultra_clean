@@ -153,6 +153,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       byCat[id] = (byCat[id] ?? 0) + ((item['amount'] ?? 0) as num).toDouble();
     }
     final cats = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final positive = cats.fold<double>(0, (sum, e) => sum + math.max(0.0, e.value));
     final pct = NumberFormat.percentPattern(context.dateLocale);
 
     return [
@@ -225,7 +226,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               VLedgerRow(
                 leading: VTile(icon: SpendCategories.of(e.key).icon, color: SpendCategories.of(e.key).color),
                 title: categoryLabel(l, e.key),
-                subtitle: pct.format(exp > 0 ? e.value / exp : 0),
+                subtitle: e.value < 0 ? l.stRefunds : pct.format(positive > 0 ? e.value / positive : 0),
                 amount: _m.money(e.value),
               ),
           ]),
