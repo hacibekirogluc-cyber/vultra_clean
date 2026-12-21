@@ -289,7 +289,9 @@ void main() {
     testWidgets('analiz ($mode)', variant: ios, (tester) async {
       await _seed();
       await _open(tester, const AnalysisScreen(), dark: dark);
-      expect(tester.widget<Text>(find.byKey(const Key('budget-left'))).data, MarketSettings.instance.money(19128.75));
+      // Only the coffee was paid in cash. All three card purchases are in the statement.
+      const left = 52000 - 165 - 8910 - (14250 + 5790 + 276.25);
+      expect(tester.widget<Text>(find.byKey(const Key('budget-left'))).data, MarketSettings.instance.money(left));
       await _capture(tester, '5_analiz_$mode');
       await tester.tap(find.byKey(const Key('payment-month-0')));
       await tester.pumpAndSettle();
