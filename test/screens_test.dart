@@ -537,7 +537,7 @@ void main() {
     await _open(tester, const HomeScreen(), size: const Size(320, 667), dark: true, lang: 'en', textScale: 1.3);
     expect(find.byType(Wordmark), findsOneWidget);
     await _capture(tester, '10_defter_en_buyuk_yazi');
-    await tester.scrollUntilVisible(find.byType(BankCardFace).first, 180, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -520));
     await tester.pumpAndSettle();
     expect(find.byType(BankCardFace), findsWidgets);
     _noErrors(tester);
