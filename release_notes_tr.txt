@@ -1,0 +1,1 @@
+Yenilenen Bankalar ekranında kredi kartı, ek hesap ve kredi borçlarınızı banka bazında görebilirsiniz. Aylık bütçenizde beklenen gelirleri, yaklaşan ödemeleri ve tamamlanan işlemleri ayrı ayrı takip edebilirsiniz. Akıllı bildirimler ödeme günlerini hatırlatır ve olası nakit açıklarını önceden haber verir.

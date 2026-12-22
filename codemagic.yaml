@@ -7,7 +7,7 @@
 #     "revenuecat" grubuna, Secure işaretli RC_IOS_KEY değişkeni.
 
 workflows:
-  ios-release:
+  ios-release: &ios_release
     name: iOS Release (TestFlight)
     instance_type: mac_mini_m2
     max_build_duration: 60
@@ -47,6 +47,7 @@ workflows:
         script: flutter pub get
       - name: Analiz ve testler
         script: |
+          set -e
           flutter analyze --no-fatal-infos
           flutter test
       - name: CocoaPods
@@ -55,7 +56,11 @@ workflows:
         script: xcode-project use-profiles
       - name: IPA derle
         script: |
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          set -e
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
+          case "$LATEST" in
+            ''|*[!0-9]*) echo "Geçerli derleme numarası alınamadı." >&2; exit 1 ;;
+          esac
           flutter build ipa --release \
             --build-number=$((LATEST + 1)) \
             --export-options-plist=/Users/builder/export_options.plist \
@@ -69,3 +74,14 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  # Yalnız elle başlatılır. Bekleyen bir incelemeyi iptal etmez.
+  ios-app-store:
+    <<: *ios_release
+    name: iOS App Store
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_app_store: true
+        cancel_previous_submissions: false
+        release_type: AFTER_APPROVAL

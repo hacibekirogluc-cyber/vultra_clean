@@ -1,0 +1,1 @@
+The redesigned Banks screen groups credit cards, overdrafts and loans by bank. Your monthly budget now separates expected income, upcoming payments and completed transactions. Smart reminders help you keep track of due dates and flag possible cash shortfalls in advance.
