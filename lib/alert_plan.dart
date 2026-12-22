@@ -62,7 +62,9 @@ List<PlannedAlert> planAlerts({
         final day = item['incomeDay'];
         if (day is! int || day < 1 || day > 31 ||
             Finance.receivedIn(item, m.year, m.month) ||
-            Finance.incomeValue(incomes, item, m.year, m.month) <= 0) continue;
+            Finance.incomeValue(incomes, item, m.year, m.month) <= 0) {
+          continue;
+        }
         final last = DateTime(m.year, m.month + 1, 0).day;
         add(PlannedAlert(AlertKind.income,
             tz.TZDateTime(now.location, m.year, m.month, math.min(day, last) + 1, 9)));
@@ -73,7 +75,9 @@ List<PlannedAlert> planAlerts({
   if (premium) {
     for (final debt in debts) {
       if (debt.closedLoan || debt.amount <= 0 ||
-          (debt.isLoan && debt.paidMonths >= debt.totalMonths)) continue;
+          (debt.isLoan && debt.paidMonths >= debt.totalMonths)) {
+        continue;
+      }
       final exact = debt.statement?.due;
       final hasExact = exact != null && !DateTime(exact.year, exact.month, exact.day)
           .isBefore(DateTime(now.year, now.month)) && !debt.isPaidThisMonth;
