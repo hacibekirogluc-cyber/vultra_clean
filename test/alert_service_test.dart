@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ void main() {
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   test('iOS izin, yeniden planlama, iptal ve oturum kapatma', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    IOSFlutterLocalNotificationsPlugin.registerWith();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final pending = <int>{};
     bool permitted = true;
@@ -32,7 +34,7 @@ void main() {
           pending.add(call.arguments['id'] as int);
           return null;
         case 'cancel':
-          pending.remove(call.arguments['id']);
+          pending.remove(call.arguments);
           return null;
         case 'cancelAll':
           pending.clear();
