@@ -12,6 +12,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:vultra_clean/cash_calendar.dart';
 import 'package:vultra_clean/debt.dart';
 import 'package:vultra_clean/finance.dart';
 import 'package:vultra_clean/market.dart';
@@ -492,6 +493,55 @@ void main() {
     });
   }
 
+  test('Maaş öncesi açık, aynı gün önceliği ve kısa ay', () async {
+    await _seed(empty: true);
+    final box = Hive.box('incomes');
+    await box.addAll([
+      {'title': 'Maaş', 'date': '2027-01-01', 'isRecurring': true, 'amount': 30000, 'incomeDay': 31},
+      {'title': 'Geçmiş', 'date': '2027-02-01', 'amount': 7000, 'incomeDay': 2},
+      {'title': 'Belirsiz', 'date': '2027-02-01', 'amount': 9000},
+      {'title': 'Alındı', 'date': '2027-02-01', 'amount': 1000, 'incomeDay': 25, 'receivedMonths': [202702]},
+    ]);
+    Debt card(int day, double amount) => Debt(bankName: 'Test', amount: amount, payDay: day, type: DebtType.creditCard);
+    final plan = CashCalendar.build(now: DateTime(2027, 2, 10), cash: 5000, incomes: box,
+      debts: [card(4, 1000), card(15, 6000.25), card(28, 500), card(18, 1100)..isPaidThisMonth = true]);
+    expect(plan.unscheduled, ['Geçmiş', 'Belirsiz']);
+    expect(plan.events.map((e) => e.day), [10, 15, 28, 28]);
+    expect(plan.firstGap, 15);
+    expect(plan.minimum, -250025);
+    expect(plan.peakDay, 28);
+    expect(plan.end, 2749975);
+    final safe = CashCalendar.build(now: DateTime(2027, 2, 10), cash: 1000, incomes: box, debts: [card(12, 1000)]);
+    expect(safe.firstGap, isNull);
+    expect(safe.minimum, 0);
+    expect(safe.end, 3000000);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('Ödeme takvimi tarihi ve tutarı gösterir ($dark)', variant: ios, (tester) async {
+      await _seed(empty: true);
+      final now = DateTime.now();
+      final last = DateTime(now.year, now.month + 1, 0).day;
+      final due = (now.day + 2).clamp(1, last);
+      await Hive.box('incomes').add({'title': 'Maaş', 'date': DateTime(now.year, now.month).toIso8601String(),
+          'isRecurring': true, 'amount': 52000, 'incomeDay': (now.day + 5).clamp(1, last)});
+      await Finance.setOpening(now, 8000);
+      SharedPreferences.setMockInitialValues({
+        Finance.debtsKey: jsonEncode([
+          Debt(id: 'one', bankName: 'Garanti BBVA', amount: 12000, payDay: due, type: DebtType.creditCard).toJson(),
+          Debt(id: 'two', bankName: 'Yapı Kredi', amount: 3000, payDay: last, type: DebtType.creditCard).toJson(),
+        ]),
+      });
+      await _open(tester, const HomeScreen(), dark: dark);
+      await tester.tap(find.text('Takvim'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cash-headline')), findsOneWidget);
+      expect(find.text('Maaş'), findsOneWidget);
+      expect(find.text('45.000 ₺'), findsWidgets);
+      await _capture(tester, dark ? 'vultra_calendar_dark' : 'vultra_calendar_light');
+    });
+  }
+
   testWidgets('Gelir onayı yalnızca seçilen ayı etkiler ve geri alınabilir', variant: ios, (tester) async {
     await _seed();
     final now = DateTime.now();
@@ -502,6 +552,12 @@ void main() {
       await _open(tester, const DashboardScreen());
       await tester.tap(find.text('Maaş'));
       await tester.pumpAndSettle();
+      if (received) {
+        await tester.tap(find.byKey(const ValueKey('income-day-true')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Her ayın 3. günü').last);
+        await tester.pumpAndSettle();
+      }
       final toggle = find.descendant(of: find.byKey(const Key('income-received')), matching: find.byType(Switch));
       expect(tester.widget<Switch>(toggle).value, !received);
       await tester.tap(toggle);
@@ -509,6 +565,7 @@ void main() {
       if (received) await _capture(tester, 'vultra_receipt');
       await tester.tap(find.byKey(const Key('entry-save')));
       await tester.pumpAndSettle();
+      expect(box.getAt(0)['incomeDay'], 3);
       final status = Finance.incomeStatus(box, now.year, now.month);
       expect(status.planned, 52000);
       expect(status.received, received ? 52000 : 0);

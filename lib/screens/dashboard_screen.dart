@@ -329,6 +329,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final now = DateTime.now();
     final future = period.isAfter(DateTime(now.year, now.month));
     final monthLabel = DateFormat('MMMM yyyy', context.dateLocale).format(period);
+    final storedDay = existingItem?['incomeDay'];
+    int incomeDay = storedDay is int && storedDay >= 1 && storedDay <= 31 ? storedDay : 0;
     bool received = isIncome && existingItem != null && Finance.receivedIn(existingItem, period.year, period.month);
     bool isRec = existingItem?['isRecurring'] ?? false;
     bool isGross = existingItem?['isGross'] ?? false;
@@ -422,8 +424,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                _switchRow(l.repeatMonthly, isRec, (v) => setMState(() => isRec = v)),
+                _switchRow(l.repeatMonthly, isRec, (v) => setMState(() {
+                  isRec = v;
+                  if (isIncome && !v) incomeDay = incomeDay.clamp(0, DateUtils.getDaysInMonth(period.year, period.month));
+                })),
                 if (isIncome) ...[
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('income-day-$isRec'), initialValue: incomeDay, isExpanded: true,
+                    menuMaxHeight: 320,
+                    decoration: InputDecoration(labelText: tr ? 'Beklenen gelir günü' : 'Expected income day'),
+                    items: [
+                      DropdownMenuItem(value: 0, child: Text(tr ? 'Belirtilmedi' : 'Not set')),
+                      for (int day = 1; day <= (isRec ? 31 : DateUtils.getDaysInMonth(period.year, period.month)); day++)
+                        DropdownMenuItem(value: day, child: Text(isRec
+                          ? (tr ? 'Her ayın $day. günü' : 'Day $day each month')
+                          : DateFormat('d MMMM', context.dateLocale).format(DateTime(period.year, period.month, day)))),
+                    ],
+                    onChanged: (value) => setMState(() => incomeDay = value ?? 0),
+                  ),
+                  if (isRec && incomeDay > 28)
+                    Text(tr ? 'Kısa aylarda ayın son günü kullanılır.' : 'Shorter months use their last day.', style: VText.caption(c)),
                   const SizedBox(height: 10),
                   if (!future)
                     KeyedSubtree(key: const Key('income-received'),
@@ -442,6 +463,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ? existingItem['date']
                         : DateTime(_selectedYear, _selectedMonth, 1).toIso8601String();
                     final data = {
+                      if (isIncome && incomeDay != 0) 'incomeDay': incomeDay,
                       if (isIncome) 'receivedMonths': Finance.receiptMonths(
                           existingItem ?? const {}, period.year, period.month, received),
                       'title': tCon.text,

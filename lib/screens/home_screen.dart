@@ -10,6 +10,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../categories.dart';
+import '../cash_calendar.dart';
+import '../widgets/calendar_forecast.dart';
 import '../currency_service.dart';
 import '../debt.dart';
 import '../finance.dart';
@@ -953,6 +955,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final int days = DateUtils.getDaysInMonth(now.year, now.month);
     final int offset = DateTime(now.year, now.month).weekday - 1; // pazartesi başlar
     final list = _byDue(now);
+    final status = Finance.incomeStatus(_incomes, now.year, now.month);
+    final budget = MonthSplit.of(opening: Finance.opening(now), income: status.planned,
+        cashSpending: Finance.monthSpendingSplit(_spending, now.year, now.month).cash,
+        debts: _budgetDebts, now: now);
+    final plan = CashCalendar.build(now: now, cash: budget.currentCash(status.received),
+        incomes: _incomes, debts: list);
+    final tr = context.dateLocale == 'tr';
     DateTime dayOf(Debt d) => d.isPaidThisMonth ? DateTime(now.year, now.month, d.payDay.clamp(1, days)) : d.nextDue(now);
 
     showModalBottomSheet(
@@ -962,7 +971,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       builder: (sheetContext) {
         final c = sheetContext.vc;
         return DraggableScrollableSheet(
-          initialChildSize: 0.8,
+          initialChildSize: 0.92,
           maxChildSize: 1,
           minChildSize: 0.4,
           expand: false,
@@ -975,6 +984,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               const SizedBox(height: 4),
               Text(capFirst(DateFormat('MMMM yyyy', context.dateLocale).format(now), context.dateLocale), style: VText.body(c, color: c.textMuted)),
               const SizedBox(height: 16),
+              CalendarForecast(plan: plan, month: now,
+                openIncome: () {
+                  Navigator.pop(sheetContext);
+                  RootShell.goTo(1);
+                },
+                openDebt: (debt) {
+                  Navigator.pop(sheetContext);
+                  openDebtDetail(this.context, debt);
+                }),
+              Row(children: [
+                for (final name in tr ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
+                  Expanded(child: Center(child: Text(name, style: VText.caption(c)))),
+              ]),
+              const SizedBox(height: 6),
               GridView.count(
                 crossAxisCount: 7,
                 shrinkWrap: true,
@@ -988,16 +1011,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     Builder(builder: (_) {
                       final due = list.where((d) => dayOf(d) == DateTime(now.year, now.month, day)).toList();
                       final bool paid = due.isNotEmpty && due.every((d) => d.isPaidThisMonth);
-                      final Color? fill = due.isEmpty ? null : (paid ? c.success : cardInk(due.first.bankName));
+                      final incoming = plan.events.any((e) => e.day == day && e.debt == null);
+                      final Color? fill = due.isEmpty ? (incoming ? lime : null) : (paid ? c.success : cardInk(due.first.bankName));
                       return Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: fill ?? c.surfaceAlt,
                           shape: BoxShape.circle,
-                          border: day == now.day ? Border.all(color: c.text, width: 2) : null,
+                          border: incoming && due.isNotEmpty ? Border.all(color: lime, width: 3)
+                              : day == now.day ? Border.all(color: c.text, width: 2) : null,
                         ),
                         child: Text('$day',
-                            style: VText.amount(c, size: 14, color: fill == null ? c.text : (paid ? c.bg : Colors.white), weight: fill == null ? FontWeight.w500 : FontWeight.w700)),
+                            style: VText.amount(c, size: 14, color: fill == null ? c.text : (due.isEmpty ? charcoal : paid ? c.bg : Colors.white), weight: fill == null ? FontWeight.w500 : FontWeight.w700)),
                       );
                     }),
                 ],
