@@ -35,6 +35,14 @@ class CashCalendar {
     return null;
   }
 
+  int get firstGapAmount {
+    if (start < 0) return -start;
+    for (final point in points) {
+      if (point.balance < 0) return -point.balance;
+    }
+    return 0;
+  }
+
   int get minimum => points.fold<int>(start, (v, p) => math.min(v, p.balance));
   int get end => points.isEmpty ? start : points.last.balance;
   int get peakDay => minimum == start ? today : points.firstWhere((p) => p.balance == minimum).event.day;

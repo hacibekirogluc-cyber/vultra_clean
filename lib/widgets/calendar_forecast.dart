@@ -37,9 +37,11 @@ class CalendarForecast extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(headline, key: const Key('cash-headline'), style: VText.heading(c).copyWith(color: Colors.white)),
           const SizedBox(height: 5),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(money(plan.minimum.abs()), key: const Key('cash-low'),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(money(warning ? plan.firstGapAmount : plan.minimum), key: const Key('cash-low'),
             style: VText.display(c, size: 34).copyWith(color: warning ? const Color(0xFFFFAFAF) : lime))),
-          if (warning) Text(tr ? '${day(plan.peakDay)} itibarıyla en yüksek açık' : 'Peak shortfall on ${day(plan.peakDay)}', style: label),
+          if (warning && plan.firstGapAmount < -plan.minimum)
+            Text(tr ? 'En yüksek açık · ${day(plan.peakDay)} · ${money(-plan.minimum)}'
+                : 'Peak gap · ${day(plan.peakDay)} · ${money(-plan.minimum)}', style: label),
           const Divider(color: Colors.white24, height: 26),
           Row(children: [
             stat(tr ? 'Güncel nakit' : 'Current cash', plan.start),

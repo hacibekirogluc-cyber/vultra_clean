@@ -432,6 +432,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     key: ValueKey('income-day-$isRec'), initialValue: incomeDay, isExpanded: true,
+                    icon: Icon(VIconsLine.caretDown, size: 18, color: c.textMuted),
                     menuMaxHeight: 320,
                     decoration: InputDecoration(labelText: tr ? 'Beklenen gelir günü' : 'Expected income day'),
                     items: [

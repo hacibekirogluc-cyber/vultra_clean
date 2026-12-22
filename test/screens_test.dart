@@ -508,6 +508,7 @@ void main() {
     expect(plan.unscheduled, ['Geçmiş', 'Belirsiz']);
     expect(plan.events.map((e) => e.day), [10, 15, 28, 28]);
     expect(plan.firstGap, 15);
+    expect(plan.firstGapAmount, 200025);
     expect(plan.minimum, -250025);
     expect(plan.peakDay, 28);
     expect(plan.end, 2749975);
@@ -536,6 +537,7 @@ void main() {
       await tester.tap(find.text('Takvim'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cash-headline')), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('cash-low'))).data, '4.000 ₺');
       expect(find.text('Maaş'), findsOneWidget);
       expect(find.text('45.000 ₺'), findsWidgets);
       await _capture(tester, dark ? 'vultra_calendar_dark' : 'vultra_calendar_light');
