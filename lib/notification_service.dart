@@ -1,22 +1,19 @@
-import 'dart:convert';
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'l10n/app_localizations.dart';
+import 'alert_plan.dart';
+import 'debt.dart';
+import 'finance.dart';
+import 'market.dart';
 import 'premium.dart';
 
-/// Premium "ödeme günü hatırlatmaları".
-///
-/// Her kart ve kredi için, ödeme gününde saat 10:00'da (telefonun saat
-/// diliminde) her ay tekrar eden bir bildirim kurulur. Kayıtlar değişince,
-/// Premium durumu değişince ve açılışta [syncPaymentReminders] yeniden kurar.
-/// İzin, açılışta değil, ilk kez hatırlatma kurulacağı zaman istenir.
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
@@ -31,7 +28,7 @@ class NotificationService {
     }
 
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@mipmap/launcher_icon'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -44,75 +41,110 @@ class NotificationService {
     PremiumService.instance.addListener(syncPaymentReminders);
   }
 
-  /// iOS bildirim izni; ilk çağrıda sistem sorusu çıkar, sonra sonucu döner.
-  static Future<bool> _ensurePermission() async {
-    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-    if (ios == null) return true;
-    return await ios.requestPermissions(alert: true, badge: false, sound: true) ?? false;
-  }
+  static const _key = 'smartAlerts';
+  static final allowed = ValueNotifier<bool?>(null);
+  static bool get enabled => Hive.box('settings').get(_key, defaultValue: true) == true;
+  static bool _active = false;
+  static int _revision = 0;
+  static Future<void> _tail = Future.value();
+  static final _subscriptions = <StreamSubscription<BoxEvent>>[];
+  static Timer? _timer;
+  static bool _asked = false;
 
-  static bool _syncing = false;
-
-  static Future<void> syncPaymentReminders() async {
-    if (!_ready || _syncing) return;
-    _syncing = true;
-    try {
-      await _plugin.cancelAll();
-      if (!PremiumService.instance.isPremium) return;
-
-      final prefs = await SharedPreferences.getInstance();
-      final String? raw = prefs.getString('saved_debts');
-      if (raw == null) return;
-      final List<dynamic> debts = jsonDecode(raw);
-      final due = debts.whereType<Map<String, dynamic>>().where((d) {
-        final int day = (d['payDay'] ?? 0) as int;
-        final int total = (d['totalMonths'] ?? 1) as int;
-        final int paid = (d['paidMonths'] ?? 0) as int;
-        final bool isCard = d['type'] == 'Kredi Kartı';
-        // Biten krediler için hatırlatma kurma.
-        return d['closedLoan'] != true && ((d['amount'] as num?) ?? 0) > 0 &&
-            day >= 1 && day <= 31 && (isCard || paid < total);
-      }).toList();
-      if (due.isEmpty) return;
-      if (!await _ensurePermission()) return;
-
-      final l = lookupAppLocalizations(_deviceLocale());
-      for (var i = 0; i < due.length; i++) {
-        final String name = (due[i]['bankName'] ?? '').toString();
-        final debt = due[i];
-        final statement = debt['statement'];
-        final exact = statement is Map ? DateTime.tryParse(statement['due'].toString()) : null;
-        final day = debt['payDay'] as int;
-        final scheduled = nextReminder(tz.TZDateTime.now(tz.local), day, debt['isPaidThisMonth'] == true, exact);
-        await _plugin.zonedSchedule(
-          id: i,
-          title: l.reminderTitle,
-          body: l.reminderBody(name),
-          // Her ay olmayan 29-31. günler o aylarda atlanmasın diye 28'e çekilir.
-          scheduledDate: scheduled,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'vultra_debt_channel',
-              'Payment reminders',
-              importance: Importance.high,
-              priority: Priority.high,
-            ),
-            iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: day > 28 || debt['isPaidThisMonth'] == true || exact != null ? null : DateTimeComponents.dayOfMonthAndTime,
-        );
-      }
-    } catch (e) {
-      debugPrint('Hatırlatma kurulamadı: $e');
-    } finally {
-      _syncing = false;
+  static void start() {
+    if (!_ready || _active) return;
+    _active = true;
+    for (final name in ['incomes', 'spending', 'settings']) {
+      _subscriptions.add(Hive.box(name).watch().listen((_) => _changed()));
     }
+    MarketSettings.instance.addListener(_changed);
+    syncPaymentReminders();
   }
 
-  static Locale _deviceLocale() {
-    final code = PlatformDispatcher.instance.locale.languageCode;
-    return Locale(AppLocalizations.supportedLocales.any((s) => s.languageCode == code) ? code : 'en');
+  static void _changed() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 250), syncPaymentReminders);
+  }
+
+  static Future<void> setEnabled(bool value) async {
+    if (value) _asked = false;
+    await Hive.box('settings').put(_key, value);
+    await syncPaymentReminders(request: value);
+  }
+
+  static Future<bool> _permission() async {
+    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final ask = !_asked;
+    _asked = true;
+    if (ios != null) {
+      if (ask) return await ios.requestPermissions(alert: true, badge: false, sound: true) ?? false;
+      return (await ios.checkPermissions())?.isEnabled ?? false;
+    }
+    if (android != null) {
+      if (ask) return await android.requestNotificationsPermission() ?? false;
+      return await android.areNotificationsEnabled() ?? false;
+    }
+    return false;
+  }
+
+  // Serialize native operations. Changes during a permission prompt or schedule
+  // pass invalidate that pass and the newest state always runs last.
+  static Future<void> syncPaymentReminders({bool request = false}) {
+    if (!_ready || !_active) return Future.value();
+    final version = ++_revision;
+    _tail = _tail.then((_) async {
+      if (!_active || version != _revision) return;
+      try {
+        final now = tz.TZDateTime.now(tz.local);
+        final today = DateTime(now.year, now.month, now.day);
+        final debts = await DebtStore.load(includeClosed: true);
+        final incomes = Hive.box('incomes');
+        final received = Finance.incomeStatus(incomes, today.year, today.month).received;
+        final spent = Finance.monthSpendingSplit(Hive.box('spending'), today.year, today.month).cash;
+        final paid = debts.fold<double>(0, (sum, d) => sum + (d.paidAmount ??
+            (d.isPaidThisMonth ? Finance.monthlyOutflow(d.toJson(), today) : 0.0)));
+        final plan = planAlerts(now: now, debts: debts.where((d) => !d.closedLoan).toList(),
+          incomes: incomes, cash: Finance.cents(Finance.opening(today) + received - spent - paid),
+          smart: enabled, premium: PremiumService.instance.isPremium);
+        if (version != _revision) return;
+        if (plan.isNotEmpty || request) allowed.value = await _permission();
+        if (version != _revision) return;
+        final ids = {if (allowed.value == true) for (final item in plan) item.id};
+        for (final old in await _plugin.pendingNotificationRequests()) {
+          if (version != _revision) return;
+          // Migrate the old zero-based reminders and keep unrelated requests.
+          if (!ids.contains(old.id) && (old.id < 10000 ||
+              (old.id >= 100000000 && old.id < 400000000))) {
+            await _plugin.cancel(id: old.id);
+          }
+        }
+        if (allowed.value != true) return;
+        final tr = PlatformDispatcher.instance.locale.languageCode == 'tr';
+        for (final item in plan) {
+          if (version != _revision) return;
+          if (!item.at.isAfter(tz.TZDateTime.now(tz.local))) continue;
+          final (title, body) = item.copy(tr);
+          try {
+            await _plugin.zonedSchedule(
+              id: item.id, title: title, body: body, scheduledDate: item.at,
+              notificationDetails: const NotificationDetails(
+                android: AndroidNotificationDetails('vultra_debt_channel', 'Vultra',
+                  importance: Importance.high, priority: Priority.high),
+                iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+              ),
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              matchDateTimeComponents: item.monthly ? DateTimeComponents.dayOfMonthAndTime : null,
+            );
+          } catch (e) {
+            debugPrint('Notification scheduling failed: ${e.runtimeType}');
+          }
+        }
+      } catch (e) {
+        debugPrint('Reminder refresh failed: ${e.runtimeType}');
+      }
+    });
+    return _tail;
   }
 
   static tz.TZDateTime nextReminder(tz.TZDateTime now, int day, bool paid, DateTime? exact) {
@@ -132,6 +164,22 @@ class NotificationService {
   /// Çıkış yapınca tüm hatırlatmaları kaldırır.
   static Future<void> cancelAll() async {
     if (!_ready) return;
-    await _plugin.cancelAll();
+    _active = false;
+    _revision++;
+    _timer?.cancel();
+    MarketSettings.instance.removeListener(_changed);
+    for (final sub in _subscriptions) {
+      unawaited(sub.cancel());
+    }
+    _subscriptions.clear();
+    allowed.value = null;
+    _tail = _tail.then((_) async {
+      try {
+        await _plugin.cancelAll();
+      } catch (e) {
+        debugPrint('Reminder cancellation failed: ${e.runtimeType}');
+      }
+    });
+    await _tail;
   }
 }

@@ -60,7 +60,9 @@ void main() async {
   await ThemeSettings.instance.load();
   await MarketSettings.instance.load(hasExistingData: hasExistingData);
   await PremiumService.instance.init();
-  NotificationService.syncPaymentReminders(); // Premium ise ödeme günü hatırlatmaları
+  FirebaseAuth.instance.authStateChanges().listen((user) {
+    if (user == null) NotificationService.cancelAll();
+  });
   await Finance.resetMonthlyIfNeeded();
   await AppLockSettings.instance.load();
   await QuickExpenseInbox.importPending(); // Eylem Düğmesi ile eklenenler
@@ -183,6 +185,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    NotificationService.start();
     RootShell.tab.value = 0;
     RootShell.barHidden.value = false;
     RootShell.tab.addListener(_onTab);
@@ -229,6 +232,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   Future<void> _importQuickExpenses() async {
     await Finance.resetMonthlyIfNeeded();
     final int added = await QuickExpenseInbox.importPending();
+    NotificationService.syncPaymentReminders();
     if (added > 0 && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.quickAddedSnack(added))));
     }

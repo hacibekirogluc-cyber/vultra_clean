@@ -13,6 +13,7 @@ import '../google_auth.dart';
 import '../l10n/labels.dart';
 import '../legal.dart';
 import '../market.dart';
+import '../notification_service.dart';
 import '../premium.dart';
 import '../ads.dart';
 import 'premium_screen.dart';
@@ -300,6 +301,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               trailingText: market.isTR ? '🇹🇷 TL' : '🇺🇸 USD',
             ),
             _themeRow(l, c),
+            ValueListenableBuilder<bool?>(
+              valueListenable: NotificationService.allowed,
+              builder: (context, allowed, _) {
+                final tr = context.dateLocale == 'tr';
+                final blocked = allowed == false && NotificationService.enabled;
+                return SwitchListTile(
+                  secondary: const VTile(icon: VIconsLine.bell, color: Color(0xFF317952), size: 32),
+                  title: Text(tr ? 'Akıllı bildirimler' : 'Smart alerts', style: VText.body(c, weight: FontWeight.w500)),
+                  subtitle: Text(blocked
+                      ? (tr ? 'Telefon ayarlarından bildirimlere izin ver.' : 'Allow notifications in device settings.')
+                      : (tr ? 'Nakit açığı ve geciken gelirler' : 'Cash shortfalls and unconfirmed income'),
+                    style: VText.caption(c)),
+                  value: NotificationService.enabled,
+                  onChanged: (value) async {
+                    await NotificationService.setEnabled(value);
+                    if (mounted) setState(() {});
+                  },
+                );
+              },
+            ),
             // iOS'ta uygulamaya özel dil, Ayarlar > Vultra > Dil'den seçilir.
             _buildModernItem(
               l.profileLanguage,
