@@ -13,7 +13,7 @@ import 'theme/app_theme.dart';
 /// App Store'da yeni sürüm varsa açılışta haber verir (günde en fazla bir kez).
 abstract final class UpdateNotice {
   /// pubspec.yaml ile aynı olmalı; test/update_notice_test.dart denetler.
-  static const String appVersion = '1.2.0';
+  static const String appVersion = '1.2.1';
 
   static const String _appId = '6759369785';
   static const String _dayKey = 'update_notice_day';

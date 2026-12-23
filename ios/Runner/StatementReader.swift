@@ -20,16 +20,72 @@ enum StatementReader {
 
     // MARK: - Giriş
 
-    static func read(_ document: PDFDocument) throws -> [String: Any] {
+    static func read(_ document: PDFDocument, preferPositioned: Bool = false) throws -> [String: Any] {
         var pages: [[Row]] = []
         for i in 0..<document.pageCount {
             if let page = document.page(at: i) { pages.append(rows(of: page)) }
         }
         let all = pages.flatMap { $0 }
         guard !all.isEmpty else { throw Failure.noText }
-        guard all.contains(where: { fold($0.text).contains("GARANTI") }),
-              let result = garanti(all) else { throw Failure.unknownBank }
+        guard all.contains(where: { fold($0.text).contains("GARANTI") }) else { throw Failure.unknownBank }
+        let standard = garanti(all)
+        if !preferPositioned, let result = standard, reconciles(result) { return result }
+
+        // PDFKit can join several columns into one selection. Re-read using
+        // independent glyph geometry, never adding rows to the first pass.
+        var precise: [Row] = []
+        for index in 0..<document.pageCount {
+            if let page = document.page(at: index) {
+                precise.append(contentsOf: positionedRows(page))
+            }
+        }
+        let alternate = garanti(precise, headers: all)
+        if let result = alternate, reconciles(result) { return result }
+        // Preserve the mismatch so the Flutter import gate blocks the save.
+        guard let result = (preferPositioned ? alternate : (standard ?? alternate)) else { throw Failure.unknownBank }
         return result
+    }
+
+    private static func reconciles(_ statement: [String: Any]) -> Bool {
+        guard let debt = statement["debt"] as? Int,
+              let entries = statement["entries"] as? [[String: Any]] else { return false }
+        var total = 0
+        for entry in entries {
+            guard let amount = entry["cents"] as? Int else { return false }
+            let (next, overflow) = total.addingReportingOverflow(amount)
+            if overflow { return false }
+            total = next
+        }
+        return total == debt
+    }
+
+    // Keep account metadata from the first pass when re-reading columns.
+    private static func positionedRows(_ page: PDFPage) -> [Row] {
+        guard let string = page.string else { return [] }
+        let source = string as NSString
+        guard source.length == page.numberOfCharacters, source.length <= 100_000 else { return [] }
+        var glyphs: [(y: CGFloat, cell: Cell)] = []
+        for index in 0..<source.length {
+            let rect = page.characterBounds(at: index)
+            guard !rect.isEmpty, !rect.isInfinite else { continue }
+            let character = source.substring(with: NSRange(location: index, length: 1))
+            if character.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            glyphs.append((rect.midY, Cell(text: character, left: rect.minX, right: rect.maxX)))
+        }
+        return grouped(glyphs).compactMap { line in
+            var cells: [Cell] = []
+            for glyph in line.cells {
+                if let last = cells.last, glyph.left - last.right < 5 {
+                    let space = glyph.left - last.right > 1.1 ? " " : ""
+                    cells[cells.count - 1] = Cell(text: last.text + space + glyph.text,
+                        left: last.left, right: max(last.right, glyph.right))
+                } else {
+                    cells.append(glyph)
+                }
+            }
+            cells.removeAll { $0.text == "bosluk" }
+            return cells.isEmpty ? nil : Row(y: line.y, cells: cells)
+        }
     }
 
     // MARK: - Garanti BBVA
@@ -45,18 +101,21 @@ enum StatementReader {
         ("available", #"kullanılabilir limitiniz ([\d.,]+)"#),
     ]
 
-    private static func garanti(_ rows: [Row]) -> [String: Any]? {
+    private static func garanti(_ rows: [Row], headers: [Row] = []) -> [String: Any]? {
         var head: [String: String] = [:]
         var entries: [[String: Any]] = []
         var section = "", card = ""
         var amountRight: CGFloat = 0, installmentLeft: CGFloat = 0
         var inTable = false
 
-        for row in rows {
+        for row in headers + rows {
             let text = row.text
             for (key, pattern) in headPatterns where head[key] == nil {
                 if let m = match(pattern, text) { head[key] = m[1] }
             }
+        }
+        for row in rows {
+            let text = row.text
             if text.contains("İşlem Tarihi"), text.contains("Tutar"), let last = row.cells.last {
                 inTable = true
                 amountRight = last.right
@@ -65,8 +124,9 @@ enum StatementReader {
                 continue
             }
             guard inTable, let first = row.cells.first, let last = row.cells.last else { continue }
-            if first.text == "Toplam" { inTable = false; continue }
+            if first.text == "Toplam" || text.hasPrefix("Toplam ") { inTable = false; continue }
             if let m = match(#"SANAL KART.*(\d{4})$"#, text) { card = m[1]; continue }
+            // The Bonus column and the original foreign amount are not TL charges.
             guard let value = cents(last.text), abs(last.right - amountRight) < 10 else {
                 // Tutarsız satır: işyeri grubu başlığı ("Süpermarket" gibi).
                 if match(#"^\d{2} \S+ \d{4}"#, text) == nil, text.count < 110 { section = text }
@@ -89,6 +149,7 @@ enum StatementReader {
             }
             if let m = match(#"([\d.]+,\d{2} (USD|EUR|GBP))"#, rest) { entry["foreign"] = m[1] }
 
+            guard !title.isEmpty else { continue }
             let credit = last.text.hasSuffix("+") || value < 0
             entry["title"] = title
             entry["cents"] = credit ? -abs(value) : value
@@ -136,7 +197,11 @@ enum StatementReader {
             let b = line.bounds(for: page)
             cells.append((b.midY, Cell(text: text, left: b.minX, right: b.maxX)))
         }
-        cells.sort { $0.y > $1.y }
+        return grouped(cells)
+    }
+
+    private static func grouped(_ fragments: [(y: CGFloat, cell: Cell)]) -> [Row] {
+        let cells = fragments.sorted { $0.y > $1.y }
         var out: [Row] = []
         for (y, cell) in cells {
             if let last = out.last, abs(last.y - y) < 2.5 {
