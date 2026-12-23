@@ -1,1 +1,4 @@
-The redesigned Banks screen groups credit cards, overdrafts and loans by bank. Your monthly budget now separates expected income, upcoming payments and completed transactions. Smart reminders help you keep track of due dates and flag possible cash shortfalls in advance.
+• Improved Garanti BBVA PDF statement imports when a row contains amounts, rewards and installment details.
+• Amount entry sheets now use up to half the screen while the keyboard is open. Scroll within the sheet to reach the rest of the form.
+• Softened header backgrounds while scrolling.
+• Refreshed the launch experience and category icons.

@@ -13,10 +13,10 @@ workflows:
     max_build_duration: 60
     integrations:
       app_store_connect: Codemagic Key
-    environment:
+    environment: &ios_environment
       groups:
         - revenuecat
-      vars:
+      vars: &ios_vars
         APP_STORE_APPLE_ID: 6759369785
       ios_signing:
         distribution_type: app_store
@@ -52,6 +52,18 @@ workflows:
           flutter test
       - name: CocoaPods
         script: cd ios && pod install --repo-update
+      - name: iOS PDFKit ve simülatör testleri
+        script: |
+          set -euo pipefail
+          if [ "${RUN_NATIVE_CHECKS:-}" = "yes" ]; then
+            flutter build ios --simulator --debug --config-only
+            DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["name"].startswith("iPhone")))')
+            xcrun simctl bootstatus "$DEVICE" -b
+            xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
+              -destination "platform=iOS Simulator,id=$DEVICE" -only-testing:RunnerTests \
+              -parallel-testing-enabled NO -quiet -resultBundlePath /tmp/VultraTests.xcresult
+            xcrun xcresulttool get test-results summary --path /tmp/VultraTests.xcresult | python3 -c 'import sys,json; r=json.load(sys.stdin); print("Passed:", r["passedTests"]); sys.exit(0 if r["passedTests"] >= 4 and r["failedTests"] == 0 else 1)'
+          fi
       - name: İmzalama profillerini uygula
         script: xcode-project use-profiles
       - name: IPA derle
@@ -79,6 +91,11 @@ workflows:
   ios-app-store:
     <<: *ios_release
     name: iOS App Store
+    environment:
+      <<: *ios_environment
+      vars:
+        <<: *ios_vars
+        RUN_NATIVE_CHECKS: "yes"
     publishing:
       app_store_connect:
         auth: integration

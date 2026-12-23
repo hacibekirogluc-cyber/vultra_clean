@@ -1,1 +1,4 @@
-Yenilenen Bankalar ekranında kredi kartı, ek hesap ve kredi borçlarınızı banka bazında görebilirsiniz. Aylık bütçenizde beklenen gelirleri, yaklaşan ödemeleri ve tamamlanan işlemleri ayrı ayrı takip edebilirsiniz. Akıllı bildirimler ödeme günlerini hatırlatır ve olası nakit açıklarını önceden haber verir.
+• Garanti BBVA PDF ekstrelerinde tutar, bonus ve taksit bilgilerinin aynı satırda yer aldığı işlemlerin okunmasını iyileştirdik.
+• Klavye açıldığında tutar giriş panellerini yarım ekranla sınırladık. Formun geri kalanına kaydırarak ulaşabilirsiniz.
+• Kaydırırken üst başlıkların arka planını yumuşattık.
+• Açılış ekranını ve kategori simgelerini yeniledik.
