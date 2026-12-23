@@ -245,7 +245,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         messenger.showSnackBar(SnackBar(content: Text(deleted)));
       },
       child: VLedgerRow(featured: true, inset: 4,
-        leading: LedgerIcon(SpendCategories.of((item['category'] ?? 'Diğer').toString()).icon, purple: item['category'] == 'Giyim', mint: item['category'] == 'Kahve'),
+        leading: CategoryTile(SpendCategories.of(item['category']?.toString())),
         title: spendTitle(l, item),
         subtitle: '${categoryLabel(l, (item['category'] ?? 'Diğer').toString())}, ${DateFormat.Hm(context.dateLocale).format(d)}',
         amount: ledgerMoney(-(item['amount'] as num)),

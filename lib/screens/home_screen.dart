@@ -431,8 +431,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: Column(children: [
           Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle,
               color: h.text.withValues(alpha: h.isDark ? .065 : .038), border: Border.all(color: h.glassEdge)),
-              child: SystemSymbol(icon == VIconsLine.filePdf ? 'doc.badge.plus' :
-                icon == VIconsLine.plus ? 'plus' : 'calendar', icon, size: 26, color: h.text)),
+              child: Center(child: SystemSymbol(icon == VIconsLine.filePdf ? 'doc.badge.plus' :
+                icon == VIconsLine.plus ? 'plus' : 'calendar', icon, size: 26, color: h.text))),
           const SizedBox(height: 7),
           Text(label, style: VText.label(h, color: h.text), textAlign: TextAlign.center),
         ])))));

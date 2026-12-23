@@ -173,7 +173,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           child: Column(children: [
             for (final e in cats)
               VLedgerRow(featured: true, inset: 4,
-                leading: LedgerIcon(SpendCategories.of(e.key).icon, purple: cats.indexOf(e).isOdd, mint: cats.indexOf(e) % 4 == 2),
+                leading: CategoryTile(SpendCategories.of(e.key)),
                 title: categoryLabel(l, e.key),
                 subtitle: e.value < 0 ? l.stRefunds : pct.format(positive > 0 ? e.value / positive : 0),
                 amount: ledgerMoney(e.value),
@@ -352,7 +352,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 shape: const Border(),
                 collapsedShape: const Border(),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: VTile(icon: SpendCategories.of(cat).icon, color: SpendCategories.of(cat).color),
+                leading: CategoryTile(SpendCategories.of(cat), size: 40),
                 title: Text(categoryLabel(l, cat), style: VText.body(c, weight: FontWeight.w600)),
                 subtitle: Text(l.transactionCount(grouped[cat]!.length), style: VText.caption(c)),
                 trailing: Text(_m.money(_sum(grouped[cat]!)), style: VText.amount(c)),

@@ -350,7 +350,7 @@ class _BankaScreenState extends State<BankaScreen> {
               }, child: Column(children: [
                 Container(width: 53, height: 53, decoration: BoxDecoration(shape: BoxShape.circle,
                   color: c.text.withValues(alpha: c.isDark ? .08 : .045), border: Border.all(color: c.glassEdge)),
-                  child: SystemSymbol('doc.badge.plus', VIconsLine.filePdf, color: c.text, size: 26)),
+                  child: Center(child: SystemSymbol('doc.badge.plus', VIconsLine.filePdf, color: c.text, size: 26))),
                 const SizedBox(height: 5),
                 Text(l.statementUpload, style: VText.body(c, color: c.textMuted)),
               ])),

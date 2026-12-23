@@ -406,7 +406,7 @@ class _DebtDetailViewState extends State<DebtDetailView> {
             ),
             for (final id in order) ...[
               VLedgerRow(
-                leading: VTile(icon: SpendCategories.of(id).icon, color: SpendCategories.of(id).color, size: 36),
+                leading: CategoryTile(SpendCategories.of(id), size: 36),
                 title: categoryLabel(l, id),
                 subtitle: l.spendingCount(groups[id]!.length),
                 amount: _m.moneyWhole(total(groups[id]!)),

@@ -30,6 +30,7 @@ import 'package:vultra_clean/theme/vultra.dart';
 import 'package:vultra_clean/widgets/bank_card.dart';
 import 'package:vultra_clean/widgets/bank_wallet.dart';
 import 'package:vultra_clean/widgets/month_summary.dart';
+import 'package:vultra_clean/widgets/expense_sheet.dart';
 
 /// Ekranları telefon boyutunda açar; taşma ya da hata varsa test düşer.
 /// Görüntüler build/ekranlar klasörüne yazılır. Veriler uydurmadır.
@@ -191,6 +192,30 @@ void main() {
   tearDown(Hive.close);
 
   for (final dark in [false, true]) {
+    testWidgets('Yeni Harcama klavyenin üstünde yarım ekran ($dark)', variant: ios, (tester) async {
+      await _seed(empty: true);
+      await _open(tester, Builder(builder: (context) => TextButton(
+        onPressed: () => showExpenseSheet(context), child: const Text('Open'),
+      )), dark: dark);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 720);
+      await tester.pumpAndSettle();
+      final heading = find.text('Yeni Harcama');
+      final field = find.byType(TextField).first;
+      expect(tester.getTopLeft(heading).dy, greaterThanOrEqualTo(844 - 360 - 422));
+      expect(tester.getBottomLeft(field).dy, lessThanOrEqualTo(844 - 360));
+      await tester.enterText(field, '554');
+      await tester.pump();
+      expect(find.text('554'), findsOneWidget);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(find.text('554'), findsOneWidget);
+      await _capture(tester, dark ? 'expense_dark' : 'expense_light');
+      Navigator.of(tester.element(heading)).pop();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('beş sekme, bütçe ve vade ($dark)', variant: ios, (tester) async {
       await _seed();
       final mode = dark ? 'koyu' : 'acik';

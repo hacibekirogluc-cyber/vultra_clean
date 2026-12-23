@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 
 import 'vicons.dart';
+import 'system_symbol.dart';
 import 'vultra.dart' show Wordmark, VultraSky;
 
 export 'vicons.dart';
@@ -1198,7 +1199,11 @@ class VGlassIconButton extends StatelessWidget {
           radius: size / 2,
           width: size,
           height: size,
-          child: Icon(icon, color: context.vc.text, size: size * 0.48),
+          child: Center(child: SystemSymbol(<IconData, String>{
+            VIconsLine.plus: 'plus', VIconsLine.bell: 'bell',
+            VIconsLine.calendarBlank: 'calendar', VIconsLine.userCircle: 'person.crop.circle',
+            VIconsLine.caretLeft: 'chevron.left', VIconsLine.pencilSimple: 'pencil',
+          }[icon], icon, color: context.vc.text, size: size * 0.48)),
         ),
       ),
     );
@@ -1501,7 +1506,7 @@ class VHeaderGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strong = tint.computeLuminance() < .4 ? .62 : .76;
-    return Stack(clipBehavior: Clip.none, children: [
+    return Stack(fit: StackFit.passthrough, clipBehavior: Clip.none, children: [
       ClipRect(child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
