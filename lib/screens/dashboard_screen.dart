@@ -350,12 +350,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
+      isScrollControlled: true, useSafeArea: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setMState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + 24, left: 20, right: 20, top: 12),
-          child: SingleChildScrollView(
-            child: Column(
+        builder: (context, setMState) => VAmountSheet(child: SingleChildScrollView(
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -16,7 +16,7 @@ import 'bank_card.dart' show cardInk;
 Future<void> showExpenseSheet(BuildContext context, {dynamic existingKey, Map? existing}) {
   return showModalBottomSheet(
     context: context,
-    isScrollControlled: true,
+    isScrollControlled: true, useSafeArea: true,
     builder: (_) => _ExpenseSheet(existingKey: existingKey, existing: existing),
   );
 }
@@ -108,10 +108,8 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
     // Eski kayıtta seçilemeyen bir kategori varsa listede yine görünsün.
     if (!cats.any((x) => x.id == _category)) cats.insert(0, SpendCategories.of(_category));
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
-      child: SingleChildScrollView(
-        child: Column(
+    return VAmountSheet(child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -174,7 +172,7 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 14,
               crossAxisSpacing: 8,
-              childAspectRatio: 0.92,
+              mainAxisExtent: 66 + MediaQuery.textScalerOf(context).scale(16),
               children: [
                 for (final cat in cats)
                   GestureDetector(
@@ -190,9 +188,9 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: cat.id == _category ? c.text : Colors.transparent, width: 2),
+                            border: Border.all(color: cat.id == _category ? const Color(0xFF9FE870) : Colors.transparent, width: 2),
                           ),
-                          child: VTile(icon: cat.icon, color: cat.color, size: 44),
+                          child: CategoryTile(cat),
                         ),
                         const SizedBox(height: 6),
                         Text(

@@ -1,3 +1,4 @@
+import '../theme/system_symbol.dart';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -349,7 +350,7 @@ class _BankaScreenState extends State<BankaScreen> {
               }, child: Column(children: [
                 Container(width: 53, height: 53, decoration: BoxDecoration(shape: BoxShape.circle,
                   color: c.text.withValues(alpha: c.isDark ? .08 : .045), border: Border.all(color: c.glassEdge)),
-                  child: Icon(VIconsLine.filePdf, color: c.text, size: 26)),
+                  child: SystemSymbol('doc.badge.plus', VIconsLine.filePdf, color: c.text, size: 26)),
                 const SizedBox(height: 5),
                 Text(l.statementUpload, style: VText.body(c, color: c.textMuted)),
               ])),
@@ -435,12 +436,10 @@ class _BankaScreenState extends State<BankaScreen> {
 
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
+      isScrollControlled: true, useSafeArea: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + 24, left: 20, right: 20, top: 12),
-          child: SingleChildScrollView(
-            child: Column(
+        builder: (context, setModalState) => VAmountSheet(child: SingleChildScrollView(
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -755,10 +754,8 @@ class _BankaScreenState extends State<BankaScreen> {
 
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 24, left: 20, right: 20, top: 12),
-        child: SingleChildScrollView(
+      isScrollControlled: true, useSafeArea: true,
+      builder: (sheetContext) => VAmountSheet(child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const VSheetHandle(),
             Row(children: [

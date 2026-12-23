@@ -1,3 +1,4 @@
+import 'theme/system_symbol.dart';
 import 'package:flutter/material.dart';
 import 'package:simple_icons/simple_icons.dart';
 
@@ -123,7 +124,7 @@ class SpendTile extends StatelessWidget {
       );
     }
     final cat = SpendCategories.of(categoryId);
-    return VTile(icon: cat.icon, color: cat.color, size: size);
+    return CategoryTile(cat, size: size);
   }
 }
 
@@ -131,4 +132,29 @@ class SpendTile extends StatelessWidget {
 String spendTitle(AppLocalizations l, Map item) {
   final String note = (item['note'] ?? '').toString().trim();
   return note.isNotEmpty ? note : categoryLabel(l, (item['category'] ?? 'Diğer').toString());
+}
+
+class CategoryTile extends StatelessWidget {
+  const CategoryTile(this.category, {super.key, this.size = 44});
+  final SpendCategory category;
+  final double size;
+  static const symbols = {
+    'Market': 'cart', 'Yemek': 'fork.knife', 'Kahve': 'cup.and.saucer',
+    'Ulaşım': 'bus', 'Yakıt': 'fuelpump', 'Fatura': 'bolt',
+    'Kira': 'key', 'Abonelik': 'arrow.triangle.2.circlepath',
+    'Sağlık': 'heart.text.square', 'Eğlence': 'film', 'Giyim': 'tshirt',
+    'Eğitim': 'graduationcap', 'Seyahat': 'airplane', 'Hediye': 'gift',
+    'Maaş': 'briefcase', 'Diğer': 'square.grid.2x2',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.vc.isDark;
+    final tone = category.id == 'Yemek' ? const Color(0xFF66AC37) : category.color;
+    final ink = Color.lerp(tone, dark ? Colors.white : Colors.black, dark ? .42 : .34)!;
+    return Container(width: size, height: size, alignment: Alignment.center,
+      decoration: BoxDecoration(color: tone.withValues(alpha: dark ? .19 : .13),
+        borderRadius: BorderRadius.circular(size * .31)),
+      child: SystemSymbol(symbols[category.id], category.icon, size: size * .52, color: ink));
+  }
 }

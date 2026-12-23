@@ -14,6 +14,25 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    StatementChannel.shared.register(with: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    StatementChannel.shared.register(with: messenger)
+    FlutterMethodChannel(name: "vultra/symbols", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "render", let name = call.arguments as? String else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let config = UIImage.SymbolConfiguration(pointSize: 32, weight: .medium)
+        guard let symbol = UIImage(systemName: name, withConfiguration: config) else {
+          result(nil)
+          return
+        }
+        let renderer = UIGraphicsImageRenderer(size: symbol.size)
+        let data = renderer.pngData { _ in
+          symbol.withTintColor(.white, renderingMode: .alwaysOriginal)
+            .draw(at: .zero)
+        }
+        result(FlutterStandardTypedData(bytes: data))
+      }
   }
 }

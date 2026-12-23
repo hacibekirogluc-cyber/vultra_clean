@@ -104,7 +104,7 @@ class VultraApp extends StatelessWidget {
       theme: _light,
       darkTheme: _dark,
       themeMode: mode,
-      builder: (context, child) => AppLockGate(child: KeyboardKit(child: child ?? const SizedBox.shrink())),
+      builder: (context, child) => AppLockGate(child: VultraLaunch(child: KeyboardKit(child: child ?? const SizedBox.shrink()))),
       home: const AuthWrapper(),
       routes: {
         '/login': (context) => const LoginScreen(),

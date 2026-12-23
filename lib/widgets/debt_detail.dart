@@ -42,7 +42,7 @@ Future<void> recordPayment(BuildContext context, Debt debt, double amount, {bool
 Future<void> showOtherAmountSheet(BuildContext context, Debt debt) async {
   final double? amount = await showModalBottomSheet<double>(
     context: context,
-    isScrollControlled: true,
+    isScrollControlled: true, useSafeArea: true,
     builder: (_) => _OtherAmountSheet(title: context.l10n.paymentTitle(debt.bankName)),
   );
   if (amount != null && context.mounted) await recordPayment(context, debt, amount);
@@ -70,9 +70,7 @@ class _OtherAmountSheetState extends State<_OtherAmountSheet> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.vc;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
-      child: Column(
+    return VAmountSheet(scroll: true, child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

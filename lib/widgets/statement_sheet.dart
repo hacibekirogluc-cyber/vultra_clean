@@ -564,8 +564,8 @@ class _StatementSheetState extends State<_StatementSheet> with SingleTickerProvi
             AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: c.text.withValues(alpha: selected ? 1 : 0), width: 2)),
-              child: VTile(icon: cat.icon, color: cat.color, size: 44),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF9FE870) : Colors.transparent, width: 2)),
+              child: CategoryTile(cat),
             ),
             const SizedBox(height: 4),
             Text(categoryLabel(l, cat.id), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.label(c, color: selected ? c.text : c.textMuted)),
@@ -680,7 +680,7 @@ class StatementPaper extends StatelessWidget {
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Row(children: [
-                        VTile(icon: SpendCategories.of(category).icon, color: SpendCategories.of(category).color, size: 24),
+                        CategoryTile(SpendCategories.of(category), size: 24),
                         const SizedBox(width: 10),
                         Expanded(child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: width, child: _bar(double.infinity, 8, ink)))),
                         _bar(amount, 8, const Color(0xFFA1A1A8)),

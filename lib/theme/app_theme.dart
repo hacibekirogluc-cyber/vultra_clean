@@ -733,7 +733,7 @@ class _VPageState extends State<VPage> {
             ValueListenableBuilder<double>(
               valueListenable: _offset,
               builder: (context, off, _) {
-                final double t = ((off - 44) / 28).clamp(0.0, 1.0);
+                final double t = ((off - 36) / 56).clamp(0.0, 1.0);
                 if (t == 0) return const SizedBox.shrink();
                 return Positioned(
                   top: 0,
@@ -765,15 +765,11 @@ class _FrostedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = editorial ? context.vc : VColors.hero;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+    return VHeaderGlass(tint: editorial ? c.bg : VGlow.deepOf(color),
         child: Container(
           height: top + 46,
           padding: EdgeInsets.only(top: top),
-          decoration: BoxDecoration(
-            color: (editorial ? c.bg : VGlow.deepOf(color)).withValues(alpha: 0.94),
-          ),
+
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -790,7 +786,6 @@ class _FrostedBar extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -1472,5 +1467,53 @@ class VEmptyState extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Keep keyboard clearance outside the scrollable viewport, including the Done bar.
+class VAmountSheet extends StatelessWidget {
+  const VAmountSheet({super.key, required this.child, this.scroll = false});
+  final Widget child;
+  final bool scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final inset = mq.viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: math.max(inset, mq.padding.bottom)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: mq.size.height * (inset > 0 ? .5 : .9)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: scroll ? SingleChildScrollView(child: child) : child,
+        ),
+      ),
+    );
+  }
+}
+
+class VHeaderGlass extends StatelessWidget {
+  const VHeaderGlass({super.key, required this.tint, required this.child});
+  final Color tint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = tint.computeLuminance() < .4 ? .62 : .76;
+    return Stack(clipBehavior: Clip.none, children: [
+      ClipRect(child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [tint.withValues(alpha: strong), tint.withValues(alpha: strong * .72)],
+        )), child: child),
+      )),
+      Positioned(left: 0, right: 0, bottom: -18, height: 18,
+        child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [tint.withValues(alpha: strong * .72), tint.withValues(alpha: 0)]),
+        )))),
+    ]);
   }
 }

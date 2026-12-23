@@ -1,3 +1,4 @@
+import 'system_symbol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -82,6 +83,8 @@ class VultraNav extends StatelessWidget {
     final c = context.vc;
     final tr = context.dateLocale == 'tr';
     final labels = tr ? ['Ana sayfa', 'Özet', 'Hareketler', 'Bankalar', 'Analiz'] : ['Home', 'Overview', 'Activity', 'Banks', 'Analysis'];
+    const normal = ['house', 'chart.pie', 'list.bullet', 'building.columns', 'chart.bar'];
+    const active = ['house.fill', 'chart.pie.fill', 'list.bullet.rectangle.fill', 'building.columns.fill', 'chart.bar.fill'];
     const icons = [VIconsLine.house, VIconsLine.chartPieSlice, VIconsLine.listBullets, VIconsLine.bank, VIconsLine.chartBar];
     const filled = [VIcons.house, VIcons.chartPieSlice, VIcons.listBullets, VIcons.bank, VIcons.chartBar];
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 230);
@@ -116,7 +119,7 @@ class VultraNav extends StatelessWidget {
                     if (i != index) HapticFeedback.selectionClick();
                     select(i);
                   }, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(i == index ? filled[i] : icons[i], size: 22, color: i == index ? (c.isDark ? lime : c.text) : c.textMuted),
+                    SystemSymbol(i == index ? active[i] : normal[i], i == index ? filled[i] : icons[i], size: 22, color: i == index ? (c.isDark ? lime : c.text) : c.textMuted),
                     const SizedBox(height: 4),
                     FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: VText.caption(c,
                       color: index == i ? c.text : c.textMuted).copyWith(fontSize: 11.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500))),
@@ -188,6 +191,79 @@ class LedgerIcon extends StatelessWidget {
     return Container(width: 44, height: 44, alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle,
         color: mint ? (dark ? const Color(0xFF153E37) : const Color(0xFFD0F6E9)) : dark ? (purple ? const Color(0xFF302A47) : const Color(0xFF243B1F)) : fill),
-      child: Icon(outline, size: 23, color: mint ? (dark ? const Color(0xFF8FF5BD) : const Color(0xFF077C43)) : dark ? (purple ? fill : lime) : foreground));
+      child: SystemSymbol(<IconData, String>{
+        VIconsLine.creditCard: 'creditcard', VIconsLine.bank: 'building.columns',
+        VIconsLine.wallet: 'wallet.pass',
+      }[outline], outline, size: 23, color: mint ? (dark ? const Color(0xFF8FF5BD) : const Color(0xFF077C43)) : dark ? (purple ? fill : lime) : foreground));
+  }
+}
+
+/// Mounted once above the Navigator. Authentication and data loading run
+/// underneath and never depend on the animation completing.
+class VultraLaunch extends StatefulWidget {
+  const VultraLaunch({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<VultraLaunch> createState() => _VultraLaunchState();
+}
+
+class _VultraLaunchState extends State<VultraLaunch> with SingleTickerProviderStateMixin {
+  late final AnimationController _clock = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1050),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _started = true;
+      _clock.value = 1;
+    } else if (!_started) {
+      _started = true;
+      _clock.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vc;
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(fit: StackFit.expand, children: [
+      widget.child,
+      IgnorePointer(child: ExcludeSemantics(child: AnimatedBuilder(
+        animation: _clock,
+        builder: (_, child) {
+          final t = _clock.value;
+          if (t >= 1) return const SizedBox.shrink();
+          final move = const Interval(.46, .94, curve: Curves.easeInOutCubic).transform(t);
+          final appear = const Interval(0, .35, curve: Curves.easeOutCubic).transform(t);
+          return Stack(fit: StackFit.expand, children: [
+            Opacity(opacity: 1 - const Interval(.54, .95).transform(t),
+              child: ColoredBox(color: c.bg, child: const VultraSky())),
+            Padding(padding: EdgeInsets.only(left: 18 * move, top: (top + 14) * move),
+              child: Align(alignment: Alignment(-move, -move),
+                child: Transform.scale(scale: 1 + .4 * appear * (1 - move),
+                  child: Opacity(opacity: 1 - const Interval(.81, 1).transform(t),
+                    child: Material(type: MaterialType.transparency,
+                      child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Transform.translate(offset: Offset(45 * (1 - appear), 0),
+                            child: const CustomPaint(size: Size(31, 22), painter: _Mark())),
+                          const SizedBox(width: 4),
+                          Opacity(opacity: appear, child: Text('Vultra',
+                            style: VText.title(c, size: 25).copyWith(letterSpacing: -.65, fontWeight: FontWeight.w800))),
+                        ]))))))),
+          ]);
+        },
+      ))),
+    ]);
   }
 }

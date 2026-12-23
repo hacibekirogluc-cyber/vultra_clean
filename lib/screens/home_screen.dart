@@ -1,5 +1,6 @@
+import '../theme/system_symbol.dart';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+
 
 import '../theme/vultra.dart';
 
@@ -356,13 +357,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // --- ÜST DÜĞMELER --------------------------------------------------------
 
-  /// Kaydırınca beliren, kartın koyu tonunda çubuk: ay sonunda kalan hep görünür.
+  /// Kaydırınca beliren, yarı saydam çubuk: ay sonunda kalan hep görünür.
   Widget _scrollBar(AppLocalizations l, String label, double value, double top) {
     final h = context.vc;
     return AnimatedBuilder(
       animation: Listenable.merge([_offset, _flight]),
       builder: (context, child) {
-        final double t = ((_offset.value - 70) / 40).clamp(0.0, 1.0) * (1 - _flight.value).clamp(0.0, 1.0);
+        final double t = ((_offset.value - 54) / 68).clamp(0.0, 1.0) * (1 - _flight.value).clamp(0.0, 1.0);
         if (t == 0) return const SizedBox.shrink();
         return Positioned(
           top: 0,
@@ -370,12 +371,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           right: 0,
           child: Opacity(
             opacity: t,
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                child: ColoredBox(color: h.bg.withValues(alpha: 0.94), child: child),
-              ),
-            ),
+            child: VHeaderGlass(tint: h.bg, child: child!),
           ),
         );
       },
@@ -435,7 +431,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: Column(children: [
           Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle,
               color: h.text.withValues(alpha: h.isDark ? .065 : .038), border: Border.all(color: h.glassEdge)),
-              child: Icon(icon, size: 26, color: h.text)),
+              child: SystemSymbol(icon == VIconsLine.filePdf ? 'doc.badge.plus' :
+                icon == VIconsLine.plus ? 'plus' : 'calendar', icon, size: 26, color: h.text)),
           const SizedBox(height: 7),
           Text(label, style: VText.label(h, color: h.text), textAlign: TextAlign.center),
         ])))));

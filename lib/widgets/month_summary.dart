@@ -68,8 +68,8 @@ class MonthSummary extends StatelessWidget {
     bool saving = false;
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: c.bg,
-      builder: (sheet) => StatefulBuilder(builder: (ctx, update) => SafeArea(top: false,
-        child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(22, 12, 22, MediaQuery.viewInsetsOf(ctx).bottom + 20),
+      builder: (sheet) => StatefulBuilder(builder: (ctx, update) => VAmountSheet(
+        child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Center(child: VSheetHandle()),
             Text(tr ? 'Devreden bakiye' : 'Opening balance', style: VText.title(c)),
