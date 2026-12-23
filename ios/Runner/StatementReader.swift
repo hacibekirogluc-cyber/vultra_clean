@@ -33,6 +33,16 @@ enum StatementReader {
 
         // PDFKit can join several columns into one selection. Re-read using
         // independent glyph geometry, never adding rows to the first pass.
+        // Word selections retain spaces and composed Turkish characters even
+        // when PDFKit reports overlapping character boxes for a whole word.
+        var words: [Row] = []
+        for index in 0..<document.pageCount {
+            if let page = document.page(at: index) {
+                words.append(contentsOf: wordRows(page))
+            }
+        }
+        let byWord = garanti(words, headers: all)
+        if let result = byWord, reconciles(result) { return result }
         var precise: [Row] = []
         for index in 0..<document.pageCount {
             if let page = document.page(at: index) {
@@ -42,7 +52,7 @@ enum StatementReader {
         let alternate = garanti(precise, headers: all)
         if let result = alternate, reconciles(result) { return result }
         // Preserve the mismatch so the Flutter import gate blocks the save.
-        guard let result = (preferPositioned ? alternate : (standard ?? alternate)) else { throw Failure.unknownBank }
+        guard let result = (preferPositioned ? (byWord ?? alternate) : (standard ?? byWord ?? alternate)) else { throw Failure.unknownBank }
         return result
     }
 
@@ -57,6 +67,23 @@ enum StatementReader {
             total = next
         }
         return total == debt
+    }
+
+    private static func wordRows(_ page: PDFPage) -> [Row] {
+        guard let string = page.string, string.utf16.count <= 100_000,
+              let token = try? NSRegularExpression(pattern: #"\S+"#) else { return [] }
+        let source = string as NSString
+        let range = NSRange(location: 0, length: source.length)
+        var cells: [(y: CGFloat, cell: Cell)] = []
+        for item in token.matches(in: string, range: range) {
+            let text = source.substring(with: item.range).precomposedStringWithCanonicalMapping
+            guard text != "bosluk", NSMaxRange(item.range) <= page.numberOfCharacters,
+                  let selection = page.selection(for: item.range) else { continue }
+            let box = selection.bounds(for: page)
+            guard !box.isEmpty, !box.isInfinite else { continue }
+            cells.append((box.midY, Cell(text: text, left: box.minX, right: box.maxX)))
+        }
+        return grouped(cells)
     }
 
     // Keep account metadata from the first pass when re-reading columns.
@@ -141,7 +168,7 @@ enum StatementReader {
                 entry["date"] = iso
                 title = m[2]
             }
-            if let m = match(#"([\d.]+,\d{2})x(\d+)=[\d.,]+ (\d+)\.Taksit"#, rest),
+            if let m = match(#"([\d.]+,\d{2})x(\d+)=[\d.,]+\s+(\d+)\.Taksit"#, rest),
                let each = cents(m[1]), let of = Int(m[2]), let no = Int(m[3]) {
                 entry["installmentEach"] = each
                 entry["installmentOf"] = of
