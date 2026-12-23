@@ -208,9 +208,12 @@ void main() {
       await tester.enterText(field, '554');
       await tester.pump();
       expect(find.text('554'), findsOneWidget);
+      await _capture(tester, dark ? 'expense_keyboard_dark' : 'expense_keyboard_light');
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.text('554'), findsOneWidget);
+      final save = find.byType(ElevatedButton);
+      expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(844 - 34 - 24));
       await _capture(tester, dark ? 'expense_dark' : 'expense_light');
       Navigator.of(tester.element(heading)).pop();
       await tester.pumpAndSettle();

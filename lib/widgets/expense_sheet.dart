@@ -108,8 +108,9 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
     // Eski kayıtta seçilemeyen bir kategori varsa listede yine görünsün.
     if (!cats.any((x) => x.id == _category)) cats.insert(0, SpendCategories.of(_category));
 
-    return VAmountSheet(child: SingleChildScrollView(
-          child: Column(
+    return VAmountSheet(
+      child: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -167,10 +168,11 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
             Text(l.selectCategory, style: VText.overline(c)),
             const SizedBox(height: 12),
             GridView.count(
+              padding: EdgeInsets.zero,
               crossAxisCount: 4,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 14,
+              mainAxisSpacing: 10,
               crossAxisSpacing: 8,
               mainAxisExtent: 66 + MediaQuery.textScalerOf(context).scale(16),
               children: [
