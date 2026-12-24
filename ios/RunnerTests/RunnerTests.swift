@@ -78,4 +78,24 @@ class RunnerTests: XCTestCase {
     let rows = try XCTUnwrap(parsed["entries"] as? [[String: Any]])
     XCTAssertNotEqual(rows.compactMap { $0["cents"] as? Int }.reduce(0, +), parsed["debt"] as? Int)
   }
+
+  func testLabelledIssuerPDFRoutesToTablePreview() throws {
+    for bank in ["Akbank Axess", "Türkiye İş Bankası Maximum", "Yapı Kredi World", "QNB Finansbank"] {
+      let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 760))
+      let lines = [bank, "Kart No: 1111 **** **** 1234", "Hesap Kesim Tarihi: 14.12.2026",
+                   "Son Ödeme Tarihi: 24.12.2026", "Dönem Borcu: 250,00 TL",
+                   "İşlem Tarihi Açıklama Tutar (TL)", "02.12.2026 Test Market 250,00", "Toplam 250,00"]
+      let data = renderer.pdfData { context in
+        context.beginPage()
+        for (i, line) in lines.enumerated() {
+          (line as NSString).draw(at: CGPoint(x: 24, y: CGFloat(i * 24 + 24)),
+              withAttributes: [.font: UIFont.systemFont(ofSize: 11)])
+        }
+      }
+      let document = try XCTUnwrap(PDFDocument(data: data))
+      let payload = try StatementReader.read(document)
+      XCTAssertEqual(payload["tableRows"] as? [String], lines)
+      XCTAssertNil(payload["entries"])
+    }
+  }
 }

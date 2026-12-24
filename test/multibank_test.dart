@@ -49,6 +49,9 @@ void main() {
       expect(st.due, DateTime(2026,12,24));
       expect(st.entries.map((e)=>e.kind), [EntryKind.carried,EntryKind.payment,
         EntryKind.purchase,EntryKind.refund,EntryKind.interest]);
+      expect(st.entries[2].title, 'Test Market');
+      expect(st.entries[2].date, DateTime(2026,12,2));
+      expect(st.entries[2].installmentNo, 1);
       expect(st.entries[2].installmentOf, 3);
       expect(st.entries[2].installmentEach, 25000);
       expect(StatementPlan.build(st, debts: [], existing: {}).canApply, isTrue);
@@ -56,6 +59,19 @@ void main() {
       expect(StatementPlan.build(again, debts: [], existing: {1:{'statementId':st.id}}).canApply, isFalse);
     });
   }
+  test('bank aliases do not cross issuers or product names', () {
+    expect(StatementIssuers.same('Garanti BBVA', 'Türkiye Garanti Bankası'), isTrue);
+    expect(StatementIssuers.same('Yapı Kredi', 'YapıKredi'), isTrue);
+    expect(StatementIssuers.same('QNB', 'Garanti BBVA'), isFalse);
+    expect(StatementIssuers.same('İş Bankası', 'Maximum'), isFalse);
+    expect(StatementIssuers.same('Akbank', 'Akbank QNB'), isFalse);
+  });
+  test('invalid dates are not normalized', () async {
+    for (final date in ['31.11.2026','02/12-2026','15.12.2026']) {
+      lines[11] = '$date Test Market 250,00';
+      expect(await StatementReader.pick(), (ReadStatus.unknownBank, null));
+    }
+  });
   test('one cent difference is preview only', () async {
     lines[13] = 'Dönem Faizi 5,24';
     final st = (await StatementReader.pick()).$2!;

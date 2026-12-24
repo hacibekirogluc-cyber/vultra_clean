@@ -32,7 +32,7 @@ enum StatementReader {
         let issuer = #"^(?:AKBANK|QNB|(?:TURKIYE )?IS BANKASI|YAPI (?:VE )?KREDI)(?: |$)"#
         let hasIssuer = all.prefix(12).contains { match(issuer, fold($0.text)) != nil }
         if hasIssuer {
-            guard all.count <= 4000, all.allSatisfy({ $0.text.count <= 500 }) else {
+            guard pages.count == 1, document.pageCount == 1, all.count <= 4000, all.allSatisfy({ $0.text.count <= 500 }) else {
                 throw Failure.unreadable
             }
             return ["tableRows": all.map(\.text)]

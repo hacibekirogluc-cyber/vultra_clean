@@ -13,6 +13,7 @@ const _brands = {
 };
 
 DateTime? _date(String s) {
+  if (!RegExp(r'^\d{2}([./-])\d{2}\1\d{4}$').hasMatch(s)) return null;
   final parts = s.split(RegExp(r'[./-]'));
   if (parts.length != 3 || parts.last.length != 4) return null;
   final d = int.tryParse(parts.first), m = int.tryParse(parts[1]), y = int.tryParse(parts.last);
@@ -104,8 +105,9 @@ Statement? readTable(List<String> lines) {
     final part = RegExp(r' (?:TAKSIT )?(\d{1,3})/(\d{1,3})(?: TAKSIT)?$').firstMatch(label);
     if (part == null && RegExp(r'TAKSIT|\d/\d').hasMatch(label)) return null;
     if (part != null && kind != EntryKind.purchase) return null;
-    final entry = StatementEntry(title: line.substring(row.start + (row[1]?.length ?? -1) + 1,
-          (row[1]?.length ?? -1) + 1 + (part?.start ?? label.length)),
+    final start = row[1] == null ? 0 : row[1]!.length + 1;
+    final title = line.substring(start, start + (part?.start ?? label.length));
+    final entry = StatementEntry(title: title,
       kind: kind, date: date, cents: credit ? -amount : amount,
       installmentNo: part == null ? null : int.parse(part[1]!),
       installmentOf: part == null ? null : int.parse(part[2]!),
