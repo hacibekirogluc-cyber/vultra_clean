@@ -1,8 +1,12 @@
 import 'merchants.dart' show fold;
 
-/// Yalnızca yerel PDF okuyucusu doğrulanmış bankalar burada etkinleştirilir.
+/// Kart eşleştirme adları. PDF düzeni ayrıca doğrulanır.
 abstract final class StatementIssuers {
   static const _aliases = {
+    'akbank': ['AKBANK'],
+    'isbank': ['IS BANKASI', 'ISBANK'],
+    'yapi': ['YAPI KREDI', 'YAPIKREDI', 'YAPI VE KREDI BANKASI'],
+    'qnb': ['QNB', 'FINANSBANK'],
     'garanti': ['GARANTI', 'GARANTI BBVA', 'TURKIYE GARANTI BANKASI'],
   };
 

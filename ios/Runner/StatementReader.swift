@@ -1,7 +1,7 @@
 import Foundation
 import PDFKit
 
-// Kredi kartı ekstresi okuyucu (şimdilik Garanti BBVA).
+// Kredi kartı ekstresi okuyucu.
 //
 // PDF yalnızca telefonda okunur; hiçbir yere gönderilmez ve kopyası saklanmaz.
 // PDFKit'in düz metni sütunları karıştırdığı için satırlar, yazı parçalarının
@@ -27,6 +27,16 @@ enum StatementReader {
         }
         let all = pages.flatMap { $0 }
         guard !all.isEmpty else { throw Failure.noText }
+        // Route explicit issuer headers before scanning for Garanti references
+        // in merchant descriptions. Never send raw PDF data off device.
+        let issuer = #"^(?:AKBANK|QNB|(?:TURKIYE )?IS BANKASI|YAPI (?:VE )?KREDI)(?: |$)"#
+        let hasIssuer = all.prefix(12).contains { match(issuer, fold($0.text)) != nil }
+        if hasIssuer {
+            guard all.count <= 4000, all.allSatisfy({ $0.text.count <= 500 }) else {
+                throw Failure.unreadable
+            }
+            return ["tableRows": all.map(\.text)]
+        }
         guard all.contains(where: { fold($0.text).contains("GARANTI") }) else { throw Failure.unknownBank }
         let standard = garanti(all)
         if !preferPositioned, let result = standard, reconciles(result) { return result }

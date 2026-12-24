@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../market.dart';
 import 'statement.dart';
+import 'table_reader.dart';
 
 enum ReadStatus { ok, cancelled, locked, unreadable, noText, unknownBank }
 
@@ -32,7 +33,13 @@ abstract final class StatementReader {
       final reply = await _channel.invokeMapMethod<String, Object?>(method, arguments);
       final status = ReadStatus.values.firstWhere((s) => s.name == reply?['status'], orElse: () => ReadStatus.unreadable);
       if (status != ReadStatus.ok) return (status, null);
-      return (status, Statement.fromJson(jsonDecode(reply!['json'] as String) as Map<String, dynamic>));
+      final payload = jsonDecode(reply!['json'] as String) as Map<String, dynamic>;
+      if (payload.containsKey('tableRows')) {
+        final parsed = readTable((payload['tableRows'] as List).cast<String>());
+        if (parsed == null) return (ReadStatus.unknownBank, null);
+        return (status, parsed);
+      }
+      return (status, Statement.fromJson(payload));
     } catch (_) {
       // PDF içeriği veya kullanıcı finans bilgisi loglara yazılmaz.
       return (ReadStatus.unreadable, null);
